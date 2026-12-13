@@ -4,6 +4,8 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { IntakeItem, User } from "@/db/schema";
 import { scheduleEnrichment } from "./enrich";
+import { appUrl } from "./auth";
+import { intakeNoticeEmail, sendMail } from "./email";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
 
 // Email intake. Two ways in:
@@ -69,33 +71,66 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
-function keepFiles(files: InboundFile[]): InboundFile[] {
-  const out: InboundFile[] = [];
+function kindOf(type: string): string {
+  if (/word|msword|opendocument\.text|rtf/.test(type)) return "a Word document";
+  if (/sheet|excel|csv/.test(type)) return "a spreadsheet";
+  if (/presentation|powerpoint/.test(type)) return "a slide deck";
+  if (/zip|compressed/.test(type)) return "a zip file";
+  return "that kind of file";
+}
+
+/** Which attachments to keep, and a plain reason for each one that isn't kept. */
+function sortFiles(files: InboundFile[]): { keep: InboundFile[]; skipped: string[] } {
+  const keep: InboundFile[] = [];
+  const skipped: string[] = [];
   let total = 0;
   for (const f of files) {
     const type = f.contentType.split(";")[0].trim().toLowerCase();
-    if (!KEEP_TYPES.test(type) || f.data.length === 0 || f.data.length > MAX_FILE) continue;
-    if (out.length >= MAX_FILES || total + f.data.length > MAX_FILES_TOTAL) break;
+    const name = f.filename.slice(0, 200) || "attachment";
+    if (!KEEP_TYPES.test(type)) {
+      // inline signature images and the like are noise; only mention real documents
+      if (!/^image\//.test(type)) skipped.push(`"${name}" was skipped: ${kindOf(type)} can't be read. Save it as a PDF (File → Save as / Print → Save as PDF) and send that.`);
+      continue;
+    }
+    if (f.data.length === 0) continue;
+    if (f.data.length > MAX_FILE) {
+      skipped.push(`"${name}" was skipped: it's ${(f.data.length / 1048576).toFixed(1)} MB and the limit is ${MAX_FILE / 1048576} MB per file.`);
+      continue;
+    }
+    if (keep.length >= MAX_FILES || total + f.data.length > MAX_FILES_TOTAL) {
+      skipped.push(`"${name}" was skipped: at most ${MAX_FILES} files and ${MAX_FILES_TOTAL / 1048576} MB per email. Send it on its own.`);
+      continue;
+    }
     total += f.data.length;
-    out.push({ filename: f.filename.slice(0, 200) || "attachment", contentType: type, data: f.data });
+    keep.push({ filename: name, contentType: type, data: f.data });
   }
-  return out;
+  return { keep, skipped };
+}
+
+/** Tells the sender something didn't work, by email (the Inbox shows it too). Never throws. */
+export async function notifySender(item: { id: string; fromAddress: string; subject: string }, problems: string[]): Promise<void> {
+  if (!problems.length || !item.fromAddress) return;
+  try {
+    await sendMail(intakeNoticeEmail(item.fromAddress, item.subject, problems, `${appUrl()}/inbox`), `${appUrl()}/inbox`);
+  } catch (err) {
+    console.error(`[intake] couldn't email ${item.fromAddress} about ${item.id}`, err);
+  }
 }
 
 async function store(
   values: Omit<typeof schema.intakeItems.$inferInsert, "id">,
   files: InboundFile[],
-): Promise<string> {
+): Promise<{ id: string; skipped: string[]; kept: number }> {
   const db = await getDb();
   const id = crypto.randomUUID();
-  await db.insert(schema.intakeItems).values({ id, ...values });
-  const keep = keepFiles(files);
+  const { keep, skipped } = sortFiles(files);
+  await db.insert(schema.intakeItems).values({ id, ...values, notices: skipped });
   if (keep.length) {
     await db.insert(schema.intakeAttachments).values(
       keep.map((f) => ({ id: crypto.randomUUID(), itemId: id, filename: f.filename, contentType: f.contentType, size: f.data.length, data: f.data })),
     );
   }
-  return id;
+  return { id, skipped, kept: keep.length };
 }
 
 async function overDailyLimit(householdId: string): Promise<boolean> {
@@ -144,24 +179,35 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
   };
 
   if (!dkimOk && !spfOk) {
-    const itemId = await store({ ...base, body: "", status: "held", reason: `It didn't pass the check that it really came from ${sender}, so it wasn't read.` }, []);
-    return { outcome: "held: failed SPF/DKIM", itemId };
+    const reason = `It didn't pass the check that it really came from ${sender}, so it wasn't read. If you sent it, paste it on the Inbox page instead.`;
+    const { id } = await store({ ...base, body: "", status: "held", reason }, []);
+    await notifySender({ id, fromAddress: sender, subject: base.subject }, [reason]);
+    return { outcome: "held: failed SPF/DKIM", itemId: id };
   }
   if (await overDailyLimit(user.householdId)) {
-    const itemId = await store({ ...base, body: "", status: "held", reason: `More than ${DAILY_LIMIT} emails today, so this one wasn't read.` }, []);
-    return { outcome: "held: daily limit", itemId };
+    const reason = `More than ${DAILY_LIMIT} emails today, so this one wasn't read. Send it again tomorrow.`;
+    const { id } = await store({ ...base, body: "", status: "held", reason }, []);
+    await notifySender({ id, fromAddress: sender, subject: base.subject }, [reason]);
+    return { outcome: "held: daily limit", itemId: id };
   }
-  const itemId = await store({ ...base, status: "pending" }, files);
-  return { outcome: "stored", itemId };
+  const { id, skipped, kept } = await store({ ...base, status: "pending" }, files);
+  if (!body.trim() && !kept) {
+    const reason = "There was nothing in it to read: no text and no PDF or image attached.";
+    await (await getDb()).update(schema.intakeItems).set({ status: "ignored", reason }).where(eq(schema.intakeItems.id, id));
+    await notifySender({ id, fromAddress: sender, subject: base.subject }, [...skipped, reason]);
+    return { outcome: "ignored: empty", itemId: id };
+  }
+  if (skipped.length) await notifySender({ id, fromAddress: sender, subject: base.subject }, skipped);
+  return { outcome: "stored", itemId: id };
 }
 
 /** Pasted on the Inbox page by a signed-in family member. */
-export async function receivePaste(user: User, body: string, note: string, files: InboundFile[]): Promise<{ ok: true; itemId: string } | { ok: false; error: string }> {
+export async function receivePaste(user: User, body: string, note: string, files: InboundFile[]): Promise<{ ok: true; itemId: string; skipped: string[] } | { ok: false; error: string }> {
   body = body.replace(/\r\n?/g, "\n");
   if (!body.trim() && !files.length) return { ok: false, error: "Paste the email, or attach a file." };
   if (await overDailyLimit(user.householdId)) return { ok: false, error: `That's ${DAILY_LIMIT} today. Try again tomorrow.` };
   const firstLine = body.trim().split("\n").find((l) => /^subject:/i.test(l.trim()));
-  const itemId = await store(
+  const { id: itemId, skipped, kept } = await store(
     {
       householdId: user.householdId,
       userId: user.id,
@@ -174,7 +220,10 @@ export async function receivePaste(user: User, body: string, note: string, files
     },
     files,
   );
-  return { ok: true, itemId };
+  if (!body.trim() && !kept) {
+    await (await getDb()).update(schema.intakeItems).set({ status: "ignored", reason: "None of the files could be read." }).where(eq(schema.intakeItems.id, itemId));
+  }
+  return { ok: true, itemId, skipped };
 }
 
 /** What a reader needs besides the email: the household's schools and open tasks. */
@@ -261,15 +310,29 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           const amount = Math.round(a.annualAmount);
           const years = Math.min(6, Math.max(1, Math.round(a.years)));
           if (!id || !(amount > 0 && amount <= 200_000) || !a.name.trim()) { applied.push(`Skipped an award: ${!id ? "unknown school" : "amount or name missing"}`); break; }
-          const dupe = await tx.query.awards.findFirst({
-            where: and(eq(schema.awards.schoolId, id), sql`lower(${schema.awards.name}) = ${a.name.trim().toLowerCase()}`, eq(schema.awards.annualAmount, amount)),
-          });
-          if (dupe) { applied.push(`${nameOf(id)}: ${a.name} was already recorded`); break; }
+          const name = a.name.trim().slice(0, 120);
+          const existing = await tx.query.awards.findMany({ where: eq(schema.awards.schoolId, id) });
+          if (existing.some((x) => x.name.toLowerCase() === name.toLowerCase() && x.annualAmount === amount)) {
+            applied.push(`${nameOf(id)}: ${name} was already recorded`);
+            break;
+          }
+          // Same kind and amount under another name is the same award seen again (e.g. "merit
+          // scholarship" in the admission letter, "Merit Scholar" on the award letter): rename it
+          // to the more specific name instead of counting it twice.
+          const same = existing.find((x) => x.kind === a.kind && x.annualAmount === amount);
+          if (same) {
+            await tx
+              .update(schema.awards)
+              .set({ name, years, notes: [same.notes, a.notes].filter(Boolean).join(" · ").slice(0, 1000) })
+              .where(eq(schema.awards.id, same.id));
+            applied.push(`${nameOf(id)}: "${same.name}" ($${amount.toLocaleString("en-US")}/yr) is the same award, now named "${name}"`);
+            break;
+          }
           await tx.insert(schema.awards).values({
-            id: crypto.randomUUID(), householdId: hid, schoolId: id, kind: a.kind, name: a.name.trim().slice(0, 120),
+            id: crypto.randomUUID(), householdId: hid, schoolId: id, kind: a.kind, name,
             annualAmount: amount, years, notes: a.notes.slice(0, 1000), addedById: actor,
           });
-          applied.push(`${nameOf(id)}: added ${a.name} ($${amount.toLocaleString("en-US")}/yr, ${years} yr)`);
+          applied.push(`${nameOf(id)}: added ${name} ($${amount.toLocaleString("en-US")}/yr, ${years} yr)`);
           break;
         }
         case "add_task": {

@@ -115,7 +115,7 @@ The script validates each file, stores it as the school's profile (`research_sta
 
 ### Email intake
 
-Forward a school's email to **intake@collegechoice.orangepulley.com** from your own address, or paste it (with PDF/image attachments) on the **Inbox** page. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
+Forward a school's email to **intake@collegechoice.orangepulley.com** from your own address, or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
 
 **Safety** (`src/lib/intake.ts`):
 
@@ -130,6 +130,10 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 
 1. GoDaddy DNS for orangepulley.com: an **MX** record, host `collegechoice`, value `mx.sendgrid.net`, priority 10.
 2. SendGrid (the account where orangepulley.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `collegechoice`, domain `orangepulley.com`, and URL `https://collegechoice.orangepulley.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
+
+**When something doesn't work**, the sender gets an email and the Inbox item shows why. That covers a forgery-check hold, the daily limit, skipped attachments (Word files, oversized files, too many), an email with nothing readable, a reading that failed, or one that found nothing to update. Unknown senders get nothing, so the address can't be used to send mail to strangers.
+
+**Awards are line items.** Each award in a letter becomes its own row, named exactly as the letter names it ("Merit Scholar", "Federal Pell Grant", "Direct Subsidized Loan"). When the same award turns up again under a more specific name (same school, kind and yearly amount), the existing row is renamed instead of being counted twice.
 
 **Reading the inbox.** With `ANTHROPIC_API_KEY` set and `INTAKE_AUTO` not `0`, each item is read on arrival by **Claude Haiku 5.5** (`INTAKE_MODEL` overrides it; `src/lib/intake-ai.ts`). Setting the key does *not* start automatic school research; that also needs `RESEARCH_AUTO=1`. `./deploy/intake.sh preview <id>` shows what the model would change without applying anything, which is useful to compare against a session reading before turning `INTAKE_AUTO` on. Otherwise items wait as "Waiting to be read" and are processed in a Claude Code session:
 

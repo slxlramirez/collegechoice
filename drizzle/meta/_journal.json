@@ -36,6 +36,13 @@
       "when": 1797198486415,
       "tag": "0004_intake_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797198719874,
+      "tag": "0005_intake_notices",
+      "breakpoints": true
     }
   ]
 }

@@ -217,6 +217,7 @@ export const intakeItems = pgTable(
     note: text("note").notNull().default(""), // what the family member added when pasting
     status: intakeStatusEnum("status").notNull().default("pending"),
     reason: text("reason").notNull().default(""), // why it was held / ignored / failed
+    notices: jsonb("notices").$type<string[]>().notNull().default([]), // e.g. an attachment that was skipped
     authCheck: text("auth_check").notNull().default(""), // SPF/DKIM summary for emails
     summary: text("summary").notNull().default(""),
     actions: jsonb("actions").$type<IntakeActions>(),

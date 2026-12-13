@@ -53,8 +53,9 @@ export default async function InboxPage() {
           <a href={`mailto:${INTAKE_ADDRESS}`} className="font-medium text-brand">
             {INTAKE_ADDRESS}
           </a>{" "}
-          from your own email, or paste it here. It gets read and your schools, aid and game plan are updated. Every change
-          is listed below.
+          from your own email (PDFs attached are read too: up to 6 files, 8 MB each), or paste it or attach PDFs here. It
+          gets read and your schools, aid and game plan are updated. Every change is listed below. If something doesn&apos;t
+          work, you&apos;ll see it here and get an email.
         </p>
       </div>
 
@@ -87,6 +88,11 @@ export default async function InboxPage() {
                   </ul>
                 )}
                 {it.reason && <p className="mt-2 text-sm text-muted">{it.reason}</p>}
+                {it.notices.map((n, i) => (
+                  <p key={i} className="mt-2 rounded-lg bg-accent-soft px-3 py-1.5 text-sm text-accent">
+                    {n}
+                  </p>
+                ))}
                 {it.status === "pending" && !intakeAiEnabled() && (
                   <p className="mt-2 text-sm text-muted">It&apos;ll be read in the next processing pass; nothing changes until then.</p>
                 )}

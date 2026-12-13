@@ -1,0 +1,1 @@
+ALTER TABLE "intake_items" ADD COLUMN "notices" jsonb DEFAULT '[]'::jsonb NOT NULL;

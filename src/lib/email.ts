@@ -71,3 +71,20 @@ export function inviteEmail(to: string, inviterName: string, householdName: stri
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
+
+/** "Something didn't work" note about an intake email, to the family member who sent it. */
+export function intakeNoticeEmail(to: string, aboutSubject: string, problems: string[], inboxLink: string): Mail {
+  const list = problems.map((p) => `- ${p}`).join("\n");
+  return {
+    to,
+    subject: `College Choice: a problem with "${aboutSubject || "your email"}"`,
+    text: `About the email you sent to College Choice ("${aboutSubject || "no subject"}"):\n\n${list}\n\nYou can see it, paste it again or attach the PDF on the Inbox page:\n${inboxLink}`,
+    html: layout(
+      "Something didn't work",
+      `About the email you sent ("${escapeHtml(aboutSubject || "no subject")}"):<ul style="margin:12px 0 0;padding-left:20px">${problems.map((p) => `<li style="margin:4px 0">${escapeHtml(p)}</li>`).join("")}</ul>`,
+      inboxLink,
+      "Open the Inbox",
+      "You can paste the email or attach the PDF there instead. Replies to this email aren't read.",
+    ),
+  };
+}
