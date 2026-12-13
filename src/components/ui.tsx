@@ -45,11 +45,12 @@ export function Button({
   );
 }
 
-export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "accent" | "good"; children: ReactNode }) {
+export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "accent" | "good" | "danger"; children: ReactNode }) {
   const tones = {
     neutral: "bg-paper text-muted border-line",
     accent: "bg-accent-soft text-accent border-transparent",
     good: "bg-good-soft text-good border-transparent",
+    danger: "bg-danger-soft text-danger border-transparent",
   };
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>

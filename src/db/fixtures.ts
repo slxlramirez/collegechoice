@@ -38,6 +38,12 @@ export const FIXTURE_USERS: FixtureUser[] = [
   },
 ];
 
+export const FIXTURE_SCHOOLS = [
+  { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student" },
+  { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent" },
+  { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student" },
+];
+
 /** Inserts the fixture family if it isn't there. Safe to call repeatedly. */
 export async function seedFixtures(): Promise<void> {
   const db = await getDb();
@@ -55,6 +61,10 @@ export async function seedFixtures(): Promise<void> {
         lastLoginAt: u.joined ? new Date("2026-12-01T12:00:00Z") : null,
       })),
     )
+    .onConflictDoNothing();
+  await db
+    .insert(schema.schools)
+    .values(FIXTURE_SCHOOLS.map((s) => ({ ...s, householdId: FIXTURE_HOUSEHOLD.id, updatedById: s.addedById })))
     .onConflictDoNothing();
 }
 

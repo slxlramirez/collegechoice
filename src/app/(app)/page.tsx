@@ -11,7 +11,7 @@ function daysUntil(date: Date): number {
   return Math.max(0, Math.ceil((date.getTime() - Date.now()) / 86_400_000));
 }
 
-type Step = { n: number; title: string; blurb: string; who: "both" | "student" | "parent" };
+type Step = { n: number; title: string; blurb: string; who: "both" | "student" | "parent"; href?: string };
 
 const STEPS: Step[] = [
   {
@@ -23,8 +23,9 @@ const STEPS: Step[] = [
   {
     n: 2,
     title: "Schools",
-    blurb: "Add each acceptance by its website. We research costs, aid forms, deadlines and athletics.",
+    blurb: "Your list of schools, with status and notes. Next: we research costs, aid forms, deadlines and athletics.",
     who: "both",
+    href: "/schools",
   },
   {
     n: 3,
@@ -101,18 +102,39 @@ export default async function HomePage() {
       <section>
         <h2 className="mb-4 font-display text-2xl">The road to May 1</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {steps.map((s) => (
-            <Card key={s.n} className="flex flex-col">
-              <div className="flex items-center justify-between">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-paper font-display text-sm">
-                  {s.n}
-                </span>
-                {s.who === "parent" ? <Badge tone="accent">Parents only</Badge> : <Badge>Coming soon</Badge>}
-              </div>
-              <h3 className="mt-4 font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-muted">{s.blurb}</p>
-            </Card>
-          ))}
+          {steps.map((s) => {
+            const body = (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-paper font-display text-sm">
+                    {s.n}
+                  </span>
+                  {s.href ? (
+                    <Badge tone="good">Open</Badge>
+                  ) : s.who === "parent" ? (
+                    <Badge tone="accent">Parents only</Badge>
+                  ) : (
+                    <Badge>Coming soon</Badge>
+                  )}
+                </div>
+                <h3 className="mt-4 font-semibold">{s.title}</h3>
+                <p className="mt-1 text-sm text-muted">{s.blurb}</p>
+              </>
+            );
+            return s.href ? (
+              <Link
+                key={s.n}
+                href={s.href}
+                className="flex flex-col rounded-2xl border border-line bg-surface p-6 transition hover:border-brand/50"
+              >
+                {body}
+              </Link>
+            ) : (
+              <Card key={s.n} className="flex flex-col">
+                {body}
+              </Card>
+            );
+          })}
         </div>
       </section>
     </div>

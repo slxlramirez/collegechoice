@@ -56,6 +56,35 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+// Schools the family is considering. Student and parents both add and edit them.
+export const SCHOOL_STATUSES = ["considering", "applying", "applied", "admitted", "waitlisted", "denied", "committed"] as const;
+export const schoolStatusEnum = pgEnum("school_status", SCHOOL_STATUSES);
+
+export const schools = pgTable(
+  "schools",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // e.g. "College of Engineering" when the family is looking at one program
+    program: text("program").notNull().default(""),
+    city: text("city").notNull().default(""),
+    state: text("state").notNull().default(""),
+    website: text("website").notNull().default(""),
+    status: schoolStatusEnum("status").notNull().default("considering"),
+    notes: text("notes").notNull().default(""),
+    addedById: text("added_by_id").references(() => users.id, { onDelete: "set null" }),
+    updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schools_household_idx").on(t.householdId)],
+);
+
 export type User = typeof users.$inferSelect;
+export type School = typeof schools.$inferSelect;
+export type SchoolStatus = (typeof SCHOOL_STATUSES)[number];
 export type Household = typeof households.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];

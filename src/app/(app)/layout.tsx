@@ -18,6 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   const links = [
     { href: "/", label: "Home" },
+    { href: "/schools", label: "Schools" },
     { href: "/household", label: "Family" },
     ...(isParent ? [{ href: "/finances", label: "Finances", locked: true }] : []),
   ];
