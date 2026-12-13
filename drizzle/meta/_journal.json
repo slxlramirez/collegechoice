@@ -43,6 +43,13 @@
       "when": 1797198719874,
       "tag": "0005_intake_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797199109912,
+      "tag": "0006_history_dedupe",
+      "breakpoints": true
     }
   ]
 }

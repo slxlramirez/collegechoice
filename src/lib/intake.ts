@@ -1,12 +1,15 @@
 import "server-only";
 import crypto from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { IntakeItem, User } from "@/db/schema";
 import { scheduleEnrichment } from "./enrich";
 import { appUrl } from "./auth";
 import { intakeNoticeEmail, sendMail } from "./email";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
+import { matchAward } from "./awards";
+import { logChanges, type ChangeEntry } from "./history";
+import type { ChangeSource } from "@/db/enums";
 
 // Email intake. Two ways in:
 //   - email to INTAKE_ADDRESS (SendGrid Inbound Parse posts it to /api/intake/<INTAKE_TOKEN>)
@@ -120,19 +123,59 @@ export async function notifySender(item: { id: string; fromAddress: string; subj
 async function store(
   values: Omit<typeof schema.intakeItems.$inferInsert, "id">,
   files: InboundFile[],
-): Promise<{ id: string; skipped: string[]; kept: number }> {
+): Promise<{ id: string; skipped: string[]; kept: number; duplicateOf: { receivedAt: Date } | null }> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const { keep, skipped } = sortFiles(files);
-  await db.insert(schema.intakeItems).values({ id, ...values, notices: skipped });
+  const fingerprint = fingerprintOf(values.body ?? "", keep);
+  // The same email or PDF sent again: keep a record, but don't read it twice.
+  const earlier = await earlierWithSameContent(values.householdId, fingerprint);
+  if (earlier && values.status === "pending") {
+    const when = earlier.receivedAt.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+    await db.insert(schema.intakeItems).values({
+      id, ...values, body: "", status: "duplicate", fingerprint: "",
+      reason: `Everything in this was already received ${when} ("${earlier.subject || "no subject"}"), so it wasn't read again and nothing was counted twice.`,
+      notices: skipped,
+    });
+    return { id, skipped, kept: 0, duplicateOf: { receivedAt: earlier.receivedAt } };
+  }
+  await db.insert(schema.intakeItems).values({ id, ...values, notices: skipped, fingerprint });
   if (keep.length) {
     await db.insert(schema.intakeAttachments).values(
       keep.map((f) => ({ id: crypto.randomUUID(), itemId: id, filename: f.filename, contentType: f.contentType, size: f.data.length, data: f.data })),
     );
   }
-  return { id, skipped, kept: keep.length };
+  return { id, skipped, kept: keep.length, duplicateOf: null };
 }
 
+/**
+ * Content keys for spotting the same email twice: one for the text ("t:<hash>") and one per
+ * attachment ("f:<hash>"), joined by spaces. Forwarding adds a "Fwd:" line and the forwarder's
+ * signature, so the text is taken from the first forwarded-message marker on when there is one,
+ * ignoring whitespace and case; very short text (a "see attached") gets no key.
+ */
+function fingerprintOf(body: string, files: InboundFile[]): string {
+  const marker = body.search(/-{5,}\s*Forwarded message\s*-{5,}|^From: .+$/im);
+  const text = (marker > 0 ? body.slice(marker) : body).toLowerCase().replace(/\s+/g, " ").trim();
+  const keys = files.map((f) => `f:${crypto.createHash("sha256").update(f.data).digest("hex")}`);
+  if (text.length >= 80) keys.unshift(`t:${crypto.createHash("sha256").update(text).digest("hex")}`);
+  return [...new Set(keys)].join(" ");
+}
+
+/** An earlier item that already had every piece of this content, if any. */
+async function earlierWithSameContent(householdId: string, fingerprint: string) {
+  if (!fingerprint) return undefined;
+  const keys = fingerprint.split(" ");
+  const db = await getDb();
+  const earlier = await db.query.intakeItems.findMany({
+    where: and(eq(schema.intakeItems.householdId, householdId), inArray(schema.intakeItems.status, ["pending", "processing", "applied", "ignored"])),
+    orderBy: (t, { asc }) => [asc(t.receivedAt)],
+  });
+  const seen = new Set(earlier.flatMap((e) => (e.fingerprint ? e.fingerprint.split(" ") : [])));
+  if (!keys.every((k) => seen.has(k))) return undefined;
+  // point at the earliest item that shares any of it
+  return earlier.find((e) => e.fingerprint && keys.some((k) => e.fingerprint.split(" ").includes(k)));
+}
 async function overDailyLimit(householdId: string): Promise<boolean> {
   const db = await getDb();
   const [row] = await db
@@ -190,7 +233,12 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
     await notifySender({ id, fromAddress: sender, subject: base.subject }, [reason]);
     return { outcome: "held: daily limit", itemId: id };
   }
-  const { id, skipped, kept } = await store({ ...base, status: "pending" }, files);
+  const { id, skipped, kept, duplicateOf } = await store({ ...base, status: "pending" }, files);
+  if (duplicateOf) {
+    const row = await (await getDb()).query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, id) });
+    await notifySender({ id, fromAddress: sender, subject: base.subject }, [row?.reason ?? "This was already received."]);
+    return { outcome: "duplicate", itemId: id };
+  }
   if (!body.trim() && !kept) {
     const reason = "There was nothing in it to read: no text and no PDF or image attached.";
     await (await getDb()).update(schema.intakeItems).set({ status: "ignored", reason }).where(eq(schema.intakeItems.id, id));
@@ -202,12 +250,12 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
 }
 
 /** Pasted on the Inbox page by a signed-in family member. */
-export async function receivePaste(user: User, body: string, note: string, files: InboundFile[]): Promise<{ ok: true; itemId: string; skipped: string[] } | { ok: false; error: string }> {
+export async function receivePaste(user: User, body: string, note: string, files: InboundFile[]): Promise<{ ok: true; itemId: string; skipped: string[]; duplicate: string | null } | { ok: false; error: string }> {
   body = body.replace(/\r\n?/g, "\n");
   if (!body.trim() && !files.length) return { ok: false, error: "Paste the email, or attach a file." };
   if (await overDailyLimit(user.householdId)) return { ok: false, error: `That's ${DAILY_LIMIT} today. Try again tomorrow.` };
   const firstLine = body.trim().split("\n").find((l) => /^subject:/i.test(l.trim()));
-  const { id: itemId, skipped, kept } = await store(
+  const { id: itemId, skipped, kept, duplicateOf } = await store(
     {
       householdId: user.householdId,
       userId: user.id,
@@ -220,10 +268,14 @@ export async function receivePaste(user: User, body: string, note: string, files
     },
     files,
   );
+  if (duplicateOf) {
+    const row = await (await getDb()).query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, itemId) });
+    return { ok: true, itemId, skipped, duplicate: row?.reason ?? "This was already received." };
+  }
   if (!body.trim() && !kept) {
     await (await getDb()).update(schema.intakeItems).set({ status: "ignored", reason: "None of the files could be read." }).where(eq(schema.intakeItems.id, itemId));
   }
-  return { ok: true, itemId, skipped };
+  return { ok: true, itemId, skipped, duplicate: null };
 }
 
 /** What a reader needs besides the email: the household's schools and open tasks. */
@@ -246,12 +298,18 @@ const STATUS_WORD: Record<string, string> = {
   waitlisted: "Waitlisted", denied: "Denied", committed: "Committed",
 };
 
+const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+
+export type ApplyResult = { ok: true; applied: string[]; duplicates: string[] } | { ok: false; error: string };
+
 /**
- * Carries out the actions for one pending item, in one transaction. Everything is checked
- * against the item's household; anything that doesn't fit is skipped and noted. Returns the
- * list of changes (also saved on the item).
+ * Carries out the actions for one item, in one transaction, and logs every change to the school's
+ * history. Everything is checked against the item's household; anything that doesn't fit is
+ * skipped and noted. Anything already recorded is reported as a duplicate, never added again, and
+ * the sender is told by email. With amend (a reviewer fixing a reading), the item must already be
+ * read and the changes are added to its list.
  */
-export async function applyIntake(itemId: string, input: unknown, processedBy: "ai" | "session"): Promise<{ ok: true; applied: string[] } | { ok: false; error: string }> {
+export async function applyIntake(itemId: string, input: unknown, processedBy: "ai" | "session", opts: { amend?: boolean } = {}): Promise<ApplyResult> {
   const parsed = IntakeActionsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
   const { summary, actions } = parsed.data;
@@ -259,13 +317,17 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   const db = await getDb();
   const item = await db.query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, itemId) });
   if (!item) return { ok: false, error: "no such item" };
-  if (item.status !== "pending" && item.status !== "processing" && item.status !== "failed") {
+  const openStatuses = ["pending", "processing", "failed"];
+  if (opts.amend ? !["applied", "ignored"].includes(item.status) : !openStatuses.includes(item.status)) {
     return { ok: false, error: `item is ${item.status}` };
   }
   const hid = item.householdId;
   const actor = item.userId;
+  const source: ChangeSource = opts.amend ? "review" : item.source;
   const applied: string[] = [];
+  const duplicates: string[] = [];
   const created: string[] = [];
+  const log: ChangeEntry[] = [];
 
   await db.transaction(async (tx) => {
     const schools = await tx.query.schools.findMany({ where: eq(schema.schools.householdId, hid) });
@@ -274,6 +336,8 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
     const resolve = (ref: string | null) => (ref ? (refs.get(ref) ?? (byId.has(ref) ? ref : null)) : null);
     const nameOf = (id: string) => byId.get(id)?.name ?? "a school";
     const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
+    const entry = (schoolId: string | null, e: Omit<ChangeEntry, "householdId" | "schoolId" | "schoolName" | "source" | "itemId" | "userId">) =>
+      log.push({ householdId: hid, schoolId, schoolName: schoolId ? nameOf(schoolId) : "", source, itemId, userId: actor, ...e });
 
     for (const a of actions) {
       switch (a.type) {
@@ -293,16 +357,18 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           refs.set(a.ref, id);
           created.push(id);
           applied.push(`Added ${row.name} to the school list (${STATUS_WORD[a.status]})`);
+          entry(id, { entity: "school", entityId: id, summary: `Added to the list (${STATUS_WORD[a.status]})`, after: { name: row.name, status: a.status } });
           break;
         }
         case "set_status": {
           const id = resolve(a.school);
           if (!id) { applied.push(`Skipped a status change: unknown school`); break; }
           const before = byId.get(id)!.status;
-          if (before === a.status) break;
+          if (before === a.status) { duplicates.push(`${nameOf(id)} was already marked ${STATUS_WORD[a.status]}.`); break; }
           await tx.update(schema.schools).set({ status: a.status, updatedById: actor, updatedAt: new Date() }).where(eq(schema.schools.id, id));
           byId.get(id)!.status = a.status;
           applied.push(`${nameOf(id)}: status ${STATUS_WORD[before]} → ${STATUS_WORD[a.status]}`);
+          entry(id, { entity: "school", entityId: id, summary: `Status ${STATUS_WORD[before]} → ${STATUS_WORD[a.status]}`, before: { status: before }, after: { status: a.status, evidence: a.evidence } });
           break;
         }
         case "add_award": {
@@ -311,51 +377,71 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           const years = Math.min(6, Math.max(1, Math.round(a.years)));
           if (!id || !(amount > 0 && amount <= 200_000) || !a.name.trim()) { applied.push(`Skipped an award: ${!id ? "unknown school" : "amount or name missing"}`); break; }
           const name = a.name.trim().slice(0, 120);
+          const school = byId.get(id)!;
+          // A yearly amount bigger than the whole yearly cost is almost certainly a multi-year total.
+          const cost = school.profile?.facts.costOfAttendance ?? null;
+          if (cost && amount > cost) {
+            duplicates.push(`${nameOf(id)}: "${name}" was not added. ${money(amount)} a year is more than the school's whole yearly cost (${money(cost)}), so it's probably a total for several years. Add the yearly amount on the school page.`);
+            break;
+          }
           const existing = await tx.query.awards.findMany({ where: eq(schema.awards.schoolId, id) });
-          if (existing.some((x) => x.name.toLowerCase() === name.toLowerCase() && x.annualAmount === amount)) {
-            applied.push(`${nameOf(id)}: ${name} was already recorded`);
+          const match = matchAward(existing, { name, kind: a.kind, annualAmount: amount }, school.name);
+          if (match.kind === "same") {
+            duplicates.push(`${nameOf(id)}: ${name} (${money(amount)}/yr) was already recorded, so it wasn't counted again.`);
             break;
           }
-          // Same kind and amount under another name is the same award seen again (e.g. "merit
-          // scholarship" in the admission letter, "Merit Scholar" on the award letter): rename it
-          // to the more specific name instead of counting it twice.
-          const same = existing.find((x) => x.kind === a.kind && x.annualAmount === amount);
-          if (same) {
-            await tx
-              .update(schema.awards)
-              .set({ name, years, notes: [same.notes, a.notes].filter(Boolean).join(" · ").slice(0, 1000) })
-              .where(eq(schema.awards.id, same.id));
-            applied.push(`${nameOf(id)}: "${same.name}" ($${amount.toLocaleString("en-US")}/yr) is the same award, now named "${name}"`);
+          if (match.kind === "rename") {
+            const old = existing.find((x) => x.id === match.award.id)!;
+            const notes = [old.notes, a.notes].filter(Boolean).join(" · ").slice(0, 1000);
+            await tx.update(schema.awards).set({ name, years, notes }).where(eq(schema.awards.id, old.id));
+            duplicates.push(`${nameOf(id)}: "${name}" (${money(amount)}/yr) is the same award as "${old.name}", already recorded. It wasn't counted again; it's now called "${name}".`);
+            applied.push(`${nameOf(id)}: "${old.name}" is now named "${name}" (same ${money(amount)}/yr, not counted twice)`);
+            entry(id, { entity: "award", entityId: old.id, summary: `Award "${old.name}" renamed to "${name}" (same ${money(amount)}/yr)`, before: { name: old.name, years: old.years, notes: old.notes }, after: { name, years, notes } });
             break;
           }
+          if (match.kind === "change") {
+            const old = existing.find((x) => x.id === match.award.id)!;
+            await tx.update(schema.awards).set({ name, kind: a.kind, annualAmount: amount, years, notes: a.notes.slice(0, 1000) || old.notes }).where(eq(schema.awards.id, old.id));
+            duplicates.push(`${nameOf(id)}: "${old.name}" was already recorded at ${money(old.annualAmount)}/yr. This says ${money(amount)}/yr, so it was updated, not added twice. The old amount is in the school's history.`);
+            applied.push(`${nameOf(id)}: ${name} changed ${money(old.annualAmount)} → ${money(amount)}/yr`);
+            entry(id, { entity: "award", entityId: old.id, summary: `Award "${name}" changed ${money(old.annualAmount)} → ${money(amount)}/yr`, before: { name: old.name, kind: old.kind, annualAmount: old.annualAmount, years: old.years }, after: { name, kind: a.kind, annualAmount: amount, years } });
+            break;
+          }
+          const awardId = crypto.randomUUID();
           await tx.insert(schema.awards).values({
-            id: crypto.randomUUID(), householdId: hid, schoolId: id, kind: a.kind, name,
+            id: awardId, householdId: hid, schoolId: id, kind: a.kind, name,
             annualAmount: amount, years, notes: a.notes.slice(0, 1000), addedById: actor,
           });
-          applied.push(`${nameOf(id)}: added ${name} ($${amount.toLocaleString("en-US")}/yr, ${years} yr)`);
+          applied.push(`${nameOf(id)}: added ${name} (${money(amount)}/yr, ${years} yr)`);
+          entry(id, { entity: "award", entityId: awardId, summary: `Award added: ${name}, ${money(amount)}/yr for ${years} yr (${a.kind.replace("_", "-")})`, after: { name, kind: a.kind, annualAmount: amount, years, notes: a.notes } });
           break;
         }
         case "add_task": {
           const id = a.school ? resolve(a.school) : null;
           if (a.school && !id) { applied.push(`Skipped a to-do: unknown school`); break; }
           const title = a.title.trim().slice(0, 200);
+          if (!title) break;
           const dupe = await tx.query.tasks.findFirst({
-            where: and(eq(schema.tasks.householdId, hid), eq(schema.tasks.done, false), sql`lower(${schema.tasks.title}) = ${title.toLowerCase()}`, id ? eq(schema.tasks.schoolId, id) : sql`${schema.tasks.schoolId} is null`),
+            where: and(eq(schema.tasks.householdId, hid), sql`lower(${schema.tasks.title}) = ${title.toLowerCase()}`, id ? eq(schema.tasks.schoolId, id) : sql`${schema.tasks.schoolId} is null`),
           });
-          if (dupe || !title) break;
+          if (dupe) { duplicates.push(`${id ? `${nameOf(id)}: ` : ""}the to-do "${title}" was already on the game plan.`); break; }
+          const taskId = crypto.randomUUID();
+          const dueDate = a.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(a.dueDate) ? a.dueDate : null;
           await tx.insert(schema.tasks).values({
-            id: crypto.randomUUID(), householdId: hid, schoolId: id, title, detail: a.detail.slice(0, 2000),
-            dueDate: a.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(a.dueDate) ? a.dueDate : null,
+            id: taskId, householdId: hid, schoolId: id, title, detail: a.detail.slice(0, 2000), dueDate,
             owner: a.owner, category: a.category, url: a.url && /^https?:\/\//.test(a.url) ? a.url : "", source: "email", createdById: actor,
           });
-          applied.push(`${id ? `${nameOf(id)}: ` : ""}new to-do "${title}"${a.dueDate ? ` due ${a.dueDate}` : ""}`);
+          applied.push(`${id ? `${nameOf(id)}: ` : ""}new to-do "${title}"${dueDate ? ` due ${dueDate}` : ""}`);
+          entry(id, { entity: "task", entityId: taskId, summary: `To-do added: ${title}${dueDate ? ` (due ${dueDate})` : ""}`, after: { title, dueDate, owner: a.owner } });
           break;
         }
         case "complete_task": {
-          const t = await tx.query.tasks.findFirst({ where: and(eq(schema.tasks.id, a.taskId), eq(schema.tasks.householdId, hid), eq(schema.tasks.done, false)) });
+          const t = await tx.query.tasks.findFirst({ where: and(eq(schema.tasks.id, a.taskId), eq(schema.tasks.householdId, hid)) });
           if (!t) break;
+          if (t.done) { duplicates.push(`"${t.title}" was already checked off.`); break; }
           await tx.update(schema.tasks).set({ done: true, doneById: actor, doneAt: new Date() }).where(eq(schema.tasks.id, t.id));
           applied.push(`${t.schoolId ? `${nameOf(t.schoolId)}: ` : ""}checked off "${t.title}"`);
+          entry(t.schoolId, { entity: "task", entityId: t.id, summary: `Checked off: ${t.title}`, before: { done: false }, after: { done: true, evidence: a.evidence } });
           break;
         }
         case "add_note": {
@@ -367,27 +453,42 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           await tx.update(schema.schools).set({ notes, updatedById: actor, updatedAt: new Date() }).where(eq(schema.schools.id, id));
           s.notes = notes;
           applied.push(`${nameOf(id)}: added a note`);
+          entry(id, { entity: "school", entityId: id, summary: `Note added: ${a.text.trim().slice(0, 300)}` });
           break;
         }
       }
     }
 
+    await logChanges(log, tx);
+    const lines = opts.amend ? [...(item.applied ?? []), ...applied.map((l) => `Review: ${l}`)] : applied;
+    const notices = [...item.notices, ...duplicates.filter((d) => !item.notices.includes(d))];
     await tx
       .update(schema.intakeItems)
-      .set({
-        status: applied.length ? "applied" : "ignored",
-        reason: applied.length ? "" : "Nothing in it to update.",
-        summary: summary.slice(0, 1000),
-        actions: parsed.data,
-        applied,
-        processedBy,
-        processedAt: new Date(),
-      })
+      .set(
+        opts.amend
+          ? { applied: lines, notices, status: lines.length ? "applied" : item.status }
+          : {
+              status: applied.length ? "applied" : "ignored",
+              reason: applied.length ? "" : duplicates.length ? "Everything in it was already recorded." : "Nothing in it to update.",
+              summary: summary.slice(0, 1000),
+              actions: parsed.data,
+              applied: lines,
+              notices,
+              processedBy,
+              processedAt: new Date(),
+            },
+      )
       .where(eq(schema.intakeItems.id, itemId));
   });
 
   if (created.length) scheduleEnrichment(created);
-  return { ok: true, applied };
+  if (duplicates.length) {
+    await notifySender(item, [
+      ...duplicates,
+      ...(applied.length ? [`Everything else in it was applied (${applied.length} change${applied.length > 1 ? "s" : ""}); see the Inbox.`] : []),
+    ]);
+  }
+  return { ok: true, applied, duplicates };
 }
 
 export async function ignoreIntake(itemId: string, reason: string, householdId?: string): Promise<boolean> {
@@ -424,4 +525,44 @@ export async function addLesson(values: { householdId: string | null; itemId?: s
   const id = crypto.randomUUID();
   await db.insert(schema.intakeLessons).values({ id, ...values, itemId: values.itemId ?? null, createdById: values.createdById ?? null, text });
   return id;
+}
+
+/**
+ * One-time catch-up for items read before history and fingerprints existed: give them a
+ * fingerprint (so a re-send is recognized) and copy their applied changes into the change log.
+ * Safe to run on every start; it only touches items that still need it.
+ */
+export async function backfillIntake(): Promise<void> {
+  const db = await getDb();
+  const items = await db.query.intakeItems.findMany({ where: inArray(schema.intakeItems.status, ["applied", "ignored", "pending"]) });
+  for (const it of items) {
+    if (!it.fingerprint || !/^[tf]:/.test(it.fingerprint)) {
+      const files = await db.query.intakeAttachments.findMany({ where: eq(schema.intakeAttachments.itemId, it.id) });
+      const fp = fingerprintOf(it.body, files.map((f) => ({ filename: f.filename, contentType: f.contentType, data: f.data })));
+      if (fp) await db.update(schema.intakeItems).set({ fingerprint: fp }).where(eq(schema.intakeItems.id, it.id));
+    }
+    if (it.status === "applied" && it.applied?.length) {
+      const logged = await db.query.changeLog.findFirst({ where: eq(schema.changeLog.itemId, it.id) });
+      if (logged) continue;
+      const schools = await db.query.schools.findMany({ where: eq(schema.schools.householdId, it.householdId) });
+      await logChanges(
+        it.applied.map((line) => {
+          const school = schools.find((sc) => line.startsWith(`${sc.name}: `) || line.includes(` ${sc.name} `));
+          return {
+            householdId: it.householdId,
+            schoolId: school?.id ?? null,
+            schoolName: school?.name ?? "",
+            entity: /award|scholarship|grant|loan|\$/i.test(line) ? ("award" as const) : /to-do|checked off/i.test(line) ? ("task" as const) : ("school" as const),
+            entityId: school?.id ?? it.id,
+            summary: school ? line.slice(school.name.length + 2) : line,
+            source: it.source,
+            itemId: it.id,
+            userId: it.userId,
+          };
+        }),
+      );
+      // keep the original time order
+      if (it.processedAt) await db.update(schema.changeLog).set({ createdAt: it.processedAt }).where(eq(schema.changeLog.itemId, it.id));
+    }
+  }
 }

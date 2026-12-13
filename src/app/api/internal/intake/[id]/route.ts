@@ -16,6 +16,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/internal/intake
     const res = await applyIntake(id, body.actions, "session");
     return Response.json(res, { status: res.ok ? 200 : 400 });
   }
+  if (body?.op === "amend") {
+    const res = await applyIntake(id, body.actions, "session", { amend: true });
+    return Response.json(res, { status: res.ok ? 200 : 400 });
+  }
   if (body?.op === "ignore") {
     const ok = await ignoreIntake(id, body.reason || "Nothing in it to update.");
     return Response.json({ ok }, { status: ok ? 200 : 404 });
@@ -27,5 +31,5 @@ export async function POST(req: Request, ctx: RouteContext<"/api/internal/intake
       return Response.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 400 });
     }
   }
-  return Response.json({ ok: false, error: 'op must be "apply", "ignore" or "preview"' }, { status: 400 });
+  return Response.json({ ok: false, error: 'op must be "apply", "amend", "ignore" or "preview"' }, { status: 400 });
 }

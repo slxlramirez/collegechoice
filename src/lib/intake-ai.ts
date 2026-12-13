@@ -91,7 +91,7 @@ export async function readIntakeWithAI(itemId: string): Promise<void> {
     const reading = await previewIntakeWithAI(itemId);
     const out = await applyIntake(itemId, reading.actions, "ai");
     if (!out.ok) throw new Error(out.error);
-    if (!out.applied.length) {
+    if (!out.applied.length && !out.duplicates.length) {
       await notifySender(item, [`It was read, but there was nothing in it to update. ${reading.actions.summary}`.slice(0, 600)]);
     }
   } catch (err) {

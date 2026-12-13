@@ -19,6 +19,8 @@ export function register() {
         console.log(`research: queued ${ids.length} school(s) at startup`);
         scheduleEnrichment(ids);
       }
+      const { backfillIntake } = await import("@/lib/intake");
+      await backfillIntake();
     } catch (err) {
       console.error("research: startup queue failed", err);
     }

@@ -10,7 +10,9 @@ import { AWARD_KINDS, TASK_CATEGORIES, TASK_OWNERS, type AwardKind, type TaskCat
 import { requireUser } from "@/lib/auth";
 import { researchBusy, scheduleEnrichment } from "@/lib/enrich";
 import { researchEnabled } from "@/lib/research";
-import { parseSchoolForm } from "@/lib/schools";
+import { parseSchoolForm, STATUS_LABELS } from "@/lib/schools";
+import { matchAward } from "@/lib/awards";
+import { logChanges } from "@/lib/history";
 
 // Schools, aid and the game plan are shared by the whole household: the student and every
 // parent can add, edit and remove them. Every query is scoped to the signed-in user's household.
@@ -32,6 +34,7 @@ export async function addSchool(_prev: SchoolFormState, formData: FormData): Pro
     updatedById: me.id,
     researchStatus: "pending",
   });
+  await logChanges([{ householdId: me.householdId, schoolId: id, schoolName: parsed.value.name, entity: "school", entityId: id, summary: `Added to the list (${STATUS_LABELS[parsed.value.status]})`, after: parsed.value, source: "manual", userId: me.id }]);
   after(() => scheduleEnrichment([id]));
   revalidatePath("/schools");
   return {
@@ -48,12 +51,25 @@ export async function updateSchool(schoolId: string, _prev: SchoolFormState, for
   if (!parsed.ok) return { status: "error", message: parsed.error };
 
   const db = await getDb();
-  const rows = await db
+  const before = await db.query.schools.findFirst({
+    where: and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)),
+  });
+  if (!before) return { status: "error", message: "That school isn't in your list anymore." };
+  await db
     .update(schema.schools)
     .set({ ...parsed.value, updatedById: me.id, updatedAt: new Date() })
-    .where(and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)))
-    .returning({ id: schema.schools.id });
-  if (!rows.length) return { status: "error", message: "That school isn't in your list anymore." };
+    .where(and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)));
+  const changed = (Object.keys(parsed.value) as (keyof typeof parsed.value)[]).filter((k) => before[k] !== parsed.value[k]);
+  if (changed.length) {
+    const words = changed.map((k) =>
+      k === "status" ? `status ${STATUS_LABELS[before.status]} → ${STATUS_LABELS[parsed.value.status]}` : k === "notes" ? "notes" : k,
+    );
+    await logChanges([{
+      householdId: me.householdId, schoolId, schoolName: parsed.value.name, entity: "school", entityId: schoolId,
+      summary: `Edited: ${words.join(", ")}`, before: Object.fromEntries(changed.map((k) => [k, before[k]])),
+      after: Object.fromEntries(changed.map((k) => [k, parsed.value[k]])), source: "manual", userId: me.id,
+    }]);
+  }
 
   revalidatePath("/schools");
   revalidatePath(`/schools/${schoolId}`);
@@ -64,9 +80,13 @@ export async function deleteSchool(formData: FormData): Promise<void> {
   const me = await requireUser();
   const schoolId = String(formData.get("schoolId") ?? "");
   const db = await getDb();
-  await db
+  const [gone] = await db
     .delete(schema.schools)
-    .where(and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)));
+    .where(and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)))
+    .returning();
+  if (gone) {
+    await logChanges([{ householdId: me.householdId, schoolId, schoolName: gone.name, entity: "school", entityId: schoolId, summary: "Removed from the list", before: { name: gone.name, status: gone.status }, source: "manual", userId: me.id }]);
+  }
   revalidatePath("/schools");
   redirect("/schools");
 }
@@ -108,8 +128,28 @@ export async function addAward(schoolId: string, _prev: AwardFormState, formData
   });
   if (!school) return { status: "error", message: "That school isn't in your list anymore." };
 
+  // never count the same money twice
+  const existing = await db.query.awards.findMany({ where: eq(schema.awards.schoolId, schoolId) });
+  const match = matchAward(existing, { name, kind, annualAmount: amount }, school.name);
+  if (match.kind !== "new") {
+    const m = existing.find((x) => x.id === match.award.id)!;
+    return {
+      status: "error",
+      message:
+        match.kind === "change"
+          ? `"${m.name}" is already recorded at $${m.annualAmount.toLocaleString("en-US")}/yr. If the amount changed, remove it and add the new amount so it isn't counted twice.`
+          : `That looks like "${m.name}" ($${m.annualAmount.toLocaleString("en-US")}/yr), which is already recorded. It wasn't added again.`,
+    };
+  }
+  const cost = school.profile?.facts.costOfAttendance ?? null;
+  if (cost && amount > cost) {
+    return { status: "error", message: `$${amount.toLocaleString("en-US")} a year is more than ${school.name}'s whole yearly cost. Enter the amount per year, not the total.` };
+  }
+
+  const awardId = crypto.randomUUID();
+  await logChanges([{ householdId: me.householdId, schoolId, schoolName: school.name, entity: "award", entityId: awardId, summary: `Award added: ${name}, $${amount.toLocaleString("en-US")}/yr for ${years} yr (${kind.replace("_", "-")})`, after: { name, kind, annualAmount: amount, years, notes }, source: "manual", userId: me.id }]);
   await db.insert(schema.awards).values({
-    id: crypto.randomUUID(),
+    id: awardId,
     householdId: me.householdId,
     schoolId,
     kind,
@@ -131,8 +171,12 @@ export async function deleteAward(formData: FormData): Promise<void> {
   const [row] = await db
     .delete(schema.awards)
     .where(and(eq(schema.awards.id, awardId), eq(schema.awards.householdId, me.householdId)))
-    .returning({ schoolId: schema.awards.schoolId });
-  if (row) revalidatePath(`/schools/${row.schoolId}`);
+    .returning();
+  if (row) {
+    const school = await db.query.schools.findFirst({ where: eq(schema.schools.id, row.schoolId) });
+    await logChanges([{ householdId: me.householdId, schoolId: row.schoolId, schoolName: school?.name ?? "", entity: "award", entityId: row.id, summary: `Award removed: ${row.name}, $${row.annualAmount.toLocaleString("en-US")}/yr`, before: { name: row.name, kind: row.kind, annualAmount: row.annualAmount, years: row.years, notes: row.notes }, source: "manual", userId: me.id }]);
+    revalidatePath(`/schools/${row.schoolId}`);
+  }
   revalidatePath("/schools");
 }
 
@@ -144,10 +188,15 @@ export async function toggleTask(formData: FormData): Promise<void> {
   const taskId = String(formData.get("taskId") ?? "");
   const done = formData.get("done") === "true";
   const db = await getDb();
-  await db
+  const [t] = await db
     .update(schema.tasks)
     .set(done ? { done: true, doneById: me.id, doneAt: new Date() } : { done: false, doneById: null, doneAt: null })
-    .where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId)));
+    .where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId)))
+    .returning();
+  if (t) {
+    const school = t.schoolId ? await db.query.schools.findFirst({ where: eq(schema.schools.id, t.schoolId) }) : undefined;
+    await logChanges([{ householdId: me.householdId, schoolId: t.schoolId, schoolName: school?.name ?? "", entity: "task", entityId: t.id, summary: `${done ? "Checked off" : "Unchecked"}: ${t.title}`, before: { done: !done }, after: { done }, source: "manual", userId: me.id }]);
+  }
   revalidatePath("/plan");
   revalidatePath("/schools", "layout");
   revalidatePath("/");
@@ -175,8 +224,10 @@ export async function addTask(_prev: TaskFormState, formData: FormData): Promise
     });
     if (!school) return { status: "error", message: "That school isn't in your list anymore." };
   }
+  const taskId = crypto.randomUUID();
+  await logChanges([{ householdId: me.householdId, schoolId, schoolName: "", entity: "task", entityId: taskId, summary: `To-do added: ${title}${dueDate ? ` (due ${dueDate})` : ""}`, after: { title, dueDate: dueDate || null, owner }, source: "manual", userId: me.id }]);
   await db.insert(schema.tasks).values({
-    id: crypto.randomUUID(),
+    id: taskId,
     householdId: me.householdId,
     schoolId,
     title,
@@ -196,7 +247,10 @@ export async function deleteTask(formData: FormData): Promise<void> {
   const me = await requireUser();
   const taskId = String(formData.get("taskId") ?? "");
   const db = await getDb();
-  await db.delete(schema.tasks).where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId)));
+  const [t] = await db.delete(schema.tasks).where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId))).returning();
+  if (t) {
+    await logChanges([{ householdId: me.householdId, schoolId: t.schoolId, schoolName: "", entity: "task", entityId: t.id, summary: `To-do removed: ${t.title}`, before: { title: t.title, dueDate: t.dueDate, done: t.done }, source: "manual", userId: me.id }]);
+  }
   revalidatePath("/plan");
   revalidatePath("/");
 }

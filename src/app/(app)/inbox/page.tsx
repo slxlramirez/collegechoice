@@ -18,6 +18,7 @@ const STATUS: Record<IntakeStatus, { label: string; cls: string }> = {
   held: { label: "Held", cls: "bg-danger-soft text-danger" },
   ignored: { label: "Nothing to do", cls: "bg-paper text-muted" },
   failed: { label: "Couldn't read", cls: "bg-danger-soft text-danger" },
+  duplicate: { label: "Already received", cls: "bg-paper text-muted" },
 };
 
 export default async function InboxPage() {

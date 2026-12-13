@@ -218,6 +218,7 @@ export const intakeItems = pgTable(
     status: intakeStatusEnum("status").notNull().default("pending"),
     reason: text("reason").notNull().default(""), // why it was held / ignored / failed
     notices: jsonb("notices").$type<string[]>().notNull().default([]), // e.g. an attachment that was skipped
+    fingerprint: text("fingerprint").notNull().default(""), // hash of the text + attachments, to catch the same email twice
     authCheck: text("auth_check").notNull().default(""), // SPF/DKIM summary for emails
     summary: text("summary").notNull().default(""),
     actions: jsonb("actions").$type<IntakeActions>(),
@@ -226,7 +227,7 @@ export const intakeItems = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
   },
-  (t) => [index("intake_household_idx").on(t.householdId, t.receivedAt)],
+  (t) => [index("intake_household_idx").on(t.householdId, t.receivedAt), index("intake_fingerprint_idx").on(t.householdId, t.fingerprint)],
 );
 
 export const intakeAttachments = pgTable(
@@ -258,6 +259,31 @@ export const intakeLessons = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("intake_lessons_household_idx").on(t.householdId)],
+);
+
+// History: every change to a school, its aid and its to-dos, by whom, from where, before and after.
+// Rows are never edited or deleted (except with the whole household), and have no foreign key to
+// schools/awards so history outlives a deleted school or award.
+export const changeLog = pgTable(
+  "change_log",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    schoolId: text("school_id"),
+    schoolName: text("school_name").notNull().default(""),
+    entity: text("entity", { enum: ["school", "award", "task"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    summary: text("summary").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    source: text("source").notNull(), // ChangeSource
+    itemId: text("item_id"), // the intake item it came from, if any
+    userId: text("user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("change_log_school_idx").on(t.schoolId, t.createdAt), index("change_log_household_idx").on(t.householdId, t.createdAt)],
 );
 
 export type User = typeof users.$inferSelect;

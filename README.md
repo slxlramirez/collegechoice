@@ -133,7 +133,17 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 
 **When something doesn't work**, the sender gets an email and the Inbox item shows why. That covers a forgery-check hold, the daily limit, skipped attachments (Word files, oversized files, too many), an email with nothing readable, a reading that failed, or one that found nothing to update. Unknown senders get nothing, so the address can't be used to send mail to strangers.
 
-**Awards are line items.** Each award in a letter becomes its own row, named exactly as the letter names it ("Merit Scholar", "Federal Pell Grant", "Direct Subsidized Loan"). When the same award turns up again under a more specific name (same school, kind and yearly amount), the existing row is renamed instead of being counted twice.
+**Never double count.** Every award goes through one check, `matchAward()` in `src/lib/awards.ts`. It's used by intake reading, reviews and the manual form. Names are compared by their meaningful words, ignoring the school's name and words like "scholarship", so "Rose-Hulman Merit Scholarship" ≈ "Merit Scholar" and "Trustee's" ≈ "Trustees".
+
+- **Same name, same yearly amount:** already recorded. It isn't added; the sender is told.
+- **Different name, same money** (similar name, or same kind and amount): the same award seen again. The row is renamed to the letter's name, not added.
+- **Same name, different amount:** the letter updated it. The row is updated, and the old amount stays in history.
+- **A yearly amount larger than the school's whole yearly cost:** refused as "probably a multi-year total".
+- **Anything else:** a new line item, named exactly as the letter names it.
+
+The same email or file sent twice is caught before it's read (`fingerprint`: one key for the text, one per attachment). It's kept as "Already received", and the sender is emailed. Anything that turns out to be already recorded is listed in the Inbox and emailed to the sender: "nothing was counted twice".
+
+**History.** Every change to a school, its aid and its to-dos is written to `change_log`, whether it came from an email, a paste, by hand, a review or research. Each entry has who, when and the before and after values. It's shown under **History** on the school page. Rows are never edited and survive deleted schools and awards.
 
 **Reading the inbox.** With `ANTHROPIC_API_KEY` set and `INTAKE_AUTO` not `0`, each item is read on arrival by **Claude Haiku 5.5** (`INTAKE_MODEL` overrides it; `src/lib/intake-ai.ts`). Setting the key does *not* start automatic school research; that also needs `RESEARCH_AUTO=1`. `./deploy/intake.sh preview <id>` shows what the model would change without applying anything, which is useful to compare against a session reading before turning `INTAKE_AUTO` on. Otherwise items wait as "Waiting to be read" and are processed in a Claude Code session:
 
@@ -141,6 +151,7 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 ./deploy/intake.sh pending                          # waiting items, with each family's schools and open tasks
 ./deploy/intake.sh attachment <id> award.pdf        # download an attachment to read it
 ./deploy/intake.sh apply <item-id> actions.json     # IntakeActions JSON; the server validates and applies it
+./deploy/intake.sh amend <item-id> actions.json     # fix an item already read (after review); logged as "fixed in review"
 ./deploy/intake.sh ignore <item-id> "Newsletter, nothing to update"
 ./deploy/intake.sh preview <item-id>                # API model's reading, not applied (needs the key)
 ```

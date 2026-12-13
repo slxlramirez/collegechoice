@@ -22,8 +22,9 @@ export async function pasteIntake(_prev: PasteState, formData: FormData): Promis
   }
   const res = await receivePaste(me, body, note, files);
   if (!res.ok) return { status: "error", message: res.error };
-  after(() => readIntakeWithAI(res.itemId));
   revalidatePath("/inbox");
+  if (res.duplicate) return { status: "error", message: res.duplicate };
+  after(() => readIntakeWithAI(res.itemId));
   return {
     status: res.skipped.length ? "error" : "saved",
     message: res.skipped.length ? `Saved, but: ${res.skipped.join(" ")}` : "Got it. It's in the inbox below.",

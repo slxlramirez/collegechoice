@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { researchBusy } from "@/lib/enrich";
@@ -17,6 +17,14 @@ import { SchoolMark } from "../tabs";
 import { AddAwardForm } from "./award-form";
 
 export const metadata = { title: "School · College Choice" };
+
+const SOURCE_LABEL: Record<string, string> = {
+  email: "from a forwarded email",
+  paste: "from a pasted email",
+  manual: "by hand",
+  review: "fixed in review",
+  research: "from research",
+};
 
 const AWARD_LABEL = { merit: "Merit", need: "Need-based grant", work_study: "Work-study", loan: "Loan" } as const;
 
@@ -59,13 +67,18 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   });
   if (!school) notFound();
 
-  const [people, images, awards, tasks] = await Promise.all([
+  const [people, images, awards, tasks, history] = await Promise.all([
     db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
     db.select({ kind: schema.schoolImages.kind }).from(schema.schoolImages).where(eq(schema.schoolImages.schoolId, id)),
     db.query.awards.findMany({ where: eq(schema.awards.schoolId, id), orderBy: [asc(schema.awards.createdAt)] }),
     db.query.tasks.findMany({
       where: eq(schema.tasks.schoolId, id),
       orderBy: [asc(schema.tasks.done), sql`${schema.tasks.dueDate} asc nulls last`, asc(schema.tasks.createdAt)],
+    }),
+    db.query.changeLog.findMany({
+      where: and(eq(schema.changeLog.schoolId, id), eq(schema.changeLog.householdId, user.householdId)),
+      orderBy: [desc(schema.changeLog.createdAt)],
+      limit: 100,
     }),
   ]);
   const who = (uid: string | null) => {
@@ -308,6 +321,25 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
             <div className="mt-4">
               <EditSchoolForm school={school} />
             </div>
+          </details>
+
+          <details className="rounded-2xl border border-line bg-surface px-6 py-4">
+            <summary className="cursor-pointer font-semibold">History ({history.length})</summary>
+            {history.length ? (
+              <ol className="mt-3 space-y-2.5 text-sm">
+                {history.map((h) => (
+                  <li key={h.id}>
+                    <p>{h.summary}</p>
+                    <p className="text-xs text-muted">
+                      {fmt(h.createdAt)} · {who(h.userId) === "someone" ? "" : `${who(h.userId)}, `}
+                      {SOURCE_LABEL[h.source] ?? h.source}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-muted">Changes to this school, its aid and its to-dos are listed here.</p>
+            )}
           </details>
 
           <div className="px-1 text-sm text-muted">
