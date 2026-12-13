@@ -16,6 +16,7 @@ fi
 
 git push origin HEAD:main
 ./deploy/build.sh
+ssh $HOST "mkdir -p college-choice-upload"
 rsync -az --delete dist/app/ $HOST:college-choice-upload/app/
 rsync -a deploy/college-choice.service deploy/backup.sh $HOST:college-choice-upload/
 
