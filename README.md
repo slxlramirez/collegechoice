@@ -68,7 +68,7 @@ This pushes `HEAD` to GitHub `main` and builds locally (the droplet has 1 CPU an
 
 ### Settings
 
-`/etc/college-choice/env` (root-only) holds `APP_URL`, `DATABASE_URL` (password generated on the server), `BOOTSTRAP_PARENT_EMAILS`, `SMTP_URL` and `EMAIL_FROM`. See `.env.example` for what each one does. To change one, run this from the Mac:
+`/etc/college-choice/env` (root-only) holds `APP_URL`, `DATABASE_URL` (password generated on the server), `BOOTSTRAP_PARENT_EMAILS`, `SMTP_URL`, `EMAIL_FROM`, `ANTHROPIC_API_KEY` and `FAMILY_HOME_STATE`. See `.env.example` for what each one does. To change one, run this from the Mac:
 
 ```bash
 ./deploy/set-env.sh BOOTSTRAP_PARENT_EMAILS   # or any other setting name
@@ -85,6 +85,18 @@ It asks for the value at a hidden prompt, sends it over stdin (never on a comman
 ```
 
 This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`. Port 2525 is used because DigitalOcean blocks outgoing SMTP on 465 and 587, and `requireTLS` makes the connection use STARTTLS encryption. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
+
+### School research
+
+When a school is added, a background job (`src/lib/enrich.ts`, one school at a time) looks it up:
+
+1. **Wikidata** (no key needed): website, coordinates for the map, city and state, IPEDS id, and the logo, plus the school site's own icon. Images are stored in Postgres and served from `/schools/[id]/image`.
+2. **Claude web research** (`src/lib/research.ts`, `claude-opus-5-5` with web search and web fetch): costs, application rounds, aid forms and deadlines, scholarships, and a to-do list. The results are stored in `schools.profile`, and each to-do becomes a task in the game plan (`/plan`). This step needs `ANTHROPIC_API_KEY`. Without it, schools show `no_key` and research starts automatically once the key is set (the startup hook in `src/instrumentation.ts` re-queues them). Each school costs roughly $0.50–$1.50 in API usage. A school page's **Research again** button reruns it, keeping tasks someone already checked off.
+
+```bash
+./deploy/set-env.sh ANTHROPIC_API_KEY
+./deploy/set-env.sh FAMILY_HOME_STATE   # e.g. TX: research then reports in-state vs out-of-state costs
+```
 
 ### Logs and checks
 
