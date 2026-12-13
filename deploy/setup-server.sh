@@ -2,15 +2,17 @@
 # One-time setup of collegechoice.orangepulley.com on do02. Safe to re-run: every step checks first.
 #   ./deploy/setup-server.sh            node, user, database + secrets, systemd, nginx (HTTP), backups
 #   ./deploy/setup-server.sh --tls      then: certbot for collegechoice.orangepulley.com (needs DNS live)
-# After this, ./deploy/deploy.sh ships the app.
+# After this, ./deploy/deploy.sh ships the app. Re-run this (not deploy.sh) after changing
+# college-choice.service, backup.sh, the nginx files or the sudoers rule: those need admin (do02).
 #
 # Layout on do02 (same pattern as the droplet's other Next.js app, blokyz-market):
 #   /opt/college-choice/node/      Node.js (official linux-x64 build, checksum-verified), root-owned
-#   /opt/college-choice/app/       the Next.js standalone server, root-owned (deploy.sh)
+#   /opt/college-choice/app/       the Next.js standalone server, owned by the collegechoice deploy user (deploy.sh)
 #   /opt/college-choice/backup.sh  nightly pg_dump, run by /etc/cron.d/college-choice-backup
 #   /etc/college-choice/env        DATABASE_URL, APP_URL, BOOTSTRAP_PARENT_EMAILS, SMTP_URL, EMAIL_FROM; root-only
 #   Postgres                       database + role "collegechoice" in the droplet's PostgreSQL 16 cluster
 #   systemd                        college-choice.service on 127.0.0.1:8097, as the college-choice system user
+#   ssh collegechoice.deploy       the collegechoice deploy user: owns app/, may restart the service
 #   nginx                          sites-available/collegechoice-orangepulley-com, TLS by certbot
 #   /var/backups/college-choice/   the nightly dumps (14 days)
 set -euo pipefail
@@ -49,6 +51,29 @@ fi
 echo "node: $($O/node/bin/node --version)"
 id college-choice >/dev/null 2>&1 || sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin college-choice
 echo "user: college-choice"
+REMOTE
+
+# ---------- 1b · the collegechoice deploy user (ssh collegechoice.deploy) ----------
+# Logs in with its own key (~/.ssh/id_ed25519_collegechoice), owns /opt/college-choice/app so
+# deploy.sh can rsync without sudo, and may only restart the service and read its log. It can't
+# touch the unit, the env file, node or the root cron backup script. The app itself runs as the
+# separate no-login college-choice user, which can read the code but not change it.
+pub=$(cat ~/.ssh/id_ed25519_collegechoice.pub)
+ssh $HOST "PUB='$pub' bash -s" <<'REMOTE'
+set -euo pipefail
+id collegechoice >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash collegechoice
+sudo install -d -o collegechoice -g collegechoice -m 700 /home/collegechoice/.ssh
+printf '%s\n' "$PUB" | sudo install -o collegechoice -g collegechoice -m 600 /dev/stdin /home/collegechoice/.ssh/authorized_keys
+sudo install -d -o collegechoice -g collegechoice -m 755 /opt/college-choice/app
+sudo chown -R collegechoice:collegechoice /opt/college-choice/app
+t=$(mktemp)
+printf '%s\n' \
+  "# collegechoice deploy user: restart the app and read its log, nothing else (deploy/setup-server.sh)" \
+  "collegechoice ALL=(root) NOPASSWD: /usr/bin/systemctl restart college-choice" \
+  "collegechoice ALL=(root) NOPASSWD: /usr/bin/journalctl -u college-choice -n 100 --no-pager" > $t
+sudo visudo -cqf $t && sudo install -o root -g root -m 440 $t /etc/sudoers.d/collegechoice
+rm -f $t
+echo "deploy user: collegechoice"
 REMOTE
 
 # ---------- 2 · database + env file (password generated on the server, never printed) ----------

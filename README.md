@@ -44,13 +44,13 @@ Schema changes: edit `src/db/schema.ts`, then `npx drizzle-kit generate --name <
 
 Live at https://collegechoice.orangepulley.com. Code: https://github.com/slxlramirez/collegechoice (`main` is what's deployed).
 
-It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. SSH in with the `do02` host from `~/.ssh/config` (admin user with sudo; root login is off).
+It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. Two SSH hosts in `~/.ssh/config` reach it. `collegechoice.deploy` logs in as the app's own `collegechoice` user only (key `~/.ssh/id_ed25519_collegechoice`): it owns the app folder and may restart the service and read its log, nothing else. `do02` is the admin user with sudo, for settings and server changes (root login is off).
 
 | What | Where on do02 |
 | --- | --- |
-| App (Next.js standalone, root-owned) | `/opt/college-choice/app/` |
+| App (Next.js standalone, owned by the `collegechoice` deploy user) | `/opt/college-choice/app/` |
 | Node.js 24 (its own copy) | `/opt/college-choice/node/` |
-| Service | `college-choice.service`, user `college-choice`, `127.0.0.1:8097` |
+| Service | `college-choice.service` on `127.0.0.1:8097`, run as the no-login `college-choice` user (can read the code, not change it) |
 | Settings and secrets (root-only) | `/etc/college-choice/env` |
 | Database | `collegechoice` database and role in the PostgreSQL 16 cluster |
 | nginx site | `/etc/nginx/sites-available/collegechoice-orangepulley-com`, plus `snippets/collegechoice-headers.conf` and `conf.d/collegechoice-ratelimit.conf` |
@@ -64,26 +64,32 @@ Commit, then from your Mac:
 ./deploy/deploy.sh
 ```
 
-This pushes `HEAD` to GitHub `main` and builds locally (the droplet has 1 CPU and other sites). It then copies `dist/app/` to the droplet, restarts the service and checks `/api/health`. Migrations run on startup. It refuses to run with uncommitted changes in `src/`, `drizzle/`, `deploy/` and similar, so the live site always matches a commit.
+This pushes `HEAD` to GitHub `main` and builds locally (the droplet has 1 CPU and other sites). Then, as `collegechoice.deploy`, it copies `dist/app/` to the droplet, restarts the service and checks `/api/health`. The systemd unit and `backup.sh` belong to root, so `deploy.sh` can't change them; it warns if they differ from the repo, and `./deploy/setup-server.sh` installs them. Migrations run on startup. It refuses to run with uncommitted changes in `src/`, `drizzle/`, `deploy/` and similar, so the live site always matches a commit.
 
 ### Settings
 
-`/etc/college-choice/env` holds `APP_URL`, `DATABASE_URL` (password generated on the server), `BOOTSTRAP_PARENT_EMAILS`, `SMTP_URL` and `EMAIL_FROM`. See `.env.example` for what each one does. To change one:
+`/etc/college-choice/env` (root-only) holds `APP_URL`, `DATABASE_URL` (password generated on the server), `BOOTSTRAP_PARENT_EMAILS`, `SMTP_URL` and `EMAIL_FROM`. See `.env.example` for what each one does. To change one, run this from the Mac:
 
 ```bash
-ssh do02
-sudo nano /etc/college-choice/env
-sudo systemctl restart college-choice
+./deploy/set-env.sh BOOTSTRAP_PARENT_EMAILS   # or any other setting name
 ```
+
+It asks for the value at a hidden prompt, sends it over stdin (never on a command line or in shell history), writes it to the env file and restarts the app.
 
 `ENABLE_DEV_LOGIN` is never set here, and production builds ignore it anyway (`/dev` is a 404).
 
-**Email.** Sign-in links need `SMTP_URL`. Without it, production refuses to send. The suggested setup is [Resend](https://resend.com): add `orangepulley.com` as a domain, add the DNS records it shows, create an API key, then set `SMTP_URL=smtps://resend:YOUR_API_KEY@smtp.resend.com:465`. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach the SMTP server.
+**Email.** Sign-in links go out through SendGrid SMTP. `orangepulley.com` is already authenticated in SendGrid (the `s1`/`s2._domainkey` DNS records), so `no-reply@orangepulley.com` can send. To set or rotate the key:
+
+```bash
+./deploy/set-env.sh SENDGRID_KEY
+```
+
+This stores `SMTP_URL=smtps://apikey:KEY@smtp.sendgrid.net:465`. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
 
 ### Logs and checks
 
 ```bash
-ssh do02 'sudo journalctl -u college-choice -n 100 --no-pager'
+ssh collegechoice.deploy 'sudo journalctl -u college-choice -n 100 --no-pager'
 curl https://collegechoice.orangepulley.com/api/health    # {"ok":true}
 ```
 
@@ -99,4 +105,4 @@ Restore into an empty database: stop the service, then drop and recreate the `co
 
 ### Setting it up from scratch
 
-`./deploy/setup-server.sh` does the one-time setup and is safe to re-run. It installs Node, creates the system user, the database and role, and the env file (password generated on the server and never printed). It also installs the systemd unit, the nginx site (HTTP) and the backup cron. After that, run `./deploy/deploy.sh`, then `./deploy/setup-server.sh --tls` to get the certificate with `certbot --nginx`. The certificate renews through the droplet's certbot timer.
+`./deploy/setup-server.sh` does the one-time setup and is safe to re-run. It installs Node, creates the service user and the `collegechoice` deploy user (with the key from `~/.ssh/id_ed25519_collegechoice.pub` and its sudoers rule), the database and role, and the env file (password generated on the server and never printed). It also installs the systemd unit, the nginx site (HTTP) and the backup cron. After that, run `./deploy/deploy.sh`, then `./deploy/setup-server.sh --tls` to get the certificate with `certbot --nginx`. The certificate renews through the droplet's certbot timer.
