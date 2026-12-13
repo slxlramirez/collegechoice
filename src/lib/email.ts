@@ -1,0 +1,73 @@
+import "server-only";
+import nodemailer from "nodemailer";
+
+type Mail = { to: string; subject: string; text: string; html: string };
+
+export type SendResult = { devLink?: string };
+
+/**
+ * Sends mail through SMTP_URL (e.g. smtps://user:pass@smtp.resend.com:465).
+ * Without SMTP_URL in development, the link is printed to the server console
+ * and returned so the page can show it. In production SMTP_URL is required.
+ */
+export async function sendMail(mail: Mail, link: string): Promise<SendResult> {
+  const smtp = process.env.SMTP_URL;
+  if (!smtp) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SMTP_URL is not configured; cannot send sign-in email.");
+    }
+    console.log(`\n[dev email] to=${mail.to} subject="${mail.subject}"\n  ${link}\n`);
+    return { devLink: link };
+  }
+  const transport = nodemailer.createTransport(smtp);
+  await transport.sendMail({
+    from: process.env.EMAIL_FROM ?? "College Choice <no-reply@orangepulley.com>",
+    ...mail,
+  });
+  return {};
+}
+
+function layout(heading: string, body: string, link: string, cta: string, footer: string): string {
+  return `<!doctype html><html><body style="margin:0;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1f2937">
+<div style="max-width:480px;margin:40px auto;background:#fff;border-radius:12px;padding:32px;border:1px solid #e7e2d8">
+<p style="margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b45309">College Choice</p>
+<h1 style="margin:0 0 16px;font-size:22px">${heading}</h1>
+<p style="margin:0 0 24px;line-height:1.5">${body}</p>
+<a href="${link}" style="display:inline-block;background:#1e3a5f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${cta}</a>
+<p style="margin:24px 0 0;font-size:13px;color:#6b7280;line-height:1.5">${footer}</p>
+</div></body></html>`;
+}
+
+export function signInEmail(to: string, link: string, minutes: number): Mail {
+  return {
+    to,
+    subject: "Your College Choice sign-in link",
+    text: `Sign in to College Choice:\n\n${link}\n\nThis link works once and expires in ${minutes} minutes. If you didn't ask for it, ignore this email.`,
+    html: layout(
+      "Sign in",
+      "Tap the button to sign in. No password needed.",
+      link,
+      "Sign in to College Choice",
+      `This link works once and expires in ${minutes} minutes. If you didn't ask for it, you can ignore this email.`,
+    ),
+  };
+}
+
+export function inviteEmail(to: string, inviterName: string, householdName: string, link: string, days: number): Mail {
+  return {
+    to,
+    subject: `${inviterName} invited you to College Choice`,
+    text: `${inviterName} invited you to join "${householdName}" on College Choice, where your family is comparing colleges, aid and fit.\n\nAccept the invite:\n\n${link}\n\nThis link expires in ${days} days.`,
+    html: layout(
+      "You're invited",
+      `${escapeHtml(inviterName)} invited you to join <strong>${escapeHtml(householdName)}</strong> on College Choice, where your family is comparing colleges, aid and fit.`,
+      link,
+      "Accept invite",
+      `This link works once and expires in ${days} days. After that you can sign in any time with your email.`,
+    ),
+  };
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}

@@ -1,0 +1,31 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { Card, Wordmark } from "@/components/ui";
+import { LoginForm } from "./login-form";
+
+export const metadata = { title: "Sign in · College Choice" };
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  if (await getCurrentUser()) redirect("/");
+  const { error } = await searchParams;
+
+  return (
+    <main className="flex flex-1 items-center justify-center px-4 py-16">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 text-center">
+          <Wordmark className="text-3xl" />
+          <p className="mt-2 text-muted">Choosing a college, together.</p>
+        </div>
+        <Card>
+          {error === "expired" && (
+            <p className="mb-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
+              That link has expired or was already used. Request a new one below.
+            </p>
+          )}
+          <LoginForm />
+        </Card>
+        <p className="mt-6 text-center text-xs text-muted">Private family workspace. Access is by invitation.</p>
+      </div>
+    </main>
+  );
+}
