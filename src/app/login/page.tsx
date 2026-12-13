@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { devLoginEnabled } from "@/lib/dev";
 import { Card, Wordmark } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
@@ -25,6 +27,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <LoginForm />
         </Card>
         <p className="mt-6 text-center text-xs text-muted">Private family workspace. Access is by invitation.</p>
+        {devLoginEnabled() && (
+          <p className="mt-4 text-center text-sm">
+            <Link href="/dev" className="font-semibold text-accent underline">
+              Local dev: sign in without email →
+            </Link>
+          </p>
+        )}
       </div>
     </main>
   );

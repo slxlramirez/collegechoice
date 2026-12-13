@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { devLoginEnabled } from "@/lib/dev";
 import { Wordmark } from "@/components/ui";
 import { signOut } from "../auth/verify/actions";
 import { NavLinks } from "./nav-links";
@@ -23,6 +24,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex flex-1 flex-col">
+      {devLoginEnabled() && (
+        <div className="bg-accent-soft px-4 py-1.5 text-center text-xs text-accent">
+          Local dev · signed in as <strong>{user.name}</strong> ({user.role}) ·{" "}
+          <Link href="/dev" className="font-semibold underline">
+            switch user
+          </Link>
+        </div>
+      )}
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="shrink-0">

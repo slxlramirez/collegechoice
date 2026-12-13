@@ -11,7 +11,25 @@ npm run dev
 
 Open http://localhost:3210. Local dev needs no database server: without `DATABASE_URL`, the app uses PGlite (Postgres running in-process) stored in `./.data/pglite`. Migrations run automatically.
 
-`.env.local` sets `BOOTSTRAP_PARENT_EMAILS=parent@example.com`. Sign in with that address. With no `SMTP_URL`, the sign-in link appears on the page and in the terminal instead of being emailed.
+### Signing in locally (no email)
+
+Create `.env.local`:
+
+```
+APP_URL=http://localhost:3210
+ENABLE_DEV_LOGIN=true
+BOOTSTRAP_PARENT_EMAILS=parent@example.test
+```
+
+Then open http://localhost:3210/dev and click a family member to sign in as them. A yellow bar at the top of every page shows who you are and links back to switch. **Reset to fixtures** wipes the local database and reloads the test family from `src/db/fixtures.ts`:
+
+| Who | Role | Notes |
+| --- | --- | --- |
+| Pat Example | parent | sees everything, including finances |
+| Sam Example | student | no finances |
+| Jordan Example | parent | invite still pending |
+
+Dev sign-in only works when `ENABLE_DEV_LOGIN=true` **and** the app is a non-production build, so it can't be turned on for the droplet. The real email flow also works locally: with no `SMTP_URL`, the link shows on the page instead of being emailed.
 
 Schema changes: edit `src/db/schema.ts`, then `npx drizzle-kit generate --name <what-changed>`.
 

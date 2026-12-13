@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
-export function Card({ className = "", ...props }: ComponentProps<"div">) {
-  return <div className={`rounded-2xl border border-line bg-surface p-6 ${className}`} {...props} />;
+export function Card({ className = "", padded = true, ...props }: ComponentProps<"div"> & { padded?: boolean }) {
+  return <div className={`rounded-2xl border border-line bg-surface ${padded ? "p-6" : ""} ${className}`} {...props} />;
 }
 
 export function Label({ className = "", ...props }: ComponentProps<"label">) {
