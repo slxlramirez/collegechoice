@@ -337,7 +337,7 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
     const nameOf = (id: string) => byId.get(id)?.name ?? "a school";
     const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
     const entry = (schoolId: string | null, e: Omit<ChangeEntry, "householdId" | "schoolId" | "schoolName" | "source" | "itemId" | "userId">) =>
-      log.push({ householdId: hid, schoolId, schoolName: schoolId ? nameOf(schoolId) : "", source, itemId, userId: actor, ...e });
+      log.push({ householdId: hid, schoolId, schoolName: schoolId ? nameOf(schoolId) : "", source, itemId, userId: opts.amend ? null : actor, ...e });
 
     for (const a of actions) {
       switch (a.type) {
