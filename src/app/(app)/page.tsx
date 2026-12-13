@@ -9,6 +9,8 @@ import { money } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
 import { redirect } from "next/navigation";
+import { FocusCard } from "@/components/focus-card";
+import { todaysFocus } from "@/lib/focus";
 import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
@@ -77,7 +79,7 @@ export default async function HomePage() {
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
   // a student's first visit goes straight to the walkthrough
   if (user.role === "student" && !studentProfile) redirect("/onboarding");
-  const rows = await loadSchoolRows(user.householdId);
+  const [rows, today] = await Promise.all([loadSchoolRows(user.householdId), todaysFocus(user)]);
   const inHand = (st: string) => st === "admitted" || st === "committed";
   const gapRows = rows
     .filter((r) => r.status !== "denied")
@@ -124,6 +126,8 @@ export default async function HomePage() {
           </Link>
         </Card>
       )}
+
+      <FocusCard focus={today.focus} next={today.next} streak={today.streak} />
 
       {student && !studentProfile?.completedAt && (
         <Card className="flex flex-col gap-3 border-brand/40 sm:flex-row sm:items-center sm:justify-between">

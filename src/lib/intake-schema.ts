@@ -49,6 +49,16 @@ export const IntakeActionSchema = z.discriminatedUnion("type", [
     evidence: z.string(),
   }),
   z.object({
+    type: z.literal("add_contact"),
+    school: SchoolRef,
+    name: z.string().describe("The person's full name as signed, e.g. 'Lisa Norton'; or an office name if no person is named"),
+    title: z.string().describe("Their title, e.g. 'Dean of Admissions', or ''"),
+    role: z.enum(["admissions_counselor", "admissions", "financial_aid", "scholarships", "department", "honors", "housing", "billing", "leadership", "other"]),
+    email: z.string().nullable().describe("Only if written in the email"),
+    phone: z.string().nullable().describe("Only if written in the email"),
+    contactFor: z.string().describe("Plain words: what to contact them about, e.g. 'Questions about the admission offer'"),
+  }),
+  z.object({
     type: z.literal("add_note"),
     school: SchoolRef,
     text: z.string().describe("A short note worth keeping on the school, in plain words"),

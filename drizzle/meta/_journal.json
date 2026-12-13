@@ -57,6 +57,13 @@
       "when": 1797200868769,
       "tag": "0007_profiles_scholarships",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797204865409,
+      "tag": "0008_contacts_focus",
+      "breakpoints": true
     }
   ]
 }

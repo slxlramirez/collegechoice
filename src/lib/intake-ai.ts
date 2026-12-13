@@ -35,7 +35,8 @@ Return a short summary and the updates it supports, using only these actions:
 - add_award for each scholarship, grant, work-study or loan offered, one action per line item, named exactly as the letter names it (e.g. "Merit Scholar", "Federal Pell Grant", "Federal Direct Subsidized Loan"); never combine lines. Amounts are dollars per year: add fall and spring semester amounts together, and divide a multi-year total by its years. If the email doesn't say whether it renews, use 4 years and say "renewal terms not stated" in its notes. Award letters are often attached as PDFs; read them
 - add_task for each concrete thing the family now needs to do (with its date and who does it); not for things already done, and not for a step that is already in the open tasks list, even if it's worded differently (e.g. "Pay the enrollment deposit" already covers "Submit the deposit")
 - complete_task when the email shows one of the family's open tasks is done (use its id from the list)
-- add_note for anything else worth remembering about a school (portal login steps, a contact, a visit date)
+- add_contact for each person who signs or sends the email (a dean, an admissions counselor, a financial aid or scholarship officer, an engineering recruiter) and for any office the email gives contact details for; use only names, titles, emails and phones written in the email
+- add_note for anything else worth remembering about a school (portal login steps, a visit date)
 - create_school only if the email is about a school not in the family's list
 
 Use existing school ids from the list whenever the email is about one of those schools. If the email isn't about any school (spam, newsletters, unrelated), return no actions and say so in the summary. Never guess numbers or dates that aren't in the email.`;

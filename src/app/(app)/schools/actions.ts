@@ -105,6 +105,47 @@ export async function researchAgain(formData: FormData): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// People at a school
+
+export type ContactFormState = { status: "idle" | "saved" | "error"; message?: string };
+const CONTACT_ROLES = ["admissions_counselor", "admissions", "financial_aid", "scholarships", "department", "honors", "housing", "billing", "leadership", "other"];
+
+export async function addContact(schoolId: string, _prev: ContactFormState, formData: FormData): Promise<ContactFormState> {
+  const me = await requireUser();
+  const get = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max);
+  const name = get("name", 120);
+  const role = get("role", 40);
+  const email = get("email", 200).toLowerCase();
+  if (!name) return { status: "error", message: "Add their name." };
+  if (!CONTACT_ROLES.includes(role)) return { status: "error", message: "Pick what they handle." };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", message: "That email doesn't look right." };
+  const db = await getDb();
+  const school = await db.query.schools.findFirst({ where: and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)) });
+  if (!school) return { status: "error", message: "That school isn't in your list anymore." };
+  const id = crypto.randomUUID();
+  await db.insert(schema.contacts).values({
+    id, householdId: me.householdId, schoolId, kind: "person", name, title: get("title", 160), role, email,
+    phone: get("phone", 60), notes: get("notes", 500), source: "manual", createdById: me.id,
+  });
+  await logChanges([{ householdId: me.householdId, schoolId, schoolName: school.name, entity: "contact", entityId: id, summary: `Contact added: ${name}`, after: { name, role, email }, source: "manual", userId: me.id }]);
+  revalidatePath(`/schools/${schoolId}`);
+  return { status: "saved" };
+}
+
+export async function removeContact(formData: FormData): Promise<void> {
+  const me = await requireUser();
+  const db = await getDb();
+  const [c] = await db
+    .delete(schema.contacts)
+    .where(and(eq(schema.contacts.id, String(formData.get("contactId") ?? "")), eq(schema.contacts.householdId, me.householdId), eq(schema.contacts.source, "manual")))
+    .returning();
+  if (c) {
+    await logChanges([{ householdId: me.householdId, schoolId: c.schoolId, schoolName: "", entity: "contact", entityId: c.id, summary: `Contact removed: ${c.name}`, before: { name: c.name, email: c.email }, source: "manual", userId: me.id }]);
+    revalidatePath(`/schools/${c.schoolId}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Aid awards
 
 export type AwardFormState = { status: "idle" | "saved" | "error"; message?: string };

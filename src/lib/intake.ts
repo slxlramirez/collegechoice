@@ -446,6 +446,37 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           entry(t.schoolId, { entity: "task", entityId: t.id, summary: `Checked off: ${t.title}`, before: { done: false }, after: { done: true, evidence: a.evidence } });
           break;
         }
+        case "add_contact": {
+          const id = resolve(a.school);
+          const name = a.name.trim().slice(0, 120);
+          if (!id || !name) break;
+          const email = (a.email ?? "").trim().toLowerCase().slice(0, 200);
+          const known = await tx.query.contacts.findMany({ where: eq(schema.contacts.schoolId, id) });
+          const same = known.find((c) => (email && c.email.toLowerCase() === email) || c.name.toLowerCase() === name.toLowerCase());
+          const heard = item.receivedAt;
+          if (same) {
+            await tx
+              .update(schema.contacts)
+              .set({
+                title: same.title || a.title.slice(0, 160),
+                email: same.email || email,
+                phone: same.phone || (a.phone ?? "").slice(0, 60),
+                lastHeardAt: same.lastHeardAt && same.lastHeardAt > heard ? same.lastHeardAt : heard,
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.contacts.id, same.id));
+            break;
+          }
+          const contactId = crypto.randomUUID();
+          await tx.insert(schema.contacts).values({
+            id: contactId, householdId: hid, schoolId: id, kind: /office|center|admissions$|aid$/i.test(name) && !a.title ? "office" : "person",
+            name, title: a.title.slice(0, 160), role: a.role, email, phone: (a.phone ?? "").slice(0, 60), contactFor: a.contactFor.slice(0, 300),
+            source: "email", itemId, lastHeardAt: heard, createdById: actor,
+          });
+          applied.push(`${nameOf(id)}: added ${name}${a.title ? ` (${a.title})` : ""} to the people list`);
+          entry(id, { entity: "contact", entityId: contactId, summary: `Contact added from an email: ${name}${a.title ? `, ${a.title}` : ""}`, after: { name, title: a.title, email } });
+          break;
+        }
         case "add_note": {
           const id = resolve(a.school);
           if (!id || !a.text.trim()) break;

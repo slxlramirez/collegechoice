@@ -278,7 +278,7 @@ export const changeLog = pgTable(
       .references(() => households.id, { onDelete: "cascade" }),
     schoolId: text("school_id"),
     schoolName: text("school_name").notNull().default(""),
-    entity: text("entity", { enum: ["school", "award", "task", "scholarship", "profile"] }).notNull(),
+    entity: text("entity", { enum: ["school", "award", "task", "scholarship", "profile", "contact"] }).notNull(),
     entityId: text("entity_id").notNull(),
     summary: text("summary").notNull(),
     before: jsonb("before"),
@@ -370,6 +370,55 @@ export const recommendations = pgTable("recommendations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// People and offices at each school: who's who and who to contact for what.
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["person", "office"] }).notNull(),
+    name: text("name").notNull(),
+    title: text("title").notNull().default(""),
+    role: text("role").notNull().default("other"), // ContactRole
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    url: text("url").notNull().default(""),
+    contactFor: text("contact_for").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    source: text("source", { enum: ["research", "email", "manual"] }).notNull(),
+    itemId: text("item_id"), // the intake email it was learned from
+    lastHeardAt: timestamp("last_heard_at", { withTimezone: true }), // when they last emailed us
+    createdById: text("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contacts_school_idx").on(t.schoolId)],
+);
+
+// "If you do nothing else today, do this": one pick per person per day, kept so it stays put
+// all day and so finishing it builds a streak.
+export const dailyFocus = pgTable(
+  "daily_focus",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    key: text("key").notNull(), // e.g. "task:<id>", "scholarship:<id>", "profile"
+    title: text("title").notNull(),
+    why: text("why").notNull(),
+    href: text("href").notNull(),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type Award = typeof awards.$inferSelect;
@@ -377,4 +426,5 @@ export type Task = typeof tasks.$inferSelect;
 export type Household = typeof households.$inferSelect;
 export type IntakeItem = typeof intakeItems.$inferSelect;
 export type Scholarship = typeof scholarships.$inferSelect;
+export type Contact = typeof contacts.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];

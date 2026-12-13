@@ -16,6 +16,7 @@ import { DeleteSchoolButton, EditSchoolForm } from "../school-form";
 import { deleteAward, researchAgain } from "../actions";
 import { SchoolMark } from "../tabs";
 import { AddAwardForm } from "./award-form";
+import { People } from "./people";
 
 export const metadata = { title: "School · College Choice" };
 
@@ -68,7 +69,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   });
   if (!school) notFound();
 
-  const [people, images, awards, tasks, history] = await Promise.all([
+  const [people, images, awards, tasks, history, contacts] = await Promise.all([
     db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
     db.select({ kind: schema.schoolImages.kind }).from(schema.schoolImages).where(eq(schema.schoolImages.schoolId, id)),
     db.query.awards.findMany({ where: eq(schema.awards.schoolId, id), orderBy: [asc(schema.awards.createdAt)] }),
@@ -81,6 +82,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
       orderBy: [desc(schema.changeLog.createdAt)],
       limit: 100,
     }),
+    db.query.contacts.findMany({ where: and(eq(schema.contacts.schoolId, id), eq(schema.contacts.householdId, user.householdId)) }),
   ]);
   const who = (uid: string | null) => {
     const p = people.find((m) => m.id === uid);
@@ -172,6 +174,10 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
               )}
             </Card>
           )}
+
+          <Section title={`People at ${school.name.replace(/^The /, "").replace(/ \(.*\)$/, "")}`} aside={<span className="text-xs text-muted">{contacts.length} {contacts.length === 1 ? "contact" : "contacts"}</span>}>
+            <People schoolId={id} contacts={contacts} />
+          </Section>
 
           <Section title="Game plan for this school" aside={<Link href="/plan" className="text-sm text-brand hover:underline">All schools →</Link>}>
             {tasks.length ? (
