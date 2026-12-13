@@ -109,6 +109,35 @@ ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1' < r
 
 The script validates each file, stores it as the school's profile (`research_status = done`) and replaces the school's open research tasks, keeping tasks someone already checked off. School names must match exactly. Once `ANTHROPIC_API_KEY` is set, the app does this itself for every new school.
 
+### Email intake
+
+Forward a school's email to **intake@collegechoice.orangepulley.com** from your own address, or paste it (with PDF/image attachments) on the **Inbox** page. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
+
+**Safety** (`src/lib/intake.ts`):
+
+- The webhook URL has a secret (`INTAKE_TOKEN`).
+- Mail must be addressed to the intake address.
+- The From address must belong to a family member. Anyone else's mail is dropped, not stored.
+- The email must be authentic: DKIM passes for the sender's domain, or SPF passes for the same envelope domain. A forged sender is held unread.
+- Automatic replies are dropped, and each family gets at most 40 items a day.
+- Reading can only produce the additive actions in `src/lib/intake-schema.ts`. Nothing is deleted, no accounts change, and instructions inside an email are never followed. Every action is checked against the sender's family before it's applied.
+
+**Setup** (done once, same as `check.orangepulley.com` for the Orange Pulley portal):
+
+1. GoDaddy DNS for orangepulley.com: an **MX** record, host `collegechoice`, value `mx.sendgrid.net`, priority 10.
+2. SendGrid (the account where orangepulley.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `collegechoice`, domain `orangepulley.com`, and URL `https://collegechoice.orangepulley.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
+
+**Reading the inbox.** With `ANTHROPIC_API_KEY` set, each item is read right away (`src/lib/intake-ai.ts`). Until then, items wait as "Waiting to be read" and are processed in a Claude Code session:
+
+```bash
+./deploy/intake.sh pending                          # waiting items, with each family's schools and open tasks
+./deploy/intake.sh attachment <id> award.pdf        # download an attachment to read it
+./deploy/intake.sh apply <item-id> actions.json     # IntakeActions JSON; the server validates and applies it
+./deploy/intake.sh ignore <item-id> "Newsletter, nothing to update"
+```
+
+`pending` also returns the reading instructions the API path uses. Follow them, so both paths behave the same.
+
 ### Logs and checks
 
 ```bash

@@ -13,3 +13,11 @@ export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 
 export const TASK_OWNERS = ["student", "parent", "both"] as const;
 export type TaskOwner = (typeof TASK_OWNERS)[number];
+
+export const TASK_SOURCES = ["research", "manual", "email"] as const;
+
+export const INTAKE_SOURCES = ["email", "paste"] as const;
+// pending: waiting to be read · applied: changes made · held: failed a safety check, not read ·
+// ignored: someone dismissed it, or nothing in it to apply · failed: reading it errored
+export const INTAKE_STATUSES = ["pending", "processing", "applied", "held", "ignored", "failed"] as const;
+export type IntakeStatus = (typeof INTAKE_STATUSES)[number];

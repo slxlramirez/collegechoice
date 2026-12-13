@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
+  // the Inbox paste form takes award-letter PDFs (intake keeps up to 15 MB of attachments)
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   turbopack: {
     rules: {
       "*.css": {

@@ -13,10 +13,20 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import type { SchoolProfile } from "@/lib/research-schema";
-import { AWARD_KINDS, RESEARCH_STATUSES, SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS } from "./enums";
+import type { IntakeActions } from "@/lib/intake-schema";
+import {
+  AWARD_KINDS,
+  INTAKE_SOURCES,
+  INTAKE_STATUSES,
+  RESEARCH_STATUSES,
+  SCHOOL_STATUSES,
+  TASK_CATEGORIES,
+  TASK_OWNERS,
+  TASK_SOURCES,
+} from "./enums";
 
 export { AWARD_KINDS, RESEARCH_STATUSES, SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS };
-export type { AwardKind, SchoolStatus, TaskCategory, TaskOwner } from "./enums";
+export type { AwardKind, IntakeStatus, SchoolStatus, TaskCategory, TaskOwner } from "./enums";
 
 // Every family-owned row hangs off a household. Today there is one household
 // (yours); keeping household_id on everything is what lets this become a
@@ -161,7 +171,7 @@ export const awards = pgTable(
 // The game plan: deadlines and to-dos. Research adds them per school; anyone can add their own.
 export const taskCategoryEnum = pgEnum("task_category", TASK_CATEGORIES);
 export const taskOwnerEnum = pgEnum("task_owner", TASK_OWNERS);
-export const taskSourceEnum = pgEnum("task_source", ["research", "manual"]);
+export const taskSourceEnum = pgEnum("task_source", TASK_SOURCES);
 
 export const tasks = pgTable(
   "tasks",
@@ -187,9 +197,56 @@ export const tasks = pgTable(
   (t) => [index("tasks_household_idx").on(t.householdId), index("tasks_school_idx").on(t.schoolId)],
 );
 
+// Email intake: forwarded or pasted emails (award letters, admission decisions, portal notices)
+// that get read and turned into updates on the family's schools. See src/lib/intake.ts.
+export const intakeSourceEnum = pgEnum("intake_source", INTAKE_SOURCES);
+export const intakeStatusEnum = pgEnum("intake_status", INTAKE_STATUSES);
+
+export const intakeItems = pgTable(
+  "intake_items",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }), // who sent or pasted it
+    source: intakeSourceEnum("source").notNull(),
+    fromAddress: text("from_address").notNull().default(""),
+    subject: text("subject").notNull().default(""),
+    body: text("body").notNull().default(""),
+    note: text("note").notNull().default(""), // what the family member added when pasting
+    status: intakeStatusEnum("status").notNull().default("pending"),
+    reason: text("reason").notNull().default(""), // why it was held / ignored / failed
+    authCheck: text("auth_check").notNull().default(""), // SPF/DKIM summary for emails
+    summary: text("summary").notNull().default(""),
+    actions: jsonb("actions").$type<IntakeActions>(),
+    applied: jsonb("applied").$type<string[]>(), // human-readable list of what changed
+    processedBy: text("processed_by").notNull().default(""), // "ai" | "session"
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [index("intake_household_idx").on(t.householdId, t.receivedAt)],
+);
+
+export const intakeAttachments = pgTable(
+  "intake_attachments",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => intakeItems.id, { onDelete: "cascade" }),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    data: bytea("data").notNull(),
+  },
+  (t) => [index("intake_attachments_item_idx").on(t.itemId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type Award = typeof awards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Household = typeof households.$inferSelect;
+export type IntakeItem = typeof intakeItems.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
