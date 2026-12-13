@@ -6,6 +6,7 @@
 #   ./deploy/intake.sh attachment <id> <out-file>   download one attachment (PDF/image) to read it
 #   ./deploy/intake.sh apply <item-id> <actions.json>   carry out IntakeActions (src/lib/intake-schema.ts)
 #   ./deploy/intake.sh ignore <item-id> "<reason>"  mark it as nothing to do
+#   ./deploy/intake.sh preview <item-id>            what the API model (INTAKE_MODEL, Haiku) would do; applies nothing
 set -euo pipefail
 HOST=do02
 remote() { # remote <curl args...>: curl the app on the server with the internal token
@@ -31,5 +32,11 @@ case "${1:-}" in
     python3 -c 'import json,sys; print(json.dumps({"op":"ignore","reason":sys.argv[1]}))' "$reason" |
       remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/intake/$id"
     echo ;;
-  *) sed -n '2,9p' "$0"; exit 2 ;;
+  preview)
+    id=${2:?item id}
+    [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || { echo "bad id" >&2; exit 1; }
+    echo '{"op":"preview"}' |
+      remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/intake/$id"
+    echo ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
 esac

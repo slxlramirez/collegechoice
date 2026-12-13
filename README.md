@@ -91,7 +91,7 @@ This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`.
 When a school is added, a background job (`src/lib/enrich.ts`, one school at a time) looks it up:
 
 1. **Wikidata** (no key needed): website, coordinates for the map, city and state, IPEDS id, and the logo, plus the school site's own icon. Images are stored in Postgres and served from `/schools/[id]/image`.
-2. **Claude web research** (`src/lib/research.ts`, `claude-opus-5-5` with web search and web fetch): costs, application rounds, aid forms and deadlines, scholarships, and a to-do list. The results are stored in `schools.profile`, and each to-do becomes a task in the game plan (`/plan`). This step needs `ANTHROPIC_API_KEY`. Without it, schools show `no_key` and research starts automatically once the key is set (the startup hook in `src/instrumentation.ts` re-queues them). Each school costs roughly $0.50–$1.50 in API usage. A school page's **Research again** button reruns it, keeping tasks someone already checked off.
+2. **Claude web research** (`src/lib/research.ts`, `claude-opus-5-5` with web search and web fetch): costs, application rounds, aid forms and deadlines, scholarships, and a to-do list. The results are stored in `schools.profile`, and each to-do becomes a task in the game plan (`/plan`). This step needs `ANTHROPIC_API_KEY` **and** `RESEARCH_AUTO=1`. Without it, schools show `no_key` and research starts automatically once the key is set (the startup hook in `src/instrumentation.ts` re-queues them). Each school costs roughly $0.50–$1.50 in API usage. A school page's **Research again** button reruns it, keeping tasks someone already checked off.
 
 ```bash
 ./deploy/set-env.sh ANTHROPIC_API_KEY
@@ -127,13 +127,14 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 1. GoDaddy DNS for orangepulley.com: an **MX** record, host `collegechoice`, value `mx.sendgrid.net`, priority 10.
 2. SendGrid (the account where orangepulley.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `collegechoice`, domain `orangepulley.com`, and URL `https://collegechoice.orangepulley.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
 
-**Reading the inbox.** With `ANTHROPIC_API_KEY` set, each item is read right away (`src/lib/intake-ai.ts`). Until then, items wait as "Waiting to be read" and are processed in a Claude Code session:
+**Reading the inbox.** With `ANTHROPIC_API_KEY` set and `INTAKE_AUTO` not `0`, each item is read on arrival by **Claude Haiku 5.5** (`INTAKE_MODEL` overrides it; `src/lib/intake-ai.ts`). Setting the key does *not* start automatic school research; that also needs `RESEARCH_AUTO=1`. `./deploy/intake.sh preview <id>` shows what the model would change without applying anything, which is useful to compare against a session reading before turning `INTAKE_AUTO` on. Otherwise items wait as "Waiting to be read" and are processed in a Claude Code session:
 
 ```bash
 ./deploy/intake.sh pending                          # waiting items, with each family's schools and open tasks
 ./deploy/intake.sh attachment <id> award.pdf        # download an attachment to read it
 ./deploy/intake.sh apply <item-id> actions.json     # IntakeActions JSON; the server validates and applies it
 ./deploy/intake.sh ignore <item-id> "Newsletter, nothing to update"
+./deploy/intake.sh preview <item-id>                # API model's reading, not applied (needs the key)
 ```
 
 `pending` also returns the reading instructions the API path uses. Follow them, so both paths behave the same.

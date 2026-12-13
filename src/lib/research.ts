@@ -13,8 +13,13 @@ import { SchoolProfileSchema, type SchoolProfile } from "./research-schema";
 
 const MODEL = "claude-opus-5-5";
 
+/**
+ * Automatic web research through the API. Off unless RESEARCH_AUTO=1 as well as a key, so a key
+ * set for the email intake doesn't start research spending; for now research runs in a Claude
+ * Code session (README "School research").
+ */
 export function researchEnabled(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return Boolean(process.env.ANTHROPIC_API_KEY) && process.env.RESEARCH_AUTO === "1";
 }
 
 export type ResearchInput = {

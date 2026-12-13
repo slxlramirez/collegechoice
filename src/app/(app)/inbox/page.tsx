@@ -3,7 +3,7 @@ import { getDb, schema } from "@/db";
 import type { IntakeStatus } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { INTAKE_ADDRESS } from "@/lib/intake";
-import { researchEnabled } from "@/lib/research";
+import { intakeAiEnabled } from "@/lib/intake-ai";
 import { Card } from "@/components/ui";
 import { dismissIntake } from "./actions";
 import { PasteForm } from "./paste-form";
@@ -85,7 +85,7 @@ export default async function InboxPage() {
                   </ul>
                 )}
                 {it.reason && <p className="mt-2 text-sm text-muted">{it.reason}</p>}
-                {it.status === "pending" && !researchEnabled() && (
+                {it.status === "pending" && !intakeAiEnabled() && (
                   <p className="mt-2 text-sm text-muted">It&apos;ll be read in the next processing pass; nothing changes until then.</p>
                 )}
                 {att.length > 0 && (
