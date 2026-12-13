@@ -328,6 +328,7 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   const duplicates: string[] = [];
   const created: string[] = [];
   const log: ChangeEntry[] = [];
+  const addedNow = new Set<string>(); // awards created by this letter: never matched against each other
 
   await db.transaction(async (tx) => {
     const schools = await tx.query.schools.findMany({ where: eq(schema.schools.householdId, hid) });
@@ -384,7 +385,7 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
             duplicates.push(`${nameOf(id)}: "${name}" was not added. ${money(amount)} a year is more than the school's whole yearly cost (${money(cost)}), so it's probably a total for several years. Add the yearly amount on the school page.`);
             break;
           }
-          const existing = await tx.query.awards.findMany({ where: eq(schema.awards.schoolId, id) });
+          const existing = (await tx.query.awards.findMany({ where: eq(schema.awards.schoolId, id) })).filter((x) => !addedNow.has(x.id));
           const match = matchAward(existing, { name, kind: a.kind, annualAmount: amount }, school.name);
           if (match.kind === "same") {
             duplicates.push(`${nameOf(id)}: ${name} (${money(amount)}/yr) was already recorded, so it wasn't counted again.`);
@@ -408,6 +409,7 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
             break;
           }
           const awardId = crypto.randomUUID();
+          addedNow.add(awardId);
           await tx.insert(schema.awards).values({
             id: awardId, householdId: hid, schoolId: id, kind: a.kind, name,
             annualAmount: amount, years, notes: a.notes.slice(0, 1000), addedById: actor,

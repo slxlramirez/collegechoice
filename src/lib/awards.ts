@@ -21,6 +21,11 @@ function words(name: string, schoolName = ""): Set<string> {
   );
 }
 
+/** True when a name says nothing specific ("Scholarship", "Merit award" at Rose-Hulman is not vague: "merit"). */
+export function vagueAwardName(name: string, schoolName = ""): boolean {
+  return words(name, schoolName).size === 0;
+}
+
 /** True when two award names plausibly mean the same award at one school. */
 export function sameAwardName(a: string, b: string, schoolName = ""): boolean {
   if (a.trim().toLowerCase() === b.trim().toLowerCase()) return true;
@@ -36,9 +41,12 @@ export type AwardLike = { id: string; name: string; kind: string; annualAmount: 
 /**
  * How a new award relates to the school's existing ones:
  *   same   - already recorded (same name, same amount)
- *   rename - the same money under another name (similar name or same kind, same amount)
+ *   rename - the same money under another name: a similar name with the same amount, or a vague
+ *            name ("merit scholarship") on either side with the same kind and amount
  *   change - same award with a different yearly amount (the letter updated it)
  *   new    - a separate line item
+ * Pass only awards recorded before this letter: line items within one letter are always separate
+ * (Calvin's "Out of State Grant" and "FAFSA Filing Grant" are both $2,000 and both real).
  */
 export function matchAward(
   existing: AwardLike[],
@@ -48,7 +56,12 @@ export function matchAward(
   const byName = existing.filter((x) => sameAwardName(x.name, next.name, schoolName));
   const exact = byName.find((x) => x.annualAmount === next.annualAmount);
   if (exact) return { kind: exact.name.trim().toLowerCase() === next.name.trim().toLowerCase() ? "same" : "rename", award: exact };
-  const sameMoney = existing.find((x) => x.kind === next.kind && x.annualAmount === next.annualAmount);
+  const sameMoney = existing.find(
+    (x) =>
+      x.kind === next.kind &&
+      x.annualAmount === next.annualAmount &&
+      (vagueAwardName(x.name, schoolName) || vagueAwardName(next.name, schoolName)),
+  );
   if (sameMoney) return { kind: "rename", award: sameMoney };
   if (byName.length === 1) return { kind: "change", award: byName[0] };
   return { kind: "new" };

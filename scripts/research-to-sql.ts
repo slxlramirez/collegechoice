@@ -36,6 +36,11 @@ function cleanTasks(p: SchoolProfile) {
   }));
 }
 
+function historyLine(p: SchoolProfile): string {
+  const cost = p.facts.costOfAttendance ? `cost of attendance $${p.facts.costOfAttendance.toLocaleString("en-US")}/yr, ` : "";
+  return `Researched: ${cost}${p.applicationDeadlines.length} dates, ${p.scholarships.length} scholarships, ${p.tasks.length} to-dos`;
+}
+
 const dryRun = process.argv.includes("--dry-run");
 const args = process.argv.slice(2).filter((a) => a !== "--dry-run");
 if (!args.length) {
@@ -72,6 +77,8 @@ BEGIN
   FROM jsonb_to_recordset(${dollarQuote(JSON.stringify(tasks))}::jsonb)
     AS t(title text, detail text, "dueDate" date, category text, owner text, url text)
   WHERE lower(t.title) NOT IN (SELECT lower(title) FROM tasks WHERE school_id = sid AND source = 'research' AND done);
+  INSERT INTO change_log (id, household_id, school_id, school_name, entity, entity_id, summary, source)
+  VALUES (gen_random_uuid()::text, hid, sid, ${dollarQuote(name)}, 'school', sid, ${dollarQuote(historyLine(profile))}, 'research');
 END
 $do$;`);
 }
