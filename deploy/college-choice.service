@@ -16,6 +16,8 @@ Environment=PORT=8097
 Environment=HOSTNAME=127.0.0.1
 Environment=NEXT_TELEMETRY_DISABLED=1
 Restart=on-failure
+# Node exits 143 on SIGTERM; that is a normal stop, not a failure
+SuccessExitStatus=143
 RestartSec=2
 
 # Hardening, as for the other apps on this droplet. No IPAddressDeny: the app must reach an
