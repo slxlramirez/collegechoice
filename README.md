@@ -84,7 +84,7 @@ It asks for the value at a hidden prompt, sends it over stdin (never on a comman
 ./deploy/set-env.sh SENDGRID_KEY
 ```
 
-This stores `SMTP_URL=smtps://apikey:KEY@smtp.sendgrid.net:465`. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
+This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`. Port 2525 is used because DigitalOcean blocks outgoing SMTP on 465 and 587, and `requireTLS` makes the connection use STARTTLS encryption. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
 
 ### Logs and checks
 
