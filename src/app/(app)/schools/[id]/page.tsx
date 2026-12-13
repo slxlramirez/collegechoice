@@ -114,12 +114,16 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
           </span>
         ) : school.researchStatus === "failed" ? (
           <span className="text-danger">Research didn&apos;t finish: {school.researchError}</span>
+        ) : school.researchStatus === "done" && school.researchedAt ? (
+          <span className="text-muted">
+            Researched {fmt(school.researchedAt)} from the school&apos;s own pages. Check dates on the linked pages before you rely
+            on them.
+          </span>
         ) : school.researchStatus === "no_key" || !researchEnabled() ? (
           <span className="text-muted">
-            Logo and location are in. Web research (deadlines, aid, scholarships) turns on once the Anthropic API key is set on the server.
+            Logo and location are in. Deadlines, aid and scholarships haven&apos;t been researched yet; they&apos;ll show up here
+            once they are.
           </span>
-        ) : school.researchedAt ? (
-          <span className="text-muted">Researched {fmt(school.researchedAt)} from the school&apos;s own pages. Check dates on the linked pages before you rely on them.</span>
         ) : (
           <span className="text-muted">Not researched yet.</span>
         )}

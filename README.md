@@ -98,6 +98,17 @@ When a school is added, a background job (`src/lib/enrich.ts`, one school at a t
 ./deploy/set-env.sh FAMILY_HOME_STATE   # e.g. TX: research then reports in-state vs out-of-state costs
 ```
 
+**For now, research runs in a Claude Code session instead of through the API.** There's no API key on the server, so new schools stop at `no_key` after the Wikidata step. To research them, ask Claude Code to research the school(s). It writes one JSON file per school that matches `SchoolProfileSchema` in `src/lib/research-schema.ts`, the same shape the API research produces. Then load them:
+
+```bash
+npx tsx scripts/research-to-sql.ts --dry-run "Trinity University=trinity.json" > research.sql   # check against the live DB, no changes
+ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1' < research.sql
+npx tsx scripts/research-to-sql.ts "Trinity University=trinity.json" > research.sql             # then for real
+ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1' < research.sql
+```
+
+The script validates each file, stores it as the school's profile (`research_status = done`) and replaces the school's open research tasks, keeping tasks someone already checked off. School names must match exactly. Once `ANTHROPIC_API_KEY` is set, the app does this itself for every new school.
+
 ### Logs and checks
 
 ```bash

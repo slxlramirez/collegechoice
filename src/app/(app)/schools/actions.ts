@@ -9,6 +9,7 @@ import { getDb, schema } from "@/db";
 import { AWARD_KINDS, TASK_CATEGORIES, TASK_OWNERS, type AwardKind, type TaskCategory, type TaskOwner } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { researchBusy, scheduleEnrichment } from "@/lib/enrich";
+import { researchEnabled } from "@/lib/research";
 import { parseSchoolForm } from "@/lib/schools";
 
 // Schools, aid and the game plan are shared by the whole household: the student and every
@@ -33,7 +34,12 @@ export async function addSchool(_prev: SchoolFormState, formData: FormData): Pro
   });
   after(() => scheduleEnrichment([id]));
   revalidatePath("/schools");
-  return { status: "saved", message: `Added ${parsed.value.name}. Researching it now; that takes a few minutes.` };
+  return {
+    status: "saved",
+    message: researchEnabled()
+      ? `Added ${parsed.value.name}. Researching it now; that takes a few minutes.`
+      : `Added ${parsed.value.name}. Its logo and location are on the way; deadlines and scholarships get researched separately.`,
+  };
 }
 
 export async function updateSchool(schoolId: string, _prev: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
