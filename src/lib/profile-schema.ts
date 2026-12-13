@@ -1,0 +1,109 @@
+import { z } from "zod";
+
+// The student's profile, built in the onboarding walkthrough (/onboarding) and editable later.
+// Everything is optional: the walkthrough saves as it goes and nothing blocks moving on.
+
+const str = (max: number) => z.string().trim().max(max).optional();
+const num = (min: number, max: number) => z.coerce.number().min(min).max(max).optional();
+
+export const ACTIVITY_TYPES = ["STEM / robotics", "Sport", "Club", "Leadership", "Volunteer", "Job", "Arts / music", "Faith", "Scouting", "Other"] as const;
+export const HONOR_LEVELS = ["School", "District / city", "Regional", "State", "National", "International"] as const;
+export const PRIORITIES = [
+  "Strong engineering program",
+  "Low cost / big scholarships",
+  "Close to home",
+  "Far from home",
+  "Small classes",
+  "Big school energy",
+  "Co-ops & internships",
+  "Research",
+  "Sports & school spirit",
+  "Faith community",
+  "Big city",
+  "Small-town campus",
+  "Good weather",
+  "Friends going there",
+] as const;
+
+export const ActivitySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  type: z.enum(ACTIVITY_TYPES).catch("Other"),
+  role: str(120),
+  grades: str(40), // e.g. "9-12"
+  hoursPerWeek: num(0, 80),
+  impact: str(400), // one line: what you did / what happened
+});
+
+export const HonorSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  level: z.enum(HONOR_LEVELS).catch("School"),
+  year: str(20),
+});
+
+export const StudentProfileSchema = z.object({
+  // basics
+  preferredName: str(60),
+  highSchool: str(120),
+  city: str(80),
+  county: str(80),
+  gradYear: num(2024, 2032),
+  // numbers
+  gpaUnweighted: num(0, 5),
+  gpaWeighted: num(0, 7),
+  classRank: str(40), // "12 of 540" or "top 5%"
+  sat: num(400, 1600),
+  act: num(1, 36),
+  psat: num(320, 1520),
+  nationalMerit: z.enum(["none", "commended", "semifinalist", "finalist", "unknown"]).optional(),
+  apCourses: str(600),
+  dualCredit: str(300),
+  // what you do
+  activities: z.array(ActivitySchema).max(20).optional(),
+  honors: z.array(HonorSchema).max(25).optional(),
+  // where you're headed
+  majors: str(200),
+  careerGoal: str(1000),
+  whyMajor: str(1500),
+  dream: str(1000),
+  threeWords: str(120),
+  somethingBuilt: str(1000),
+  // what you want in a college
+  priorities: z.array(z.enum(PRIORITIES)).max(PRIORITIES.length).optional(),
+  // scholarship unlockers (all optional)
+  firstGen: z.enum(["yes", "no", "skip"]).optional(),
+  heritage: str(200),
+  languages: str(200),
+  faith: str(200),
+  scouting: z.enum(["none", "Eagle Scout", "Girl Scout Gold Award", "Other scouting"]).optional(),
+  militaryFamily: z.enum(["yes", "no", "skip"]).optional(),
+  otherAffiliations: str(1000),
+});
+
+export type StudentProfileData = z.infer<typeof StudentProfileSchema>;
+export type Activity = z.infer<typeof ActivitySchema>;
+export type Honor = z.infer<typeof HonorSchema>;
+
+// What Haiku's one read of the finished profile returns ("Coach's read").
+export const CoachReadSchema = z.object({
+  headline: z.string().describe("One upbeat sentence that captures who this student is, in plain words"),
+  strengths: z.array(z.string()).describe("3-5 concrete strengths admissions and scholarship committees will notice"),
+  storyThemes: z.array(z.string()).describe("2-3 themes that tie the profile together for essays and interviews"),
+  scholarshipAngles: z.array(z.string()).describe("4-6 specific angles to search scholarships by (field, place, activity, affiliation), most promising first"),
+  followUps: z.array(z.string()).describe("2-4 short questions whose answers would unlock more scholarships or a stronger application"),
+});
+export type CoachRead = z.infer<typeof CoachReadSchema>;
+
+// Parent-only family profile (/finances). Never shown to students.
+export const AID_PREFERENCES = ["merit_first", "both", "need_first"] as const;
+export const INCOME_BANDS = ["under_60k", "60_100k", "100_150k", "150_250k", "over_250k", "skip"] as const;
+export const FamilyProfileSchema = z.object({
+  aidPreference: z.enum(AID_PREFERENCES).optional(),
+  incomeBand: z.enum(INCOME_BANDS).optional(),
+  annualBudget: num(0, 200_000), // what the family plans to pay per year
+  savings529: num(0, 5_000_000),
+  kidsInCollege: num(1, 10),
+  parentEmployers: str(400),
+  affiliations: str(1000), // military/veteran, union, church, clubs, alumni
+  notes: str(2000),
+});
+export type FamilyProfileData = z.infer<typeof FamilyProfileSchema>;

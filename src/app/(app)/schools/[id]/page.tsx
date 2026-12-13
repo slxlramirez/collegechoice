@@ -7,6 +7,7 @@ import { researchBusy } from "@/lib/enrich";
 import { researchEnabled } from "@/lib/research";
 import { money, shortDate } from "@/lib/format";
 import { gapOf } from "@/lib/school-data";
+import { outsideAidPerYear } from "@/lib/scholarships";
 import { STATUS_LABELS, STATUS_TONES, displayHost } from "@/lib/schools";
 import { Badge, Card } from "@/components/ui";
 import { TaskItem } from "@/components/plan";
@@ -94,7 +95,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const need = sum(["need", "work_study"]);
   const loans = sum(["loan"]);
   const coa = p?.facts.costOfAttendance ?? null;
-  const gap = gapOf(coa, merit, need);
+  const outside = await outsideAidPerYear(user.householdId);
+  const gap = gapOf(coa, merit, need, outside);
 
   return (
     <div className="space-y-6">
@@ -269,6 +271,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
               {coa != null ? (
                 <>
                   {money(coa)} cost of attendance − {money(merit)} merit − {money(need)} financial aid
+                  {outside > 0 && <> − {money(outside)} outside scholarships</>}
                   {gap != null && <> · about {money(gap * 4)} over four years</>}
                 </>
               ) : (

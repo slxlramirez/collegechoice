@@ -8,6 +8,8 @@ import { loadSchoolRows } from "@/lib/school-data";
 import { money } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
+import { redirect } from "next/navigation";
+import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
 const DECISION_DAY = new Date("2027-05-01T23:59:59-05:00");
@@ -71,6 +73,10 @@ export default async function HomePage() {
     db.query.schools.findMany({ where: eq(schema.schools.householdId, user.householdId) }),
   ]);
   const schoolOf = new Map(schools.map((s) => [s.id, { id: s.id, name: s.name }]));
+  const student = user.role === "student" ? user : await householdStudent(user.householdId);
+  const studentProfile = student ? await getStudentProfile(student.id) : undefined;
+  // a student's first visit goes straight to the walkthrough
+  if (user.role === "student" && !studentProfile) redirect("/onboarding");
   const rows = await loadSchoolRows(user.householdId);
   const inHand = (st: string) => st === "admitted" || st === "committed";
   const gapRows = rows
@@ -116,6 +122,26 @@ export default async function HomePage() {
           >
             Send invite
           </Link>
+        </Card>
+      )}
+
+      {student && !studentProfile?.completedAt && (
+        <Card className="flex flex-col gap-3 border-brand/40 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold">
+              {isParent ? `${student.name.split(" ")[0]}'s profile` : "Your profile"}: {studentProfile?.stepsDone.length ?? 0} of {ONBOARDING_STEPS.length} done
+            </p>
+            <p className="text-sm text-muted">
+              {isParent
+                ? "Scholarship matches and the aid outlook get much better once it's filled in. It starts when they sign in."
+                : "About ten minutes. It's how we find scholarships that fit you."}
+            </p>
+          </div>
+          {!isParent && (
+            <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-brand-ink">
+              Keep going →
+            </Link>
+          )}
         </Card>
       )}
 

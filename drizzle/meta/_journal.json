@@ -50,6 +50,13 @@
       "when": 1797199109912,
       "tag": "0006_history_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797200868769,
+      "tag": "0007_profiles_scholarships",
+      "breakpoints": true
     }
   ]
 }

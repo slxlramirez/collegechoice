@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolStatus } from "@/db/schema";
 import { todayIso } from "./format";
+import { outsideAidPerYear } from "./scholarships";
 
 export type SchoolRow = {
   id: string;
@@ -25,16 +26,18 @@ export type SchoolRow = {
 
 /**
  * The gap: published cost of attendance per year minus known merit aid and financial aid
- * (need-based grants + work-study). Loans don't close it; they're money the family pays back.
+ * (need-based grants + work-study), minus outside scholarships already won (they go with him to
+ * any school). Loans don't close it; they're money the family pays back.
  * Null when the cost isn't known yet.
  */
-export function gapOf(cost: number | null, merit: number, needAid: number): number | null {
-  return cost == null ? null : Math.max(0, cost - merit - needAid);
+export function gapOf(cost: number | null, merit: number, needAid: number, outside = 0): number | null {
+  return cost == null ? null : Math.max(0, cost - merit - needAid - outside);
 }
 
 /** Everything the schools table and map need, in one pass. */
 export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> {
   const db = await getDb();
+  const outside = await outsideAidPerYear(householdId);
   const [schools, images, aid, deadlines] = await Promise.all([
     db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId), orderBy: [asc(schema.schools.name)] }),
     db
@@ -98,7 +101,7 @@ export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> 
       merit: a?.merit ?? 0,
       needAid: a?.need ?? 0,
       costOfAttendance: s.profile?.facts.costOfAttendance ?? null,
-      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0),
+      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside),
       nextDeadline: d ? { date: d.date, title: nextTitles.get(s.id) ?? "" } : null,
       researchStatus: s.researchStatus,
     };

@@ -25,3 +25,9 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number];
 
 export const CHANGE_SOURCES = ["email", "paste", "manual", "review", "research"] as const;
 export type ChangeSource = (typeof CHANGE_SOURCES)[number];
+
+export const SCHOLARSHIP_STATUSES = ["new", "interested", "applying", "submitted", "won", "not_selected", "not_eligible", "skipped"] as const;
+export type ScholarshipStatus = (typeof SCHOLARSHIP_STATUSES)[number];
+export const SCHOLARSHIP_LEVELS = ["local", "county", "state", "national", "school"] as const;
+export const FITS = ["strong", "possible", "unlikely", "unknown"] as const;
+export type Fit = (typeof FITS)[number];

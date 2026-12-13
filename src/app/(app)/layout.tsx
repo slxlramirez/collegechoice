@@ -19,10 +19,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const links = [
     { href: "/", label: "Home" },
     { href: "/schools", label: "Schools" },
+    { href: "/scholarships", label: "Scholarships" },
     { href: "/plan", label: "Game plan" },
     { href: "/inbox", label: "Inbox" },
+    { href: "/profile", label: "Profile" },
     { href: "/household", label: "Family" },
-    ...(isParent ? [{ href: "/finances", label: "Finances", locked: true }] : []),
+    ...(isParent
+      ? [
+          { href: "/outlook", label: "Outlook", locked: true },
+          { href: "/finances", label: "Finances", locked: true },
+        ]
+      : []),
   ];
 
   return (

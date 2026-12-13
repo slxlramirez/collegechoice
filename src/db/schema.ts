@@ -14,6 +14,8 @@ import {
 } from "drizzle-orm/pg-core";
 import type { SchoolProfile } from "@/lib/research-schema";
 import type { IntakeActions } from "@/lib/intake-schema";
+import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
+import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
   INTAKE_SOURCES,
@@ -23,6 +25,9 @@ import {
   TASK_CATEGORIES,
   TASK_OWNERS,
   TASK_SOURCES,
+  SCHOLARSHIP_STATUSES,
+  SCHOLARSHIP_LEVELS,
+  FITS,
 } from "./enums";
 
 export { AWARD_KINDS, RESEARCH_STATUSES, SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS };
@@ -273,7 +278,7 @@ export const changeLog = pgTable(
       .references(() => households.id, { onDelete: "cascade" }),
     schoolId: text("school_id"),
     schoolName: text("school_name").notNull().default(""),
-    entity: text("entity", { enum: ["school", "award", "task"] }).notNull(),
+    entity: text("entity", { enum: ["school", "award", "task", "scholarship", "profile"] }).notNull(),
     entityId: text("entity_id").notNull(),
     summary: text("summary").notNull(),
     before: jsonb("before"),
@@ -286,10 +291,90 @@ export const changeLog = pgTable(
   (t) => [index("change_log_school_idx").on(t.schoolId, t.createdAt), index("change_log_household_idx").on(t.householdId, t.createdAt)],
 );
 
+// The student's own profile (onboarding walkthrough), plus Haiku's one read of it.
+export const studentProfiles = pgTable("student_profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  householdId: text("household_id")
+    .notNull()
+    .references(() => households.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<StudentProfileData>().notNull().default({}),
+  stepsDone: jsonb("steps_done").$type<string[]>().notNull().default([]),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  coachRead: jsonb("coach_read").$type<CoachRead>(),
+  coachReadAt: timestamp("coach_read_at", { withTimezone: true }),
+  coachReads: integer("coach_reads").notNull().default(0), // AI reads used (cost cap)
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Parent-only: what the family can pay, aid preference, affiliations that unlock scholarships.
+export const familyProfiles = pgTable("family_profiles", {
+  householdId: text("household_id")
+    .primaryKey()
+    .references(() => households.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<FamilyProfileData>().notNull().default({}),
+  updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Outside scholarships found by research, tracked from "new" to "won".
+export const scholarshipStatusEnum = pgEnum("scholarship_status", SCHOLARSHIP_STATUSES);
+export const scholarshipLevelEnum = pgEnum("scholarship_level", SCHOLARSHIP_LEVELS);
+export const fitEnum = pgEnum("fit", FITS);
+
+export const scholarships = pgTable(
+  "scholarships",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    provider: text("provider").notNull().default(""),
+    url: text("url").notNull().default(""),
+    amountText: text("amount_text").notNull().default(""),
+    amountMin: integer("amount_min"),
+    amountMax: integer("amount_max"),
+    renewable: boolean("renewable"),
+    deadline: date("deadline", { mode: "string" }),
+    deadlineNote: text("deadline_note").notNull().default(""),
+    level: scholarshipLevelEnum("level").notNull().default("national"),
+    region: text("region").notNull().default(""),
+    eligibility: text("eligibility").notNull().default(""),
+    requirements: jsonb("requirements").$type<string[]>().notNull().default([]),
+    meritBased: boolean("merit_based").notNull().default(true),
+    needBased: boolean("need_based").notNull().default(false),
+    fields: jsonb("fields").$type<string[]>().notNull().default([]),
+    restrictions: jsonb("restrictions").$type<string[]>().notNull().default([]),
+    status: scholarshipStatusEnum("status").notNull().default("new"),
+    fit: fitEnum("fit").notNull().default("unknown"),
+    fitReason: text("fit_reason").notNull().default(""),
+    wonAnnualAmount: integer("won_annual_amount"), // per year, once won: closes the gap at every school
+    wonYears: integer("won_years"),
+    notes: text("notes").notNull().default(""),
+    taskId: text("task_id"), // the game-plan to-do created when someone starts applying
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("scholarships_household_idx").on(t.householdId)],
+);
+
+// The latest aid outlook and recommendations for a household (written after a review).
+export const recommendations = pgTable("recommendations", {
+  id: text("id").primaryKey(),
+  householdId: text("household_id")
+    .notNull()
+    .references(() => households.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<Recommendations>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type Award = typeof awards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Household = typeof households.$inferSelect;
 export type IntakeItem = typeof intakeItems.$inferSelect;
+export type Scholarship = typeof scholarships.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
