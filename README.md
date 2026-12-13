@@ -86,6 +86,36 @@ It asks for the value at a hidden prompt, sends it over stdin (never on a comman
 
 This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`. Port 2525 is used because DigitalOcean blocks outgoing SMTP on 465 and 587, and `requireTLS` makes the connection use STARTTLS encryption. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
 
+### Student walkthrough and profile
+
+A student's first visit goes to **/onboarding**, a 7-step walkthrough. The steps are basics, numbers, activities, honors, goals, what they want in a college, and "scholarship unlockers". The last covers first-gen, military family, scouting, heritage, faith and affiliations, all optional. Each step is saved to `student_profiles` as it's completed. Two small **Claude Haiku 5.5** calls keep the AI cost to fractions of a cent (`src/lib/profile-ai.ts`):
+
+- an optional **resume upload** (PDF or image) pre-fills activities, honors and scores
+- finishing the walkthrough gets one **coach's read**: strengths, story themes, scholarship angles and follow-up questions, capped at 6 reads per student
+
+**/profile** shows the profile and the read to the student and parents.
+
+**Family profile (parents only, /finances).** Records merit vs need preference, income band, yearly budget, 529 savings, parents' employers and affiliations. It drives the scholarship fit check (employer and affiliation awards, and need-based awards marked unlikely for merit-first families) and the aid outlook. It also shows each school's gap against the budget.
+
+### Scholarships
+
+**/scholarships** lists outside scholarships: San Antonio Area Foundation (the EPIC common application plus its funds), San Antonio and Bexar County, Texas statewide, and national merit and engineering awards. They come from research done in a Claude Code session and are loaded with:
+
+```bash
+./deploy/scholarships.sh load saaf.json sa-local.json texas.json national.json   # validates, dry-runs, then upserts
+./deploy/scholarships.sh match                                                  # re-rank against the profile (Haiku)
+```
+
+The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished and from the **Re-check fits** button. Statuses go from new to interested to applying (which adds an "Apply: …" to-do with the deadline) to submitted to won (yearly amount and years). **Won scholarships reduce the gap at every school**, since they go with him.
+
+### Aid outlook (parents only)
+
+**/outlook** shows the latest `recommendations` row. It gives each school's likely final aid, the merit still possible, a realistic need-aid view for the family's income, an estimated gap range and next moves. It also lists the best scholarship bets and things to watch out for. It's written in a Claude Code session from the profiles, awards, costs and scholarship list, then stored with:
+
+```bash
+npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
+```
+
 ### The gap
 
 The point of the app is the **gap**: each school's published cost of attendance per year, minus known merit aid and financial aid (need-based grants plus work-study). Loans don't close it. `gapOf()` in `src/lib/school-data.ts` computes it. It appears as the **Gap / yr** column in the schools table, the "Gap to close" card on each school page (with the four-year total), and **Close the gap** on Home, which lists admitted schools first, smallest gap first. Aid comes from award letters, entered on the school page or forwarded to the Inbox.
