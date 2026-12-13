@@ -116,6 +116,20 @@ The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). R
 npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
 ```
 
+### Today's one thing
+
+Home opens with **"If you do nothing else today, do this"**: one pick per person per day (`daily_focus`, `src/lib/focus.ts`). Candidates are that person's own to-dos (student, parent or both), strong-fit scholarships with deadlines inside 45 days, and setup steps (the walkthrough, the family profile). They're scored by urgency (overdue, due today, this week…) × what's at stake (category weight and dollars). There's no AI: it's instant and free, and the reason line is written from the facts. **Done** checks off the to-do or marks the scholarship submitted (logged to history) and builds a 🔥 streak. Once it's done, the next two picks appear.
+
+### People at each school
+
+Each school page has a **People** section (`contacts`), grouped by what to contact them for: your admissions counselor (highlighted), admissions, money (financial aid and scholarships), engineering and honors, and everything else. There are three sources:
+
+- **research:** offices and the San Antonio/Texas admissions counselors, loaded with `npx tsx scripts/contacts-to-sql.ts <household-id> texas.json out-of-state.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'`, using `ContactFindingSchema` in `src/lib/contact-schema.ts`
+- **email:** the intake reader's `add_contact` action records whoever signs or sends a school email, with "wrote to us" and the date
+- **manual:** "Add someone you met or talked to"
+
+Matching is by email, or by name when there's no email, and only missing fields are filled in. Contacts from emails or added by hand are never overwritten.
+
 ### The gap
 
 The point of the app is the **gap**: each school's published cost of attendance per year, minus known merit aid and financial aid (need-based grants plus work-study). Loans don't close it. `gapOf()` in `src/lib/school-data.ts` computes it. It appears as the **Gap / yr** column in the schools table, the "Gap to close" card on each school page (with the four-year total), and **Close the gap** on Home, which lists admitted schools first, smallest gap first. Aid comes from award letters, entered on the school page or forwarded to the Inbox.
