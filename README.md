@@ -40,40 +40,63 @@ Schema changes: edit `src/db/schema.ts`, then `npx drizzle-kit generate --name <
 - The first parent signs in using an address listed in `BOOTSTRAP_PARENT_EMAILS`, which creates the household. Everyone else is invited from the **Family** page.
 - Roles are `parent` and `student`. `requireParent()` in `src/lib/auth.ts` protects parent-only pages, and students get a 404.
 
-## Deploying to the DigitalOcean droplet
+## Production: collegechoice.orangepulley.com
 
-The stack is Caddy (automatic HTTPS), the Next.js app, and Postgres, all through `docker compose`.
+Live at https://collegechoice.orangepulley.com. Code: https://github.com/slxlramirez/collegechoice (`main` is what's deployed).
 
-**1. DNS.** Add an `A` record for `college.orangepulley.com` pointing to the droplet's IP.
+It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. SSH in with the `do02` host from `~/.ssh/config` (admin user with sudo; root login is off).
 
-**2. Droplet setup** (Ubuntu, once):
+| What | Where on do02 |
+| --- | --- |
+| App (Next.js standalone, root-owned) | `/opt/college-choice/app/` |
+| Node.js 24 (its own copy) | `/opt/college-choice/node/` |
+| Service | `college-choice.service`, user `college-choice`, `127.0.0.1:8097` |
+| Settings and secrets (root-only) | `/etc/college-choice/env` |
+| Database | `collegechoice` database and role in the PostgreSQL 16 cluster |
+| nginx site | `/etc/nginx/sites-available/collegechoice-orangepulley-com`, plus `snippets/collegechoice-headers.conf` and `conf.d/collegechoice-ratelimit.conf` |
+| Backups | `/var/backups/college-choice/`, nightly at 03:15 from `/etc/cron.d/college-choice-backup` |
 
-```bash
-curl -fsSL https://get.docker.com | sh
-ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
-```
+### Updating the live site
 
-**3. Copy the code** to `/opt/college` (`git clone`, or from your Mac: `rsync -av --exclude node_modules --exclude .next --exclude .data ./ root@DROPLET_IP:/opt/college/`).
-
-**4. Configure:**
-
-```bash
-cd /opt/college
-cp .env.example .env
-nano .env   # set BOOTSTRAP_PARENT_EMAILS, POSTGRES_PASSWORD (openssl rand -hex 24), SMTP_URL
-```
-
-**5. Email.** Sign-in links need SMTP. The simplest option is [Resend](https://resend.com) (free tier). Add `orangepulley.com` as a domain there, add the DNS records it shows, and create an API key. Then set `SMTP_URL=smtps://resend:YOUR_API_KEY@smtp.resend.com:465`.
-
-**6. Launch:**
+Commit, then from your Mac:
 
 ```bash
-docker compose up -d --build
-docker compose logs -f app
+./deploy/deploy.sh
 ```
 
-Caddy gets a TLS certificate on first request. Check `https://college.orangepulley.com/api/health`.
+This pushes `HEAD` to GitHub `main` and builds locally (the droplet has 1 CPU and other sites). It then copies `dist/app/` to the droplet, restarts the service and checks `/api/health`. Migrations run on startup. It refuses to run with uncommitted changes in `src/`, `drizzle/`, `deploy/` and similar, so the live site always matches a commit.
 
-**Updating:** copy the new code, then `docker compose up -d --build`. Migrations run on startup.
+### Settings
 
-**Backups:** `deploy/backup.sh` dumps Postgres nightly (see the cron line inside it). Turning on DigitalOcean's weekly droplet backups is a cheap second layer.
+`/etc/college-choice/env` holds `APP_URL`, `DATABASE_URL` (password generated on the server), `BOOTSTRAP_PARENT_EMAILS`, `SMTP_URL` and `EMAIL_FROM`. See `.env.example` for what each one does. To change one:
+
+```bash
+ssh do02
+sudo nano /etc/college-choice/env
+sudo systemctl restart college-choice
+```
+
+`ENABLE_DEV_LOGIN` is never set here, and production builds ignore it anyway (`/dev` is a 404).
+
+**Email.** Sign-in links need `SMTP_URL`. Without it, production refuses to send. The suggested setup is [Resend](https://resend.com): add `orangepulley.com` as a domain, add the DNS records it shows, create an API key, then set `SMTP_URL=smtps://resend:YOUR_API_KEY@smtp.resend.com:465`. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach the SMTP server.
+
+### Logs and checks
+
+```bash
+ssh do02 'sudo journalctl -u college-choice -n 100 --no-pager'
+curl https://collegechoice.orangepulley.com/api/health    # {"ok":true}
+```
+
+### Backups
+
+`/opt/college-choice/backup.sh` (from `deploy/backup.sh`, reinstalled by every deploy) runs `pg_dump` nightly into `/var/backups/college-choice/` and keeps 14 days. Its log is `/var/log/college-choice-backup.log`. To restore a dump:
+
+```bash
+gunzip -c /var/backups/college-choice/collegechoice_DATE.sql.gz | sudo -u postgres psql -d collegechoice
+```
+
+Restore into an empty database: stop the service, then drop and recreate the `collegechoice` database owned by `collegechoice`.
+
+### Setting it up from scratch
+
+`./deploy/setup-server.sh` does the one-time setup and is safe to re-run. It installs Node, creates the system user, the database and role, and the env file (password generated on the server and never printed). It also installs the systemd unit, the nginx site (HTTP) and the backup cron. After that, run `./deploy/deploy.sh`, then `./deploy/setup-server.sh --tls` to get the certificate with `certbot --nginx`. The certificate renews through the droplet's certbot timer.

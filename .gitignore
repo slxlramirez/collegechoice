@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local dev database
 /.data/
+
+# deploy build output (deploy/build.sh)
+/dist/
