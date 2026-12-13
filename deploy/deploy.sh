@@ -24,8 +24,10 @@ ssh $HOST "PORT=$PORT bash -s" <<'REMOTE'
 set -e
 O=/opt/college-choice
 U=~/college-choice-upload
-# root-owned, so the service user cannot change what it runs
-sudo rsync -a --delete --no-links --chown=root:root --chmod=D755,F644 $U/app/ $O/app/
+# root-owned, so the service user cannot change what it runs. --safe-links keeps the relative
+# symlinks Turbopack makes in .next/node_modules for external packages (pg) and drops any that
+# point outside the app.
+sudo rsync -a --delete --safe-links --chown=root:root --chmod=D755,F644 $U/app/ $O/app/
 sudo install -o root -g root -m 755 $U/backup.sh $O/backup.sh
 if ! sudo cmp -s $U/college-choice.service /etc/systemd/system/college-choice.service; then
   sudo install -o root -g root -m 644 $U/college-choice.service /etc/systemd/system/college-choice.service
