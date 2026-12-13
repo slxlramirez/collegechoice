@@ -15,6 +15,13 @@
       "when": 1797192770901,
       "tag": "0001_schools",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797194526895,
+      "tag": "0002_research_aid_plan",
+      "breakpoints": true
     }
   ]
 }

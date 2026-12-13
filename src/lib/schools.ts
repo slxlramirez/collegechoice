@@ -1,5 +1,4 @@
-import type { SchoolStatus } from "@/db/schema";
-import { SCHOOL_STATUSES } from "@/db/schema";
+import { SCHOOL_STATUSES, type SchoolStatus } from "@/db/enums";
 
 export const STATUS_LABELS: Record<SchoolStatus, string> = {
   considering: "Considering",

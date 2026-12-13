@@ -1,4 +1,22 @@
-import { pgTable, text, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  timestamp,
+  pgEnum,
+  index,
+  integer,
+  doublePrecision,
+  jsonb,
+  date,
+  boolean,
+  customType,
+  primaryKey,
+} from "drizzle-orm/pg-core";
+import type { SchoolProfile } from "@/lib/research-schema";
+import { AWARD_KINDS, RESEARCH_STATUSES, SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS } from "./enums";
+
+export { AWARD_KINDS, RESEARCH_STATUSES, SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS };
+export type { AwardKind, SchoolStatus, TaskCategory, TaskOwner } from "./enums";
 
 // Every family-owned row hangs off a household. Today there is one household
 // (yours); keeping household_id on everything is what lets this become a
@@ -57,8 +75,10 @@ export const sessions = pgTable(
 );
 
 // Schools the family is considering. Student and parents both add and edit them.
-export const SCHOOL_STATUSES = ["considering", "applying", "applied", "admitted", "waitlisted", "denied", "committed"] as const;
 export const schoolStatusEnum = pgEnum("school_status", SCHOOL_STATUSES);
+
+// Background research: Wikidata facts + logo first, then Claude web research (needs ANTHROPIC_API_KEY).
+export const researchStatusEnum = pgEnum("research_status", RESEARCH_STATUSES);
 
 export const schools = pgTable(
   "schools",
@@ -79,12 +99,97 @@ export const schools = pgTable(
     updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    // Filled in by background research (src/lib/enrich.ts)
+    wikidataId: text("wikidata_id"),
+    ipedsId: text("ipeds_id"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    profile: jsonb("profile").$type<SchoolProfile>(),
+    researchStatus: researchStatusEnum("research_status"),
+    researchStartedAt: timestamp("research_started_at", { withTimezone: true }),
+    researchedAt: timestamp("researched_at", { withTimezone: true }),
+    researchError: text("research_error"),
   },
   (t) => [index("schools_household_idx").on(t.householdId)],
 );
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
+
+// A school's logo (wide, from Wikidata) and icon (square, from its website), stored in the
+// database so pages only ever load images from this site.
+export const schoolImages = pgTable(
+  "school_images",
+  {
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["logo", "icon"] }).notNull(),
+    contentType: text("content_type").notNull(),
+    data: bytea("data").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.schoolId, t.kind] })],
+);
+
+// Aid a school has offered (from award letters). Amounts are dollars per year.
+export const awardKindEnum = pgEnum("award_kind", AWARD_KINDS);
+
+export const awards = pgTable(
+  "awards",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    kind: awardKindEnum("kind").notNull(),
+    name: text("name").notNull(),
+    annualAmount: integer("annual_amount").notNull(),
+    years: integer("years").notNull().default(4),
+    notes: text("notes").notNull().default(""),
+    addedById: text("added_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("awards_school_idx").on(t.schoolId)],
+);
+
+// The game plan: deadlines and to-dos. Research adds them per school; anyone can add their own.
+export const taskCategoryEnum = pgEnum("task_category", TASK_CATEGORIES);
+export const taskOwnerEnum = pgEnum("task_owner", TASK_OWNERS);
+export const taskSourceEnum = pgEnum("task_source", ["research", "manual"]);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    schoolId: text("school_id").references(() => schools.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    detail: text("detail").notNull().default(""),
+    dueDate: date("due_date", { mode: "string" }),
+    category: taskCategoryEnum("category").notNull().default("other"),
+    owner: taskOwnerEnum("owner").notNull().default("both"),
+    url: text("url").notNull().default(""),
+    source: taskSourceEnum("source").notNull().default("manual"),
+    done: boolean("done").notNull().default(false),
+    doneById: text("done_by_id").references(() => users.id, { onDelete: "set null" }),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdById: text("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tasks_household_idx").on(t.householdId), index("tasks_school_idx").on(t.schoolId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
-export type SchoolStatus = (typeof SCHOOL_STATUSES)[number];
+export type Award = typeof awards.$inferSelect;
+export type Task = typeof tasks.$inferSelect;
 export type Household = typeof households.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];

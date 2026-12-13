@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import type { School } from "@/db/schema";
-import { SCHOOL_STATUSES } from "@/db/schema";
+import { SCHOOL_STATUSES } from "@/db/enums";
 import { STATUS_LABELS } from "@/lib/schools";
 import { Button, Input, Label, Select } from "@/components/ui";
 import {
@@ -14,7 +14,15 @@ import {
 
 const INITIAL_STATE = { status: "idle" } as SchoolFormState;
 
-function Fields({ school, idPrefix }: { school?: School; idPrefix: string }) {
+function Fields({
+  school,
+  idPrefix,
+  compact = false,
+}: {
+  school?: School;
+  idPrefix: string;
+  compact?: boolean;
+}) {
   const id = (k: string) => `${idPrefix}-${k}`;
   return (
     <>
@@ -42,29 +50,39 @@ function Fields({ school, idPrefix }: { school?: School; idPrefix: string }) {
           placeholder="College of Engineering"
         />
       </div>
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
-        <div>
-          <Label htmlFor={id("city")}>City</Label>
-          <Input
-            id={id("city")}
-            name="city"
-            maxLength={80}
-            defaultValue={school?.city}
-          />
+      {!compact && (
+        <div className="grid grid-cols-[1fr_6rem] gap-3">
+          <div>
+            <Label htmlFor={id("city")}>City</Label>
+            <Input
+              id={id("city")}
+              name="city"
+              maxLength={80}
+              defaultValue={school?.city}
+            />
+          </div>
+          <div>
+            <Label htmlFor={id("state")}>State</Label>
+            <Input
+              id={id("state")}
+              name="state"
+              maxLength={40}
+              defaultValue={school?.state}
+              placeholder="TX"
+            />
+          </div>
         </div>
-        <div>
-          <Label htmlFor={id("state")}>State</Label>
-          <Input
-            id={id("state")}
-            name="state"
-            maxLength={40}
-            defaultValue={school?.state}
-            placeholder="TX"
-          />
-        </div>
-      </div>
+      )}
       <div>
-        <Label htmlFor={id("website")}>Website</Label>
+        <Label htmlFor={id("website")}>
+          Website
+          {compact && (
+            <span className="font-normal text-muted">
+              {" "}
+              (optional, we look it up)
+            </span>
+          )}
+        </Label>
         <Input
           id={id("website")}
           name="website"
@@ -103,7 +121,7 @@ export function AddSchoolForm() {
 
   return (
     <form ref={formRef} action={action} className="space-y-4">
-      <Fields idPrefix="add" />
+      <Fields idPrefix="add" compact />
       {state.status === "error" && (
         <p className="text-sm text-danger">{state.message}</p>
       )}

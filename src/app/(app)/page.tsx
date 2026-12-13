@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
+import { TaskItem } from "@/components/plan";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
 const DECISION_DAY = new Date("2027-05-01T23:59:59-05:00");
@@ -23,7 +24,7 @@ const STEPS: Step[] = [
   {
     n: 2,
     title: "Schools",
-    blurb: "Your list of schools, with status and notes. Next: we research costs, aid forms, deadlines and athletics.",
+    blurb: "Add a school and we research its deadlines, costs, aid forms and scholarships, and add the steps to your game plan.",
     who: "both",
     href: "/schools",
   },
@@ -56,7 +57,16 @@ const STEPS: Step[] = [
 export default async function HomePage() {
   const user = await requireUser();
   const db = await getDb();
-  const members = await db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) });
+  const [members, openTasks, schools] = await Promise.all([
+    db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
+    db.query.tasks.findMany({
+      where: and(eq(schema.tasks.householdId, user.householdId), eq(schema.tasks.done, false)),
+      orderBy: [sql`${schema.tasks.dueDate} asc nulls last`, asc(schema.tasks.createdAt)],
+      limit: 6,
+    }),
+    db.query.schools.findMany({ where: eq(schema.schools.householdId, user.householdId) }),
+  ]);
+  const schoolOf = new Map(schools.map((s) => [s.id, { id: s.id, name: s.name }]));
   const isParent = user.role === "parent";
   const hasStudent = members.some((m) => m.role === "student");
 
@@ -97,6 +107,24 @@ export default async function HomePage() {
             Send invite
           </Link>
         </Card>
+      )}
+
+      {openTasks.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-2xl">Up next</h2>
+            <Link href="/plan" className="text-sm font-medium text-brand hover:underline">
+              Full game plan →
+            </Link>
+          </div>
+          <Card padded={false} className="px-6">
+            <ul className="divide-y divide-line">
+              {openTasks.map((t) => (
+                <TaskItem key={t.id} task={t} school={t.schoolId ? schoolOf.get(t.schoolId) : null} />
+              ))}
+            </ul>
+          </Card>
+        </section>
       )}
 
       <section>

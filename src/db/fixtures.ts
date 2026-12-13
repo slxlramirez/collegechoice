@@ -44,6 +44,23 @@ export const FIXTURE_SCHOOLS = [
   { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student" },
 ];
 
+export const FIXTURE_AWARDS = [
+  { id: "fixture-award-1", schoolId: "fixture-school-1", kind: "merit" as const, name: "Trustee Distinction Scholarship", annualAmount: 20000, years: 4, notes: "Keep a 3.0 GPA" },
+  { id: "fixture-award-2", schoolId: "fixture-school-1", kind: "need" as const, name: "Rice Investment grant", annualAmount: 12500, years: 4, notes: "" },
+  { id: "fixture-award-3", schoolId: "fixture-school-1", kind: "loan" as const, name: "Federal Direct Loan", annualAmount: 5500, years: 1, notes: "" },
+];
+
+function inDays(n: number): string {
+  return new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+export const FIXTURE_TASKS = () => [
+  { id: "fixture-task-1", schoolId: "fixture-school-2", title: "Submit FAFSA (2027-28)", detail: "Purdue's priority date. Use the FSA ID for the parent and the student.", dueDate: inDays(-2), category: "financial_aid" as const, owner: "parent" as const, url: "https://studentaid.gov/h/apply-for-aid/fafsa", source: "manual" as const },
+  { id: "fixture-task-2", schoolId: "fixture-school-3", title: "Regular Decision application", detail: "Common App plus Baylor's short answers.", dueDate: inDays(9), category: "application" as const, owner: "student" as const, url: "", source: "manual" as const },
+  { id: "fixture-task-3", schoolId: null, title: "Schedule spring campus visits", detail: "", dueDate: inDays(40), category: "visit" as const, owner: "both" as const, url: "", source: "manual" as const },
+  { id: "fixture-task-4", schoolId: "fixture-school-1", title: "Accept or decline the admission offer", detail: "", dueDate: null, category: "enrollment" as const, owner: "both" as const, url: "", source: "manual" as const },
+];
+
 /** Inserts the fixture family if it isn't there. Safe to call repeatedly. */
 export async function seedFixtures(): Promise<void> {
   const db = await getDb();
@@ -65,6 +82,14 @@ export async function seedFixtures(): Promise<void> {
   await db
     .insert(schema.schools)
     .values(FIXTURE_SCHOOLS.map((s) => ({ ...s, householdId: FIXTURE_HOUSEHOLD.id, updatedById: s.addedById })))
+    .onConflictDoNothing();
+  await db
+    .insert(schema.awards)
+    .values(FIXTURE_AWARDS.map((a) => ({ ...a, householdId: FIXTURE_HOUSEHOLD.id, addedById: "fixture-parent" })))
+    .onConflictDoNothing();
+  await db
+    .insert(schema.tasks)
+    .values(FIXTURE_TASKS().map((t) => ({ ...t, householdId: FIXTURE_HOUSEHOLD.id, createdById: "fixture-parent" })))
     .onConflictDoNothing();
 }
 
