@@ -8,7 +8,7 @@ import { STATUS_LABELS } from "@/lib/schools";
 import { money, shortDate } from "@/lib/format";
 import { SchoolMark } from "./tabs";
 
-type SortKey = "name" | "state" | "status" | "merit" | "needAid" | "cost" | "deadline";
+type SortKey = "name" | "state" | "status" | "merit" | "needAid" | "cost" | "gap" | "deadline";
 
 const STATUS_STYLE: Record<SchoolStatus, string> = {
   considering: "bg-paper text-muted",
@@ -34,6 +34,8 @@ function compare(a: SchoolRow, b: SchoolRow, key: SortKey): number {
       return b.needAid - a.needAid;
     case "cost":
       return (a.costOfAttendance ?? Infinity) - (b.costOfAttendance ?? Infinity);
+    case "gap":
+      return (a.gap ?? Infinity) - (b.gap ?? Infinity);
     case "deadline":
       return (a.nextDeadline?.date ?? "9999").localeCompare(b.nextDeadline?.date ?? "9999");
   }
@@ -66,7 +68,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
         <button
           type="button"
           onClick={() => setSort((s) => ({ key, flip: s.key === key ? !s.flip : false }))}
-          className={`inline-flex items-center gap-1 hover:text-ink ${on ? "text-ink" : ""}`}
+          className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-ink ${on ? "text-ink" : ""}`}
         >
           {label}
           <span className="text-xs">{on ? (sort.flip ? "▲" : "▼") : ""}</span>
@@ -132,7 +134,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[840px] text-left text-sm">
           <thead className="border-b border-line text-muted">
             <tr>
               <th className="w-14 px-3 py-2.5" aria-label="Logo" />
@@ -142,6 +144,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
               {th("merit", "Merit aid", "text-right")}
               {th("needAid", "Financial aid", "text-right")}
               {th("cost", "Cost / yr", "text-right")}
+              {th("gap", "Gap / yr", "text-right")}
               {th("deadline", "Next deadline")}
             </tr>
           </thead>
@@ -177,6 +180,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
                   {r.needAid ? money(r.needAid) : "—"}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-muted">{money(r.costOfAttendance)}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(r.gap)}</td>
                 <td className="px-3 py-2">
                   {r.nextDeadline ? (
                     <span title={r.nextDeadline.title}>
@@ -191,7 +195,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-muted">
+                <td colSpan={9} className="px-3 py-8 text-center text-muted">
                   {rows.length ? "No schools match those filters." : "No schools yet. Add the first one."}
                 </td>
               </tr>
@@ -200,8 +204,9 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
         </table>
       </div>
       <p className="text-xs text-muted">
-        Aid is per year, from award letters entered on each school&apos;s page. Financial aid counts need-based grants and
-        work-study, not loans. Cost is the published cost of attendance from research.
+        <strong className="text-ink">Gap</strong> is what&apos;s left to close each year: the published cost of attendance minus
+        merit aid and financial aid. Aid comes from award letters (entered on a school&apos;s page or forwarded to the Inbox).
+        Financial aid counts need-based grants and work-study; loans don&apos;t close the gap.
       </p>
     </div>
   );

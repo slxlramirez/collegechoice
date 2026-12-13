@@ -2,11 +2,12 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { IntakeStatus } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { INTAKE_ADDRESS } from "@/lib/intake";
+import { INTAKE_ADDRESS, lessonsFor } from "@/lib/intake";
 import { intakeAiEnabled } from "@/lib/intake-ai";
 import { Card } from "@/components/ui";
-import { dismissIntake } from "./actions";
+import { dismissIntake, removeLesson } from "./actions";
 import { PasteForm } from "./paste-form";
+import { TeachForm } from "./teach-form";
 
 export const metadata = { title: "Inbox · College Choice" };
 
@@ -30,6 +31,7 @@ export default async function InboxPage() {
     }),
     db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
   ]);
+  const lessons = await lessonsFor(user.householdId);
   const files = items.length
     ? await db
         .select({ id: schema.intakeAttachments.id, itemId: schema.intakeAttachments.itemId, filename: schema.intakeAttachments.filename, size: schema.intakeAttachments.size })
@@ -97,6 +99,7 @@ export default async function InboxPage() {
                     ))}
                   </p>
                 )}
+                {(it.status === "applied" || it.status === "ignored" || it.status === "failed") && <TeachForm itemId={it.id} />}
                 {(it.status === "pending" || it.status === "failed") && (
                   <form action={dismissIntake} className="mt-2">
                     <input type="hidden" name="itemId" value={it.id} />
@@ -113,6 +116,28 @@ export default async function InboxPage() {
         <div className="space-y-4 self-start">
           <Card>
             <PasteForm />
+          </Card>
+          <Card className="text-sm">
+            <p className="font-semibold">What it has learned</p>
+            {lessons.length ? (
+              <ul className="mt-2 space-y-2 text-muted">
+                {lessons.map((l) => (
+                  <li key={l.id} className="flex items-start justify-between gap-2">
+                    <span>{l.text}</span>
+                    {l.householdId && (
+                      <form action={removeLesson}>
+                        <input type="hidden" name="lessonId" value={l.id} />
+                        <button type="submit" className="text-xs hover:text-danger" aria-label="Forget this lesson">
+                          ✕
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-muted">Nothing yet. If it gets something wrong, use &ldquo;Teach it&rdquo; under that email and it&apos;ll do better next time.</p>
+            )}
           </Card>
           <Card className="text-sm text-muted">
             <p className="font-semibold text-ink">How it stays safe</p>

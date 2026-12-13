@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { applyIntake, householdContext } from "./intake";
+import { applyIntake, householdContext, lessonsFor } from "./intake";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
 
 // Reads one pending intake item with Claude. Automatic when ANTHROPIC_API_KEY is set and
@@ -16,6 +16,12 @@ const MODEL = process.env.INTAKE_MODEL || "claude-haiku-5-5";
 
 export function intakeAiEnabled(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY) && process.env.INTAKE_AUTO !== "0";
+}
+
+/** The base instructions plus what the reader has been taught (newest lessons first). */
+export function instructionsWith(lessons: string[]): string {
+  if (!lessons.length) return INTAKE_INSTRUCTIONS;
+  return `${INTAKE_INSTRUCTIONS}\n\nLessons from earlier emails. The family or a reviewer corrected earlier readings; follow these:\n${lessons.map((l) => `- ${l}`).join("\n")}`;
 }
 
 export type IntakeReading = { actions: IntakeActions; model: string; inputTokens: number; outputTokens: number; ms: number };
@@ -40,9 +46,10 @@ export async function previewIntakeWithAI(itemId: string): Promise<IntakeReading
   const db = await getDb();
   const item = await db.query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, itemId) });
   if (!item) throw new Error("no such item");
-  const [ctx, files] = await Promise.all([
+  const [ctx, files, lessons] = await Promise.all([
     householdContext(item.householdId),
     db.query.intakeAttachments.findMany({ where: eq(schema.intakeAttachments.itemId, itemId) }),
+    lessonsFor(item.householdId),
   ]);
   const sender = ctx.members.find((m) => m.email === item.fromAddress);
   const content: Anthropic.ContentBlockParam[] = [];
@@ -65,7 +72,7 @@ export async function previewIntakeWithAI(itemId: string): Promise<IntakeReading
     model: MODEL,
     max_tokens: 16000,
     output_config: { effort: "medium", format: zodOutputFormat(IntakeActionsSchema) },
-    system: INTAKE_INSTRUCTIONS,
+    system: instructionsWith(lessons.map((l) => l.text)),
     messages: [{ role: "user", content }],
   });
   if (res.stop_reason === "refusal") throw new Error("the model declined to read it");

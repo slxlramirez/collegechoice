@@ -1,15 +1,32 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { householdContext } from "@/lib/intake";
-import { INTAKE_INSTRUCTIONS } from "@/lib/intake-ai";
+import { householdContext, lessonsFor } from "@/lib/intake";
+import { instructionsWith } from "@/lib/intake-ai";
 import { internalAllowed } from "@/lib/internal-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Pending intake items with what a reader needs (deploy/intake.sh pending). Server-local only. */
+/**
+ * Pending intake items with what a reader needs (deploy/intake.sh pending), or with ?view=recent
+ * the last 20 read items with what was applied, for reviewing the reader (deploy/intake.sh recent).
+ * Server-local only.
+ */
 export async function GET(req: Request) {
   if (!internalAllowed(req)) return new Response("Not found", { status: 404 });
   const db = await getDb();
+  if (new URL(req.url).searchParams.get("view") === "recent") {
+    const recent = await db.query.intakeItems.findMany({
+      where: inArray(schema.intakeItems.status, ["applied", "ignored", "failed", "held"]),
+      orderBy: [desc(schema.intakeItems.receivedAt)],
+      limit: 20,
+    });
+    return Response.json({
+      items: recent.map((it) => ({
+        id: it.id, householdId: it.householdId, from: it.fromAddress, subject: it.subject, status: it.status, reason: it.reason,
+        processedBy: it.processedBy, summary: it.summary, applied: it.applied, actions: it.actions, body: it.body.slice(0, 8000),
+      })),
+    });
+  }
   const items = await db.query.intakeItems.findMany({
     where: inArray(schema.intakeItems.status, ["pending", "failed"]),
     orderBy: [asc(schema.intakeItems.receivedAt)],
@@ -31,7 +48,8 @@ export async function GET(req: Request) {
       body: it.body,
       attachments: files,
       household: await householdContext(it.householdId),
+      instructions: instructionsWith((await lessonsFor(it.householdId)).map((l) => l.text)),
     });
   }
-  return Response.json({ instructions: INTAKE_INSTRUCTIONS, items: out });
+  return Response.json({ items: out });
 }

@@ -157,6 +157,7 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
 
 /** Pasted on the Inbox page by a signed-in family member. */
 export async function receivePaste(user: User, body: string, note: string, files: InboundFile[]): Promise<{ ok: true; itemId: string } | { ok: false; error: string }> {
+  body = body.replace(/\r\n?/g, "\n");
   if (!body.trim() && !files.length) return { ok: false, error: "Paste the email, or attach a file." };
   if (await overDailyLimit(user.householdId)) return { ok: false, error: `That's ${DAILY_LIMIT} today. Try again tomorrow.` };
   const firstLine = body.trim().split("\n").find((l) => /^subject:/i.test(l.trim()));
@@ -166,7 +167,7 @@ export async function receivePaste(user: User, body: string, note: string, files
       userId: user.id,
       source: "paste",
       fromAddress: user.email,
-      subject: (firstLine?.replace(/^subject:\s*/i, "") ?? files[0]?.filename ?? body.trim().split("\n")[0] ?? "").slice(0, 300),
+      subject: (firstLine?.replace(/^subject:\s*/i, "") ?? files[0]?.filename ?? body.trim().split("\n")[0] ?? "").trim().slice(0, 300),
       body: body.slice(0, MAX_BODY),
       note: note.slice(0, 2000),
       status: "pending",
@@ -337,3 +338,27 @@ export async function ignoreIntake(itemId: string, reason: string, householdId?:
 }
 
 export type { IntakeItem, IntakeActions };
+
+// ---------------------------------------------------------------------------
+// Lessons: how the reader learns from each email
+
+const MAX_LESSONS = 30;
+
+/** Lessons for one household's reads: its own plus the global ones, newest first. */
+export async function lessonsFor(householdId: string) {
+  const db = await getDb();
+  return db.query.intakeLessons.findMany({
+    where: sql`${schema.intakeLessons.householdId} is null or ${schema.intakeLessons.householdId} = ${householdId}`,
+    orderBy: (l, { desc }) => [desc(l.createdAt)],
+    limit: MAX_LESSONS,
+  });
+}
+
+export async function addLesson(values: { householdId: string | null; itemId?: string | null; text: string; createdById?: string | null; source: "family" | "review" }) {
+  const text = values.text.trim().replace(/\s+/g, " ").slice(0, 500);
+  if (!text) return null;
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  await db.insert(schema.intakeLessons).values({ id, ...values, itemId: values.itemId ?? null, createdById: values.createdById ?? null, text });
+  return id;
+}

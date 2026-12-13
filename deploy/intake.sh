@@ -7,6 +7,8 @@
 #   ./deploy/intake.sh apply <item-id> <actions.json>   carry out IntakeActions (src/lib/intake-schema.ts)
 #   ./deploy/intake.sh ignore <item-id> "<reason>"  mark it as nothing to do
 #   ./deploy/intake.sh preview <item-id>            what the API model (INTAKE_MODEL, Haiku) would do; applies nothing
+#   ./deploy/intake.sh recent                       the last 20 read items with what was applied, to review the reader
+#   ./deploy/intake.sh lesson "<rule>" [household]  teach the reader (all families, or one household id)
 set -euo pipefail
 HOST=do02
 remote() { # remote <curl args...>: curl the app on the server with the internal token
@@ -32,11 +34,18 @@ case "${1:-}" in
     python3 -c 'import json,sys; print(json.dumps({"op":"ignore","reason":sys.argv[1]}))' "$reason" |
       remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/intake/$id"
     echo ;;
+  recent)
+    remote "'http://127.0.0.1:8097/api/internal/intake?view=recent'" ;;
+  lesson)
+    text=${2:?lesson text}; hh=${3:-}
+    python3 -c 'import json,sys; print(json.dumps({"text":sys.argv[1],"householdId":sys.argv[2] or None}))' "$text" "$hh" |
+      remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/intake/lessons"
+    echo ;;
   preview)
     id=${2:?item id}
     [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || { echo "bad id" >&2; exit 1; }
     echo '{"op":"preview"}' |
       remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/intake/$id"
     echo ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
 esac

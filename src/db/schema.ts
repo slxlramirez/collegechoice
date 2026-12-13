@@ -243,6 +243,22 @@ export const intakeAttachments = pgTable(
   (t) => [index("intake_attachments_item_idx").on(t.itemId)],
 );
 
+// What the intake reader has been taught: corrections from the family on an inbox item, or rules
+// added after reviewing its readings in a session. Added to its instructions on every read.
+export const intakeLessons = pgTable(
+  "intake_lessons",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id").references(() => households.id, { onDelete: "cascade" }), // null = applies to every family
+    itemId: text("item_id").references(() => intakeItems.id, { onDelete: "set null" }),
+    text: text("text").notNull(),
+    createdById: text("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    source: text("source", { enum: ["family", "review"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("intake_lessons_household_idx").on(t.householdId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type Award = typeof awards.$inferSelect;

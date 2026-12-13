@@ -18,9 +18,19 @@ export type SchoolRow = {
   merit: number; // known merit aid, $/yr
   needAid: number; // known need-based grants + work-study, $/yr
   costOfAttendance: number | null;
+  gap: number | null; // what's left per year after merit and financial aid: the number to close
   nextDeadline: { date: string; title: string } | null;
   researchStatus: string | null;
 };
+
+/**
+ * The gap: published cost of attendance per year minus known merit aid and financial aid
+ * (need-based grants + work-study). Loans don't close it; they're money the family pays back.
+ * Null when the cost isn't known yet.
+ */
+export function gapOf(cost: number | null, merit: number, needAid: number): number | null {
+  return cost == null ? null : Math.max(0, cost - merit - needAid);
+}
 
 /** Everything the schools table and map need, in one pass. */
 export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> {
@@ -88,6 +98,7 @@ export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> 
       merit: a?.merit ?? 0,
       needAid: a?.need ?? 0,
       costOfAttendance: s.profile?.facts.costOfAttendance ?? null,
+      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0),
       nextDeadline: d ? { date: d.date, title: nextTitles.get(s.id) ?? "" } : null,
       researchStatus: s.researchStatus,
     };

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { researchBusy } from "@/lib/enrich";
 import { researchEnabled } from "@/lib/research";
 import { money, shortDate } from "@/lib/format";
+import { gapOf } from "@/lib/school-data";
 import { STATUS_LABELS, STATUS_TONES, displayHost } from "@/lib/schools";
 import { Badge, Card } from "@/components/ui";
 import { TaskItem } from "@/components/plan";
@@ -80,6 +81,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const need = sum(["need", "work_study"]);
   const loans = sum(["loan"]);
   const coa = p?.facts.costOfAttendance ?? null;
+  const gap = gapOf(coa, merit, need);
 
   return (
     <div className="space-y-6">
@@ -247,6 +249,21 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
         </div>
 
         <div className="space-y-6 self-start">
+          <Card className="border-brand/40">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted">Gap to close</p>
+            <p className="mt-1 font-display text-4xl tabular-nums">{gap != null ? money(gap) : "—"}<span className="text-base text-muted">{gap != null ? "/yr" : ""}</span></p>
+            <p className="mt-2 text-sm text-muted">
+              {coa != null ? (
+                <>
+                  {money(coa)} cost of attendance − {money(merit)} merit − {money(need)} financial aid
+                  {gap != null && <> · about {money(gap * 4)} over four years</>}
+                </>
+              ) : (
+                "Shows once the school's cost of attendance is researched."
+              )}
+            </p>
+          </Card>
+
           <Section title="Aid offered">
             {awards.length ? (
               <>
@@ -275,13 +292,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                 <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
                   <div className="flex justify-between"><dt>Merit aid</dt><dd className="tabular-nums">{money(merit)}/yr</dd></div>
                   <div className="flex justify-between"><dt>Financial aid</dt><dd className="tabular-nums">{money(need)}/yr</dd></div>
-                  {loans > 0 && <div className="flex justify-between text-muted"><dt>Loans</dt><dd className="tabular-nums">{money(loans)}/yr</dd></div>}
-                  {coa != null && (
-                    <div className="flex justify-between font-semibold">
-                      <dt>Cost after grants</dt>
-                      <dd className="tabular-nums">{money(Math.max(0, coa - merit - need))}/yr</dd>
-                    </div>
-                  )}
+                  {loans > 0 && <div className="flex justify-between text-muted"><dt>Loans (don&apos;t close the gap)</dt><dd className="tabular-nums">{money(loans)}/yr</dd></div>}
                 </dl>
               </>
             ) : (

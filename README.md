@@ -86,6 +86,10 @@ It asks for the value at a hidden prompt, sends it over stdin (never on a comman
 
 This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`. Port 2525 is used because DigitalOcean blocks outgoing SMTP on 465 and 587, and `requireTLS` makes the connection use STARTTLS encryption. Without `SMTP_URL`, production refuses to send. Unlike `blokyz-market`, the service unit has no localhost-only network restriction, so it can reach SendGrid.
 
+### The gap
+
+The point of the app is the **gap**: each school's published cost of attendance per year, minus known merit aid and financial aid (need-based grants plus work-study). Loans don't close it. `gapOf()` in `src/lib/school-data.ts` computes it. It appears as the **Gap / yr** column in the schools table, the "Gap to close" card on each school page (with the four-year total), and **Close the gap** on Home, which lists admitted schools first, smallest gap first. Aid comes from award letters, entered on the school page or forwarded to the Inbox.
+
 ### School research
 
 When a school is added, a background job (`src/lib/enrich.ts`, one school at a time) looks it up:
@@ -137,7 +141,16 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 ./deploy/intake.sh preview <item-id>                # API model's reading, not applied (needs the key)
 ```
 
-`pending` also returns the reading instructions the API path uses. Follow them, so both paths behave the same.
+`pending` also returns the reading instructions the API path uses, including lessons. Follow them, so both paths behave the same.
+
+**Learning from each email.** The reader's instructions include *lessons* (`intake_lessons`, newest 30). Lessons come from two places. A family member can use **Something off? Teach it** under any read item. Those lessons apply to that family and show on the Inbox under "What it has learned", where they can be removed. A reviewer can also add them after checking recent readings:
+
+```bash
+./deploy/intake.sh recent                                  # the last 20 read items: email, actions, what changed
+./deploy/intake.sh lesson "Rule the reader should follow"  # all families (or pass a household id)
+```
+
+Fix the data for an email that was misread on the school page, then add a lesson so the next one is right.
 
 ### Logs and checks
 

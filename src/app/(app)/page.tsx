@@ -4,6 +4,10 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
 import { TaskItem } from "@/components/plan";
+import { loadSchoolRows } from "@/lib/school-data";
+import { money } from "@/lib/format";
+import { STATUS_LABELS } from "@/lib/schools";
+import { SchoolMark } from "./schools/tabs";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
 const DECISION_DAY = new Date("2027-05-01T23:59:59-05:00");
@@ -67,6 +71,12 @@ export default async function HomePage() {
     db.query.schools.findMany({ where: eq(schema.schools.householdId, user.householdId) }),
   ]);
   const schoolOf = new Map(schools.map((s) => [s.id, { id: s.id, name: s.name }]));
+  const rows = await loadSchoolRows(user.householdId);
+  const inHand = (st: string) => st === "admitted" || st === "committed";
+  const gapRows = rows
+    .filter((r) => r.status !== "denied")
+    .sort((a, b) => Number(inHand(b.status)) - Number(inHand(a.status)) || (a.gap ?? Infinity) - (b.gap ?? Infinity));
+  const best = gapRows.find((r) => inHand(r.status) && r.gap != null);
   const isParent = user.role === "parent";
   const hasStudent = members.some((m) => m.role === "student");
 
@@ -107,6 +117,58 @@ export default async function HomePage() {
             Send invite
           </Link>
         </Card>
+      )}
+
+      {gapRows.length > 0 && (
+        <section>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl">Close the gap</h2>
+            <p className="text-sm text-muted">
+              {best ? (
+                <>
+                  Smallest gap so far: <strong className="text-ink">{best.name}</strong>, {money(best.gap)}/yr
+                </>
+              ) : (
+                "Cost per year minus merit and financial aid"
+              )}
+            </p>
+          </div>
+          <Card padded={false} className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead className="border-b border-line text-muted">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">School</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Cost / yr</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Aid / yr</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Gap / yr</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {gapRows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-2">
+                      <Link href={`/schools/${r.id}`} className="flex items-center gap-3 hover:text-brand">
+                        <SchoolMark id={r.id} name={r.name} image={r.image} size={28} />
+                        <span>
+                          <span className="font-medium">{r.name}</span>
+                          <span className={`ml-2 text-xs ${inHand(r.status) ? "text-good" : "text-muted"}`}>{STATUS_LABELS[r.status]}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums text-muted">{money(r.costOfAttendance)}</td>
+                    <td className={`px-4 py-2 text-right tabular-nums ${r.merit + r.needAid ? "text-good" : "text-muted"}`}>
+                      {r.merit + r.needAid ? `− ${money(r.merit + r.needAid)}` : "—"}
+                    </td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{money(r.gap)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <p className="mt-2 text-xs text-muted">
+            Forward award letters to the Inbox and the aid lands here. Loans don&apos;t close the gap; they&apos;re shown on each school&apos;s page.
+          </p>
+        </section>
       )}
 
       {openTasks.length > 0 && (
