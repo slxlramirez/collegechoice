@@ -23,6 +23,8 @@ export async function saveFamily(_prev: FamilyState, formData: FormData): Promis
     parentScholarships: get("parentScholarships"),
     use529PerYear: get("use529PerYear"),
     shareSupport: formData.get("shareSupport") === "on",
+    parentPlus: formData.get("parentPlus") === "on",
+    parentPlusPerYear: formData.get("parentPlus") === "on" ? get("parentPlusPerYear") : undefined,
     kidsInCollege: get("kidsInCollege"),
     parentEmployers: get("parentEmployers"),
     affiliations: get("affiliations"),

@@ -8,7 +8,7 @@ import { researchEnabled } from "@/lib/research";
 import { money, shortDate } from "@/lib/format";
 import { isLegacySchool, looksLikeLegacyAward } from "@/lib/legacy";
 import { getFamilyProfile } from "@/lib/profile";
-import { familySupportFor, gapOf } from "@/lib/school-data";
+import { familySupportFor, gapOf, studentLoanFor } from "@/lib/school-data";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { STATUS_LABELS, STATUS_TONES, displayHost } from "@/lib/schools";
 import { Badge, Card } from "@/components/ui";
@@ -100,10 +100,11 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const need = sum(["need", "work_study"]);
   const loans = sum(["loan"]);
   const coa = p?.facts.costOfAttendance ?? null;
-  const [outside, support, family] = await Promise.all([
+  const [outside, support, family, studentLoan] = await Promise.all([
     outsideAidPerYear(user.householdId),
     familySupportFor(user.householdId, user),
     getFamilyProfile(user.householdId),
+    studentLoanFor(user.householdId),
   ]);
   // Legacy: a parent graduated here. Offer the school's legacy award (from research) as aid to add.
   const legacy = isLegacySchool(school.name, family.parentColleges);
@@ -113,8 +114,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const legacyRecorded = awards.some((a) => looksLikeLegacyAward(a.name));
   // four years, counting each award only for the years it pays (a one-time award counts once)
   const aidOverFour = awards.filter((a) => a.kind !== "loan").reduce((t, a) => t + a.annualAmount * Math.min(a.years, 4), 0);
-  const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - (outside + support.perYear) * 4);
-  const gap = gapOf(coa, merit, need, outside + support.perYear);
+  const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - outside * 4 - support.overFour - studentLoan.overFour);
+  const gap = gapOf(coa, merit, need, outside + support.perYear + studentLoan.year1);
 
   return (
     <div className="space-y-6">
@@ -304,10 +305,12 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                     <>
                       {support.from529 > 0 && <> − {money(support.from529)} from the {support.planName || "529"}</>}
                       {support.planned > 0 && <> − {money(support.planned)} you plan to pay</>}
+                      {support.plus > 0 && <> − {money(support.plus)} Parent PLUS</>}
                     </>
                   ) : (
                     support.perYear > 0 && <> − {money(support.perYear)} family support</>
                   )}
+                  {studentLoan.year1 > 0 && <> − {money(studentLoan.year1)} student loan</>}
                   {gapOverFour != null && <> · about {money(gapOverFour)} over four years</>}
                 </>
               ) : (
@@ -382,7 +385,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                 <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
                   <div className="flex justify-between"><dt>Merit aid</dt><dd className="tabular-nums">{money(merit)}/yr</dd></div>
                   <div className="flex justify-between"><dt>Financial aid</dt><dd className="tabular-nums">{money(need)}/yr</dd></div>
-                  {loans > 0 && <div className="flex justify-between text-muted"><dt>Loans (don&apos;t close the gap)</dt><dd className="tabular-nums">{money(loans)}/yr</dd></div>}
+                  {loans > 0 && <div className="flex justify-between text-muted"><dt>Loans offered{studentLoan.year1 > 0 ? " (the gap uses the planned loan)" : " (plan one on the student's profile)"}</dt><dd className="tabular-nums">{money(loans)}/yr</dd></div>}
                 </dl>
               </>
             ) : (

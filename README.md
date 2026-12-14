@@ -122,6 +122,24 @@ npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02
 
 Students can't open it until `OUTLOOK_OPEN_TO_STUDENTS` (`src/lib/outlook-access.ts`) is turned on. When it's on, the student's view has no summary and no need-based notes. It also drops any sentence or item that mentions family money: income, the budget, the 529, savings, taxes or hardship (`src/lib/outlook-privacy.ts`). The loading script lists those lines. While the outlook is open to students, the script refuses to load them unless you pass `--hide-from-student`. `RecommendationsSchema` tells the writer which fields the student reads.
 
+### Loans and Payback
+
+Loans close the gap at what reaches the school after the origination fee. Loans listed in award letters are shown on the school page but not added, since they're the same federal loan.
+
+- **The student's loan** is set on the student's profile (by the student or a parent) and in the walkthrough's loan step. It can be off, **Max it out** (the federal limit: $5,500, $6,500, then $7,500 a year) or a set amount per year. Everyone in the family sees it.
+- **Parent PLUS** is set on the parent profile and in the parent walkthrough, next to an explainer of how it differs from the student's loan. It's part of family support, so the student sees it only inside the combined number, and only when a parent shares family support.
+- **/payback** opens a school only once its gap is $0. It shows four-year borrowing, interest before payments start, the Tiered Standard payment and the total repaid. Parent PLUS appears for parents only. Against typical pay for the student's program at each school, it shows the payment as a share of pay and the income-based plan's (RAP) payment.
+
+**Every year:** limits, rates, fees and repayment rules live in `src/lib/loan-rules.ts`. Rates are set each May for loans made July 1–June 30, so update the file in June. After `reviewBy` passes, parents see a note on Finances and Payback.
+
+Typical pay comes from College Scorecard field-of-study earnings, researched in a Claude Code session for the student's major at each school, and loaded with:
+
+```bash
+npx tsx scripts/earnings-to-sql.ts <household-id> earnings.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
+```
+
+The JSON follows `ProgramEarningsListSchema` (`src/lib/earnings-schema.ts`).
+
 ### Special circumstances (parents only)
 
 **/finances/appeal** is where parents drop off a packet for a financial aid review: a letter, a physician's letter, income history and notes (an illness, disability, caregiving or job change that limits income). The packet is read against every school and every need-based scholarship into a plan (`AppealPlanSchema` in `src/lib/appeal-schema.ts`). The plan covers how likely each school is to use professional judgment, what to ask for and how, which need-based scholarships to try with the story, what's missing from the packet, letter tips and timing. It's stored in `appeal_packets`, `appeal_files` and `appeal_plans`. Students can't open it, and it never goes in the change log or timeline.

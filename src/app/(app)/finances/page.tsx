@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { householdStudent } from "@/lib/profile";
-import { familySupportFor, loadSchoolRows } from "@/lib/school-data";
+import { familySupportFor, loadSchoolRows, studentLoanFor } from "@/lib/school-data";
+import { LOAN_RULES, loanRulesStale } from "@/lib/loan-rules";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
@@ -11,12 +12,15 @@ export const metadata = { title: "Finances · Keep Your Kidneys" };
 
 export default async function FinancesPage() {
   const me = await requireParent();
-  const [rows, support, outside, student] = await Promise.all([
+  const [rows, support, outside, student, studentLoan] = await Promise.all([
     loadSchoolRows(me.householdId, me),
     familySupportFor(me.householdId, me),
     outsideAidPerYear(me.householdId),
     householdStudent(me.householdId),
+    studentLoanFor(me.householdId),
   ]);
+  const cash = support.from529 + support.planned; // family support that isn't borrowed
+  const loans = support.plus + studentLoan.year1;
   const live = rows.filter((r) => r.status !== "denied" && r.gap != null).sort((a, b) => (a.gap ?? 0) - (b.gap ?? 0));
   const studentFirst = student?.name.split(" ")[0] || "the student";
 
@@ -36,6 +40,14 @@ export default async function FinancesPage() {
       tone: support.planned ? "text-good" : "",
     },
     {
+      label: "Loans, first year",
+      value: loans ? `${money(loans)}/yr` : "—",
+      sub: loans
+        ? [support.plus && `Parent PLUS ${money(support.plus)}`, studentLoan.year1 && `${studentFirst}'s ${money(studentLoan.year1)}`].filter(Boolean).join(" · ") + ", after fees"
+        : `Set ${studentFirst}'s loan on their profile, Parent PLUS on yours`,
+      tone: loans ? "text-good" : "",
+    },
+    {
       label: "Outside scholarships",
       value: outside ? `${money(outside)}/yr` : "—",
       sub: outside ? "Won so far; counts at every school" : "None won yet",
@@ -48,7 +60,7 @@ export default async function FinancesPage() {
       <PageHeader
         eyebrow="Parents only"
         title="Family finances"
-        lede={`What each school costs after aid and outside scholarships, what the family covers (the 529 and what you plan to pay), and what's still to find. ${studentFirst} can't open this page${support.shared ? ", and sees family support only as one combined number" : " or see family support anywhere"}.`}
+        lede={`What each school costs after aid and outside scholarships, what the family covers (the 529 and what you plan to pay), what loans cover, and what's still to find. ${studentFirst} can't open this page${support.shared ? ", and sees family support only as one combined number" : " or see family support anywhere"}; they always see their own loan.`}
         aside={
           <Link href="/profile" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
             Edit in your parent profile →
@@ -56,7 +68,12 @@ export default async function FinancesPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      {loanRulesStale() && (
+        <Card className="border-warn/40 text-sm">
+          Loan limits and rates here are for {LOAN_RULES.awardYear}. A new award year started July 1; update <code>src/lib/loan-rules.ts</code>.
+        </Card>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((t) => (
           <Card key={t.label} className="!p-5">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">{t.label}</p>
@@ -88,12 +105,14 @@ export default async function FinancesPage() {
                 <th className="px-4 py-2.5 font-medium">School</th>
                 <th className="px-4 py-2.5 text-right font-medium">After aid / yr</th>
                 <th className="px-4 py-2.5 text-right font-medium">Family covers / yr</th>
+                <th className="px-4 py-2.5 text-right font-medium">Loans / yr</th>
                 <th className="px-4 py-2.5 text-right font-medium">Still to find / yr</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {live.map((r) => {
-                const covers = Math.min(support.perYear, r.afterAid ?? 0);
+                const covers = Math.min(cash, r.afterAid ?? 0);
+                const borrowed = Math.min(loans, Math.max(0, (r.afterAid ?? 0) - covers));
                 return (
                   <tr key={r.id}>
                     <td className="px-4 py-2 font-medium">
@@ -103,6 +122,7 @@ export default async function FinancesPage() {
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{money(r.afterAid)}</td>
                     <td className="px-4 py-2 text-right tabular-nums text-muted">{covers ? money(covers) : "—"}</td>
+                    <td className="px-4 py-2 text-right tabular-nums text-muted">{borrowed ? money(borrowed) : "—"}</td>
                     <td className={`px-4 py-2 text-right font-semibold tabular-nums ${r.gap ? "text-danger" : "text-good"}`}>
                       {r.gap ? money(r.gap) : "Covered ✓"}
                     </td>
@@ -116,7 +136,11 @@ export default async function FinancesPage() {
       <p className="text-xs text-muted">
         Still to find = cost of attendance − merit and need-based aid − outside scholarships won
         {support.from529 ? <> − {money(support.from529)}/yr from the 529</> : null}
-        {support.planned ? <> − {money(support.planned)}/yr you plan to pay</> : null}. It&apos;s the gap shown on every page. Loans don&apos;t count.
+        {support.planned ? <> − {money(support.planned)}/yr you plan to pay</> : null}
+        {support.plus ? <> − {money(support.plus)}/yr Parent PLUS</> : null}
+        {studentLoan.year1 ? <> − {money(studentLoan.year1)}/yr {studentFirst}&apos;s loan</> : null}. It&apos;s the gap shown on every page. Loans count at what
+        reaches the school after the fee ({LOAN_RULES.awardYear} rules); loans listed in award letters aren&apos;t added on top. What paying them back looks
+        like is on <Link href="/payback" className="text-brand underline">Payback</Link>.
       </p>
     </div>
   );

@@ -23,7 +23,7 @@ export const metadata = { title: "Aid outlook · Keep Your Kidneys" };
 const k = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n / 100) / 10}k`);
 
 /**
- * One school's year on a shared scale: aid in hand | family support | aid still possible | gap left.
+ * One school's year on a shared scale: aid in hand | family support | student loan | aid still possible | gap left.
  * Fills are separated by a 2px surface gap; the hatched segment is "possible", not promised.
  */
 function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null; high: number | null; scale: number }) {
@@ -33,15 +33,17 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
   const gapLow = Math.min(low ?? gapHigh, gapHigh);
   const possible = Math.max(0, gapHigh - gapLow);
   const family = Math.min(row.support, Math.max(0, cost - aid));
+  const loan = Math.min(row.studentLoan, Math.max(0, cost - aid - family));
   const pct = (n: number) => `${(n / scale) * 100}%`;
   return (
     <div
       className="flex h-3.5 w-full gap-[2px]"
       role="img"
-      aria-label={`${row.name}: ${money(aid)} aid in hand${family ? `, ${money(family)} family support` : ""}, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}
+      aria-label={`${row.name}: ${money(aid)} aid in hand${family ? `, ${money(family)} family support` : ""}${loan ? `, ${money(loan)} student loan` : ""}, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}
     >
       {aid > 0 && <div className="h-full rounded-l-[4px] bg-good" style={{ width: pct(aid) }} title={`Aid in hand: ${money(aid)}/yr`} />}
       {family > 0 && <div className={`h-full bg-brand/60 ${aid > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(family) }} title={`Family support: ${money(family)}/yr`} />}
+      {loan > 0 && <div className={`h-full bg-warn/45 ${aid > 0 || family > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(loan) }} title={`Student loan: ${money(loan)}/yr`} />}
       {possible > 0 && (
         <div
           className="h-full border border-good/60"
@@ -49,7 +51,7 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
           title={`Still possible: up to ${money(possible)}/yr`}
         />
       )}
-      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || family > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
+      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || family > 0 || loan > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
     </div>
   );
 }
@@ -90,12 +92,12 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
   const o = isParent ? latest.data : outlookForStudent(latest.data);
   const hiddenFromStudent = isParent ? outlookMoneyIssues(latest.data).length : 0;
   const byName = new Map(rows.map((r) => [r.name.toLowerCase(), r]));
-  // The outlook's estimates count aid only; take family support off them too, like every other gap.
+  // The outlook's estimates count aid only; take family support and the student's loan off them too, like every other gap.
   const less = (n: number | null, by: number) => (n == null ? null : Math.max(0, n - by));
   const schools = o.schools
     .map((s) => ({ s, row: byName.get(s.school.toLowerCase()) }))
     .filter((x): x is { s: (typeof o.schools)[number]; row: SchoolRow } => !!x.row)
-    .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.support), estimatedGapHigh: less(s.estimatedGapHigh, row.support) } }))
+    .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.support + row.studentLoan), estimatedGapHigh: less(s.estimatedGapHigh, row.support + row.studentLoan) } }))
     .sort((a, b) => (a.s.estimatedGapLow ?? a.row.gap ?? 1e9) - (b.s.estimatedGapLow ?? b.row.gap ?? 1e9));
   const scale = Math.max(...schools.map((x) => x.row.costOfAttendance ?? 0), 1);
   const lowest = schools[0];
@@ -160,6 +162,7 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-good" />Aid in hand</span>
             {rows[0]?.support ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />Family support</span> : null}
+            {rows[0]?.studentLoan ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-warn/45" />Student loan</span> : null}
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-4 rounded-sm border border-good/60" style={{ background: "repeating-linear-gradient(135deg, var(--good-soft) 0 3px, transparent 3px 6px)" }} />
               Still possible
@@ -275,7 +278,8 @@ function SchoolDetail({ s, row, scale, isParent }: { s: SchoolOutlook; row: Scho
         </div>
         <GapBar row={row} low={s.estimatedGapLow} high={s.estimatedGapHigh} scale={scale} />
         <p className="text-xs text-muted">
-          Gap left: {range(s.estimatedGapLow, row.gap)}/yr{row.support ? <>, after {money(row.support)}/yr of family support</> : null}. The hatched part is aid
+          Gap left: {range(s.estimatedGapLow, row.gap)}/yr{row.support ? <>, after {money(row.support)}/yr of family support</> : null}
+          {row.studentLoan ? <>{row.support ? " and" : ", after"} {money(row.studentLoan)}/yr of student loan</> : null}. The hatched part is aid
           that&apos;s possible, not promised.
         </p>
       </div>

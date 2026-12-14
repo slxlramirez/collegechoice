@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb, schema } from "@/db";
 import type { Role } from "@/db/schema";
-import type { FamilyProfileData } from "@/lib/profile-schema";
+import type { FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import type { SchoolProfile } from "@/lib/research-schema";
 
@@ -70,7 +70,11 @@ export const FIXTURE_SCHOOLS = [
   { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Baylor University", 76000, 56000, { name: "Regents Gold Scholarship", amount: "Up to $26,000/yr" }) },
 ].map((s) => ({ ...s, researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
 
-/** Parents' family profile: a 529 ($15k/yr) and a planned $30k/yr, not shared with the student. */
+/**
+ * Parents' family profile: a 529 ($15k/yr), a planned $30k/yr and a $10k/yr Parent PLUS, not
+ * shared with the student. With Sam's maxed loan, Rice and Purdue close (Payback unlocks for the
+ * parents) and Baylor doesn't.
+ */
 export const FIXTURE_FAMILY: FamilyProfileData = {
   aidPreference: "both",
   incomeBand: "100_150k",
@@ -78,7 +82,25 @@ export const FIXTURE_FAMILY: FamilyProfileData = {
   savings529: 60000,
   plan529Name: "Texas College Savings Plan",
   kidsInCollege: 1,
+  parentPlus: true,
+  parentPlusPerYear: 10000,
 };
+
+/** Sam's profile, started (the walkthrough isn't finished) with the federal loan maxed. */
+export const FIXTURE_STUDENT_PROFILE: StudentProfileData = {
+  preferredName: "Sam",
+  gradYear: 2027,
+  majors: "Mechanical engineering",
+  studentLoan: "max",
+};
+
+/** Example pay by program (not real figures), for the Payback forecast. */
+export const FIXTURE_EARNINGS = [
+  { id: "fixture-earn-1", schoolId: "fixture-school-1", field: "Mechanical Engineering", medianEarnings: 95000, yearsAfter: 4 },
+  { id: "fixture-earn-2", schoolId: "fixture-school-2", field: "Mechanical Engineering", medianEarnings: 82000, yearsAfter: 4 },
+  { id: "fixture-earn-3", schoolId: "fixture-school-2", field: "Mechanical Engineering Technology", medianEarnings: 64000, yearsAfter: 4 },
+  { id: "fixture-earn-4", schoolId: "fixture-school-3", field: "Mechanical Engineering", medianEarnings: 78000, yearsAfter: 4 },
+].map((e) => ({ ...e, credential: "Bachelor's", source: "Example data", url: "" }));
 
 /**
  * An aid outlook. Gap estimates count aid only (the page takes family support off). Two lines
@@ -168,6 +190,14 @@ export async function seedFixtures(): Promise<void> {
     .values(FIXTURE_TASKS().map((t) => ({ ...t, householdId: FIXTURE_HOUSEHOLD.id, createdById: "fixture-parent" })))
     .onConflictDoNothing();
   await db.insert(schema.familyProfiles).values({ householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_FAMILY, updatedById: "fixture-parent" }).onConflictDoNothing();
+  await db
+    .insert(schema.studentProfiles)
+    .values({ userId: "fixture-student", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_STUDENT_PROFILE, stepsDone: ["basics", "loans"] })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.programEarnings)
+    .values(FIXTURE_EARNINGS.map((e) => ({ ...e, householdId: FIXTURE_HOUSEHOLD.id })))
+    .onConflictDoNothing();
   await db
     .insert(schema.recommendations)
     .values({ id: "fixture-outlook", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_OUTLOOK, createdAt: new Date("2026-12-13T12:00:00Z") })

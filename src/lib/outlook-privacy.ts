@@ -27,6 +27,7 @@ const FAMILY_MONEY: RegExp[] = [
   /\b(?:EFC|SAI)\b/,
   /\bstudent aid index\b/i,
   /\bpell\b/i,
+  /\b(?:parent )?PLUS loans?\b/, // the parents' loan; the student's own loan is fine to mention
   /\btax(?:es| returns?)\b/i,
   /\bW-?2s?\b/i,
   /\bassets?\b/i,

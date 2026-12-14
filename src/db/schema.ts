@@ -11,6 +11,7 @@ import {
   boolean,
   customType,
   primaryKey,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { SchoolProfile } from "@/lib/research-schema";
 import type { IntakeActions } from "@/lib/intake-schema";
@@ -480,3 +481,27 @@ export type IntakeItem = typeof intakeItems.$inferSelect;
 export type Scholarship = typeof scholarships.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
+
+// Typical pay for graduates of one program at one school, for the Payback forecast. Public data
+// (College Scorecard field-of-study earnings), picked to match the student's major and loaded
+// with scripts/earnings-to-sql.ts.
+export const programEarnings = pgTable(
+  "program_earnings",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    field: text("field").notNull(), // e.g. "Mechanical Engineering"
+    credential: text("credential").notNull().default("Bachelor's"),
+    medianEarnings: integer("median_earnings").notNull(), // $/yr
+    yearsAfter: integer("years_after").notNull(), // years after finishing the program
+    source: text("source").notNull().default(""),
+    url: text("url").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("program_earnings_school_field_idx").on(t.schoolId, t.field, t.credential)],
+);

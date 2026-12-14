@@ -77,6 +77,9 @@ export const StudentProfileSchema = z.object({
   scouting: z.enum(["none", "Eagle Scout", "Girl Scout Gold Award", "Other scouting"]).optional(),
   militaryFamily: z.enum(["yes", "no", "skip"]).optional(),
   otherAffiliations: str(1000),
+  // the student's federal loan (lib/loans.ts): off, the yearly federal max, or a set amount per year
+  studentLoan: z.enum(["off", "max", "custom"]).optional(),
+  studentLoanPerYear: num(0, 7500),
 });
 
 export type StudentProfileData = z.infer<typeof StudentProfileSchema>;
@@ -105,7 +108,9 @@ export const FamilyProfileSchema = z.object({
   plan529Name: str(120), // e.g. "Texas College Savings Plan"
   use529PerYear: num(0, 500_000), // what to draw each year; blank = balance ÷ 4
   share529: z.boolean().optional(), // legacy: shared the 529 only (before shareSupport); still honored for the 529 part
-  shareSupport: z.boolean().optional(), // include family support (529 + annualBudget) in the student's numbers
+  shareSupport: z.boolean().optional(), // include family support (529 + annualBudget + Parent PLUS) in the student's numbers
+  parentPlus: z.boolean().optional(), // borrow Parent PLUS (lib/loans.ts); part of family support
+  parentPlusPerYear: num(0, 20_000), // per year, capped by LOAN_RULES.parentPlus
   kidsInCollege: num(1, 10),
   parentsInHousehold: z.enum(["two", "one", "other"]).optional(),
   texasYears: num(0, 100), // years lived in Texas (Baumberger and in-state tuition ask)

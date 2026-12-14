@@ -12,10 +12,11 @@ import {
   type StudentProfileData,
 } from "@/lib/profile-schema";
 import { Button, Input, Label, Select } from "@/components/ui";
+import { StudentLoanFields } from "@/components/student-loan-fields";
 import { finishOnboarding, readResume, saveStep } from "./actions";
 
 type Data = StudentProfileData;
-type StepKey = "basics" | "numbers" | "activities" | "honors" | "goals" | "wants" | "unlockers";
+type StepKey = "basics" | "numbers" | "activities" | "honors" | "goals" | "wants" | "loans" | "unlockers";
 
 const STEPS: { key: StepKey; emoji: string; title: string; blurb: string }[] = [
   { key: "basics", emoji: "👋", title: "The basics", blurb: "Thirty seconds. This is how scholarships find you by place." },
@@ -24,6 +25,7 @@ const STEPS: { key: StepKey; emoji: string; title: string; blurb: string }[] = [
   { key: "honors", emoji: "🏆", title: "Brag a little", blurb: "Awards, recognitions, competitions. Small ones count." },
   { key: "goals", emoji: "🚀", title: "Where you're headed", blurb: "No wrong answers. This is what essays and interviews are made of." },
   { key: "wants", emoji: "🎯", title: "What you want in a college", blurb: "Pick everything that matters. We'll weigh the schools against it." },
+  { key: "loans", emoji: "🧾", title: "Your student loan", blurb: "Optional. A federal loan in your name closes part of the gap; you pay it back after you graduate." },
   { key: "unlockers", emoji: "🔓", title: "Scholarship unlockers", blurb: "All optional. Lots of scholarships are only for certain groups; these answers unlock them." },
 ];
 
@@ -65,6 +67,7 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
       case "honors": return { honors: (data.honors ?? []).filter((h) => h.name.trim()) };
       case "goals": return pick("majors", "careerGoal", "whyMajor", "dream", "threeWords", "somethingBuilt");
       case "wants": return pick("priorities");
+      case "loans": return { studentLoan: data.studentLoan ?? "off", studentLoanPerYear: data.studentLoan === "custom" ? (String(data.studentLoanPerYear ?? "").replace(/[$,\s]/g, "") as never) : undefined };
       case "unlockers": return pick("firstGen", "heritage", "languages", "faith", "scouting", "militaryFamily", "otherAffiliations");
     }
   }
@@ -225,6 +228,16 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
               );
             })}
           </div>
+        )}
+
+        {step.key === "loans" && (
+          <StudentLoanFields
+            mode={data.studentLoan ?? "off"}
+            perYear={data.studentLoanPerYear != null ? String(data.studentLoanPerYear) : ""}
+            onMode={(m) => set("studentLoan", m)}
+            onPerYear={(v) => set("studentLoanPerYear", v as never)}
+            whose="your"
+          />
         )}
 
         {step.key === "unlockers" && (

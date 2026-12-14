@@ -6,6 +6,7 @@ import { Card } from "@/components/ui";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import { AppearanceForm } from "./appearance-form";
 import { FamilyForm } from "./family-form";
+import { StudentLoanForm } from "./loan-form";
 import { RefreshRead } from "./refresh-read";
 import { PageHeader } from "@/components/brand";
 
@@ -205,6 +206,14 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
       )}
+      <Card className="max-w-3xl">
+        <h2 className="font-display text-xl font-bold tracking-tight">Student loan</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          {isStudent ? "Your" : `${first}'s`} own federal loan. It comes off the gap at every school, and both {isStudent ? "you and your parents" : `you and ${first}`} can
+          change it. See what paying it back looks like on <Link href="/payback" className="text-brand underline">Payback</Link>.
+        </p>
+        <StudentLoanForm mode={p.studentLoan ?? "off"} perYear={p.studentLoanPerYear ?? null} whose={isStudent ? "your" : `${first}'s`} />
+      </Card>
       {isStudent && <AppearanceCard theme={user.theme} colorMode={user.colorMode} />}
     </div>
   );

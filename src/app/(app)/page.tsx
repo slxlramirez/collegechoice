@@ -191,13 +191,15 @@ export default async function HomePage() {
             </table>
           </Card>
           <p className="mt-2 text-xs text-muted">
-            Forward award letters to the Inbox and the aid lands here. Loans don&apos;t close the gap; they&apos;re shown on each school&apos;s page.
+            Forward award letters to the Inbox and the aid lands here. Loans offered in letters are shown on each school&apos;s page; the gap counts
+            the student&apos;s planned loan instead.
             {gapRows[0]?.support ? (
               <>
                 {" "}
-                The gap also counts {money(gapRows[0].support)}/yr of family support{user.role === "parent" ? " (the 529 and what you plan to pay)" : ""}.
+                The gap also counts {money(gapRows[0].support)}/yr of family support{user.role === "parent" ? " (the 529, what you plan to pay and any Parent PLUS)" : ""}.
               </>
             ) : null}
+            {gapRows[0]?.studentLoan ? <> And {money(gapRows[0].studentLoan)}/yr of the student&apos;s planned loan.</> : null}
           </p>
         </section>
       )}

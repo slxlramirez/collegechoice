@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import type { User } from "@/db/schema";
 import { FamilyProfileSchema, StudentProfileSchema, type FamilyProfileData, type StudentProfileData } from "./profile-schema";
 
-export const ONBOARDING_STEPS = ["basics", "numbers", "activities", "honors", "goals", "wants", "unlockers"] as const;
+export const ONBOARDING_STEPS = ["basics", "numbers", "activities", "honors", "goals", "wants", "loans", "unlockers"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** The household's student (the first one; the app is built around one student per family). */

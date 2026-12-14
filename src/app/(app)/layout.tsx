@@ -32,6 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     { href: "/plan", label: "Game plan" },
     { href: "/timeline", label: "Timeline" },
     ...(isParent || OUTLOOK_OPEN_TO_STUDENTS ? [{ href: "/outlook", label: "Outlook", locked: !OUTLOOK_OPEN_TO_STUDENTS }] : []),
+    { href: "/payback", label: "Payback" },
     ...(isParent ? [{ href: "/finances", label: "Finances", locked: true }] : []),
   ];
 

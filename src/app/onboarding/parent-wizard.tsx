@@ -5,6 +5,8 @@ import { useActionState, useRef, useState, useTransition, type ReactNode } from 
 import type { FamilyProfileData } from "@/lib/profile-schema";
 import { DOC_TYPES, type AppealAnswers, type DocType, type IncomeYear } from "@/lib/appeal-schema";
 import { Button, Input, Label, Select } from "@/components/ui";
+import { ParentPlusExplainer } from "@/components/parent-plus-explainer";
+import { LOAN_RULES } from "@/lib/loan-rules";
 import { removeAppealFile, requestAppealAnalysis, uploadAppealFiles, type AppealState } from "../(app)/finances/appeal/actions";
 import { saveParentStep } from "./parent-actions";
 
@@ -14,7 +16,7 @@ type PacketFile = { id: string; filename: string; docType: string; size: number 
 const STEPS: { key: StepKey; emoji: string; title: string; blurb: string }[] = [
   { key: "family", emoji: "👪", title: "Your family", blurb: "A minute. Residency and who's in college at once change what aid and scholarships you qualify for." },
   { key: "money", emoji: "💵", title: "Money basics", blurb: "Rough is fine. This tunes need-aid estimates and which scholarships are worth the essay." },
-  { key: "savings", emoji: "🐷", title: "Savings", blurb: "The 529 and what you plan to pay come off the gap at every school, in your view." },
+  { key: "savings", emoji: "🐷", title: "Savings and loans", blurb: "The 529, what you plan to pay and any Parent PLUS loan come off the gap at every school, in your view." },
   { key: "connections", emoji: "🎓", title: "Connections", blurb: "Your colleges, scholarships you won, and groups you belong to. Each one can unlock money." },
   { key: "story", emoji: "🤝", title: "Your story (optional)", blurb: "If something has limited what your family earns, aid offices can take it into account. Only parents ever see this." },
   { key: "review", emoji: "✅", title: "All set", blurb: "Here's what the app does with it." },
@@ -166,7 +168,14 @@ export function ParentWizard({
         return { family: pick("incomeBand", "aidPreference", "annualBudget", "parentEmployers") };
       case "savings":
         // send the switch only once it's been set, so an earlier 529-only share isn't silently undone
-        return { family: { ...pick("savings529", "plan529Name", "use529PerYear", "otherCollegeSavings"), ...(data.shareSupport != null ? { shareSupport: data.shareSupport } : {}) } };
+        return {
+          family: {
+            ...pick("savings529", "plan529Name", "use529PerYear", "otherCollegeSavings"),
+            ...(data.shareSupport != null ? { shareSupport: data.shareSupport } : {}),
+            parentPlus: data.parentPlus === true,
+            parentPlusPerYear: data.parentPlus === true ? pick("parentPlusPerYear").parentPlusPerYear : undefined,
+          },
+        };
       case "connections":
         return { family: pick("parentColleges", "parentScholarships", "affiliations") };
       case "story": {
@@ -299,14 +308,32 @@ export function ParentWizard({
               <span>
                 <span className="font-medium">Share family support with {kid}</span>
                 <span className="block text-muted">
-                  Off by default. When on, their gap numbers and outlook include one combined amount: the 529 plus what you plan to pay. They
-                  never see the split, the balance or anything else here.
+                  Off by default. When on, their gap numbers and outlook include one combined amount: the 529, what you plan to pay and
+                  any Parent PLUS loan. They never see the split, the balance or anything else here.
                 </span>
               </span>
             </label>
             <Field label="Other savings set aside for college ($)" hint="(outside the 529)">
               <Input {...txt("otherCollegeSavings")} inputMode="numeric" />
             </Field>
+            <div className="space-y-3 rounded-xl border border-line p-3">
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" checked={data.parentPlus === true} onChange={(e) => set("parentPlus", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+                <span>
+                  <span className="font-medium">Borrow a Parent PLUS loan</span>
+                  <span className="block text-muted">
+                    In your name, up to ${LOAN_RULES.parentPlus.annualCap.toLocaleString("en-US")} a year. {kid} can set their own, cheaper loan
+                    in their walkthrough.
+                  </span>
+                </span>
+              </label>
+              {data.parentPlus === true && (
+                <Field label="Parent PLUS per year ($)">
+                  <Input {...txt("parentPlusPerYear")} inputMode="numeric" placeholder="10000" />
+                </Field>
+              )}
+              <ParentPlusExplainer studentFirst={kid} />
+            </div>
           </div>
         )}
 

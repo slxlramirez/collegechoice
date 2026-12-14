@@ -212,8 +212,9 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
       <p className="text-xs text-muted">
         <strong className="text-ink">Gap</strong> is what&apos;s left to close each year: the published cost of attendance minus
         merit aid and financial aid. Aid comes from award letters (entered on a school&apos;s page or forwarded to the Inbox).
-        Financial aid counts need-based grants and work-study; loans don&apos;t close the gap.
+        Financial aid counts need-based grants and work-study. Loans in award letters aren&apos;t added; the student&apos;s planned loan is.
         {rows[0]?.support ? <> It also subtracts {money(rows[0].support)}/yr of family support.</> : null}
+        {rows[0]?.studentLoan ? <> And {money(rows[0].studentLoan)}/yr of the student&apos;s planned loan (after the fee).</> : null}
       </p>
     </div>
   );

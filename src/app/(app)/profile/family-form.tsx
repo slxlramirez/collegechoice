@@ -3,6 +3,9 @@
 import { useActionState, useState } from "react";
 import type { FamilyProfileData } from "@/lib/profile-schema";
 import { Button, Input, Label, Select } from "@/components/ui";
+import { ParentPlusExplainer } from "@/components/parent-plus-explainer";
+import { LOAN_RULES } from "@/lib/loan-rules";
+import { afterFee, parentPlusByYear } from "@/lib/loans";
 import { saveFamily, type FamilyState } from "./family-actions";
 
 const area =
@@ -17,8 +20,17 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
   const [balance, setBalance] = useState(initial.savings529 != null ? String(initial.savings529) : "");
   const [perYear, setPerYear] = useState(initial.use529PerYear != null ? String(initial.use529PerYear) : "");
   const [budget, setBudget] = useState(initial.annualBudget != null ? String(initial.annualBudget) : "");
+  const [plusOn, setPlusOn] = useState(initial.parentPlus === true);
+  const [plusPerYear, setPlusPerYear] = useState(initial.parentPlusPerYear != null ? String(initial.parentPlusPerYear) : "");
   const yearly = perYear.trim() ? dollars(perYear) : Math.round(dollars(balance) / 4);
-  const total = yearly + dollars(budget);
+  const plusFirst = parentPlusByYear(plusOn, dollars(plusPerYear))[0];
+  const plusNet = afterFee(plusFirst, LOAN_RULES.parentPlus.fee);
+  const total = yearly + dollars(budget) + plusNet;
+  const parts = [
+    yearly > 0 && `${usd(yearly)} from the 529`,
+    dollars(budget) > 0 && `${usd(dollars(budget))} you pay`,
+    plusNet > 0 && `${usd(plusNet)} Parent PLUS after its fee`,
+  ].filter(Boolean);
   // shared the 529 alone before family support had its own switch
   const legacyShare = initial.shareSupport == null && initial.share529 === true;
   const who = studentName ?? "the student";
@@ -98,8 +110,8 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
         <div>
           <h3 className="font-display text-xl font-bold">Family support</h3>
           <p className="mt-1 text-sm text-muted">
-            What you put toward each year: the 529 and what you plan to pay. It comes off the gap at every school in your view. {who} doesn&apos;t
-            see any of it unless you tick the box below.
+            What you put toward each year: the 529, what you plan to pay, and a Parent PLUS loan if you take one. It comes off the gap at every
+            school in your view. {who} doesn&apos;t see any of it unless you tick the box below.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -131,15 +143,37 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
           </Label>
           <Input id="annualBudget" name="annualBudget" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="25000" />
         </div>
+        <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="parentPlus" checked={plusOn} onChange={(e) => setPlusOn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+            <span>
+              <span className="font-medium">Borrow a Parent PLUS loan</span>
+              <span className="block text-muted">
+                A federal loan in your name, up to {usd(LOAN_RULES.parentPlus.annualCap)} a year and {usd(LOAN_RULES.parentPlus.aggregateCap)} in
+                total.
+              </span>
+            </span>
+          </label>
+          {plusOn && (
+            <div className="sm:max-w-xs">
+              <Label htmlFor="parentPlusPerYear">Per year ($)</Label>
+              <Input id="parentPlusPerYear" name="parentPlusPerYear" inputMode="numeric" value={plusPerYear} onChange={(e) => setPlusPerYear(e.target.value)} placeholder="10000" />
+              {dollars(plusPerYear) > LOAN_RULES.parentPlus.annualCap && (
+                <p className="mt-1 text-xs text-warn">Capped at {usd(LOAN_RULES.parentPlus.annualCap)} a year.</p>
+              )}
+            </div>
+          )}
+          <ParentPlusExplainer studentFirst={who} />
+        </div>
         <p className="text-sm">
           {total > 0 ? (
             <>
               Closes <strong className="tabular-nums text-good">{usd(total)}/yr</strong> of the gap
-              {yearly > 0 && dollars(budget) > 0 ? ` (${usd(yearly)} from the 529 + ${usd(dollars(budget))} you pay)` : ""}
+              {parts.length > 1 ? ` (${parts.join(" + ")})` : ""}
               {!perYear.trim() && dollars(balance) ? "; the 529 is spread over four years" : ""}.
             </>
           ) : (
-            <span className="text-muted">Add a 529 balance or what you plan to pay to see what it covers each year.</span>
+            <span className="text-muted">Add a 529 balance, what you plan to pay or a Parent PLUS loan to see what it covers each year.</span>
           )}
         </p>
         <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
