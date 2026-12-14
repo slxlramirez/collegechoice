@@ -64,7 +64,17 @@ export async function saveFamilyProfile(parent: User, input: unknown): Promise<{
     return { ok: false, error: `${i.path.join(".")}: ${i.message}` };
   }
   const db = await getDb();
-  const data = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined && v !== "")) as FamilyProfileData;
+  // Merge: only the fields this save sent change (a sent field that's blank is cleared), so the
+  // Parent profile form and the walkthrough don't wipe each other's answers.
+  const current = (await getFamilyProfile(parent.householdId)) as Record<string, unknown>;
+  const sent = input && typeof input === "object" ? Object.keys(input) : [];
+  const merged: Record<string, unknown> = { ...current };
+  for (const k of sent) {
+    const v = (parsed.data as Record<string, unknown>)[k];
+    if (v === undefined || v === "") delete merged[k];
+    else merged[k] = v;
+  }
+  const data = merged as FamilyProfileData;
   await db
     .insert(schema.familyProfiles)
     .values({ householdId: parent.householdId, data, updatedById: parent.id })

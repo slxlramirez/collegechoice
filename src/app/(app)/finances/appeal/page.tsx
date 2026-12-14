@@ -2,11 +2,11 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { getAppeal } from "@/lib/appeal";
 import { appealAutoEnabled } from "@/lib/appeal-ai";
-import type { Likelihood } from "@/lib/appeal-schema";
+import { DOC_TYPES, FACT_LABEL, WORK_IMPACT_LABEL, type Likelihood } from "@/lib/appeal-schema";
 import { loadSchoolBadges } from "@/lib/school-data";
 import { Card } from "@/components/ui";
 import { SchoolMark } from "../../schools/tabs";
-import { removeAppealFile } from "./actions";
+import { decideFact, removeAppealFile } from "./actions";
 import { NotesForm, RequestButton, UploadForm } from "./forms";
 
 export const metadata = { title: "Special circumstances · College Choice" };
@@ -42,7 +42,22 @@ export default async function AppealPage() {
   const auto = appealAutoEnabled();
   const plan = appeal.plan?.data;
   const byName = new Map([...badges.values()].map((b) => [b.name.toLowerCase(), b]));
-  const hasPacket = appeal.files.length > 0 || appeal.notes.trim() !== "";
+  const a = appeal.answers;
+  const hasStory = Object.keys(a).length > 0;
+  const hasPacket = appeal.files.length > 0 || appeal.notes.trim() !== "" || hasStory;
+  const proposed = appeal.proposals.filter((p) => p.status === "proposed");
+  const docLabel = (k: string) => DOC_TYPES.find((d) => d.key === k)?.label ?? "Other";
+  const usd = (n: number | undefined) => (n == null ? "" : `$${Math.round(n).toLocaleString("en-US")}`);
+  const story: [string, string][] = (
+    [
+      ["Health limits work", a.healthLimitsWork === "yes" ? [a.whoAffected, a.condition, a.since && `since ${a.since}`].filter(Boolean).join(" · ") || "Yes" : a.healthLimitsWork === "no" ? "No" : ""],
+      ["Effect on work", a.workImpact ? WORK_IMPACT_LABEL[a.workImpact] : ""],
+      ["Medical costs", a.medicalCostsPerYear != null ? `${usd(a.medicalCostsPerYear)}/yr` : ""],
+      ["Caregiving", a.caregiving === "yes" ? a.caregivingDetail || "Yes" : ""],
+      ["Income change", a.incomeDrop === "yes" ? a.incomeDropDetail || "Yes" : ""],
+      ["Also", a.otherCircumstances ?? ""],
+    ] as [string, string][]
+  ).filter(([, v]) => v);
   const stale = appeal.plan && appeal.files.some((f) => f.createdAt > appeal.plan!.createdAt);
 
   return (
@@ -67,6 +82,93 @@ export default async function AppealPage() {
         shared timeline. Files are read only to write your plan{auto ? " (through Claude, Anthropic's AI)" : " (in a review session)"}.
       </Card>
 
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Your story</p>
+          <Link href="/onboarding" className="text-sm font-semibold text-brand hover:underline">
+            {hasStory ? "Edit in the walkthrough →" : "Answer a few questions →"}
+          </Link>
+        </div>
+        {story.length > 0 ? (
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+            {story.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-muted">
+            The parent walkthrough asks the questions aid offices ask: what limits work and since when, costs, caregiving, and income by year.
+          </p>
+        )}
+        {(a.incomeByYear ?? []).length > 0 && (
+          <table className="w-full max-w-md text-sm">
+            <thead className="text-left text-muted">
+              <tr>
+                <th className="py-1 font-medium">Year</th>
+                <th className="py-1 text-right font-medium">Adjusted gross income</th>
+                <th className="py-1 pl-4 font-medium">Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {(a.incomeByYear ?? []).map((y) => (
+                <tr key={y.year}>
+                  <td className="py-1 tabular-nums">{y.year}</td>
+                  <td className="py-1 text-right tabular-nums">{usd(y.agi)}</td>
+                  <td className="py-1 pl-4 text-muted">{y.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      {proposed.length > 0 && (
+        <Card className="space-y-3 border-accent/40">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Found in your documents</p>
+            <p className="mt-1 text-sm text-muted">Check each one against its source. Accepted facts go into your answers and the next plan.</p>
+          </div>
+          <ul className="divide-y divide-line">
+            {proposed.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p>
+                    <span className="font-medium">
+                      {FACT_LABEL[f.field]}
+                      {f.year ? ` (${f.year})` : ""}:
+                    </span>{" "}
+                    {f.field === "agi" || f.field === "medical_costs" ? usd(Number(f.value.replace(/[$,\s]/g, ""))) : f.field === "work_impact" ? (WORK_IMPACT_LABEL[f.value as keyof typeof WORK_IMPACT_LABEL] ?? f.value) : f.value}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {f.source}
+                    {f.quote && <> · &ldquo;{f.quote}&rdquo;</>}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <form action={decideFact}>
+                    <input type="hidden" name="id" value={f.id} />
+                    <input type="hidden" name="decision" value="accept" />
+                    <button type="submit" className="rounded-lg bg-good px-3 py-1.5 text-xs font-semibold text-white">
+                      Accept
+                    </button>
+                  </form>
+                  <form action={decideFact}>
+                    <input type="hidden" name="id" value={f.id} />
+                    <input type="hidden" name="decision" value="dismiss" />
+                    <button type="submit" className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink">
+                      Dismiss
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4">
           <div>
@@ -77,9 +179,12 @@ export default async function AppealPage() {
             <ul className="divide-y divide-line rounded-xl border border-line">
               {appeal.files.map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <a href={`/finances/appeal/files/${f.id}`} className="min-w-0 truncate font-medium hover:text-brand" title={f.filename}>
-                    {f.filename}
-                  </a>
+                  <span className="min-w-0">
+                    <a href={`/finances/appeal/files/${f.id}`} className="block truncate font-medium hover:text-brand" title={f.filename}>
+                      {f.filename}
+                    </a>
+                    <span className="text-xs text-muted">{docLabel(f.docType)}</span>
+                  </span>
                   <span className="flex shrink-0 items-center gap-3 text-xs text-muted">
                     {size(f.size)}
                     <form action={removeAppealFile}>
@@ -119,7 +224,7 @@ export default async function AppealPage() {
             </p>
           ) : null}
           {hasPacket && <RequestButton auto={auto} label={appeal.plan ? "Read it again" : "Read my packet"} />}
-          {!hasPacket && <p className="text-sm text-muted">Add a file or notes first.</p>}
+          {!hasPacket && <p className="text-sm text-muted">Add a file, your story or notes first.</p>}
         </Card>
       </div>
 

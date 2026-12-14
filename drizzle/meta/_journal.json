@@ -71,6 +71,13 @@
       "when": 1797216543703,
       "tag": "0009_appeal",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797217215236,
+      "tag": "0010_appeal_story",
+      "breakpoints": true
     }
   ]
 }

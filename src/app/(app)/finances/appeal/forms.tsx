@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui";
+import { DOC_TYPES } from "@/lib/appeal-schema";
+import { Button, Select } from "@/components/ui";
 import { requestAppealAnalysis, saveAppealNotes, uploadAppealFiles, type AppealState } from "./actions";
 
 const area =
@@ -21,6 +22,13 @@ export function UploadForm() {
   }, [state]);
   return (
     <form ref={ref} action={action} className="space-y-3">
+      <Select name="docType" defaultValue="family_letter" aria-label="What it is">
+        {DOC_TYPES.map((d) => (
+          <option key={d.key} value={d.key}>
+            {d.label}
+          </option>
+        ))}
+      </Select>
       <input
         type="file"
         name="files"

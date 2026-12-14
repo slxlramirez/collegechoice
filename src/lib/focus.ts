@@ -39,7 +39,7 @@ export async function focusCandidates(user: User): Promise<FocusCandidate[]> {
   } else {
     const fam = await getFamilyProfile(user.householdId);
     if (!fam.annualBudget && !fam.incomeBand) {
-      out.push({ key: "family", title: "Fill in the family profile", why: "Two minutes. Your budget and merit-first preference sharpen every scholarship match and the aid outlook.", href: "/profile", score: 1.2 });
+      out.push({ key: "family", title: "Fill in the family profile", why: "Two minutes. Your budget and merit-first preference sharpen every scholarship match and the aid outlook.", href: "/onboarding", score: 1.2 });
     }
   }
 

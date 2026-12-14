@@ -2,7 +2,14 @@ import "server-only";
 import crypto from "node:crypto";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { AppealPlanSchema, type AppealPlan } from "./appeal-schema";
+import {
+  AppealAnswersSchema,
+  AppealPlanSchema,
+  DOC_TYPE_KEYS,
+  type AppealAnswers,
+  type AppealPlan,
+  type FactProposal,
+} from "./appeal-schema";
 import { getFamilyProfile } from "./profile";
 import { gapOf } from "./school-data";
 
@@ -22,6 +29,7 @@ export async function getAppeal(householdId: string) {
         id: schema.appealFiles.id,
         filename: schema.appealFiles.filename,
         contentType: schema.appealFiles.contentType,
+        docType: schema.appealFiles.docType,
         size: schema.appealFiles.size,
         createdAt: schema.appealFiles.createdAt,
       })
@@ -30,7 +38,80 @@ export async function getAppeal(householdId: string) {
       .orderBy(asc(schema.appealFiles.createdAt)),
     db.query.appealPlans.findFirst({ where: eq(schema.appealPlans.householdId, householdId), orderBy: [desc(schema.appealPlans.createdAt)] }),
   ]);
-  return { notes: packet?.notes ?? "", requestedAt: packet?.requestedAt ?? null, files, plan: plan ?? null };
+  return {
+    notes: packet?.notes ?? "",
+    answers: packet?.answers ?? {},
+    proposals: packet?.proposals ?? [],
+    requestedAt: packet?.requestedAt ?? null,
+    files,
+    plan: plan ?? null,
+  };
+}
+
+export function isDocType(v: string): boolean {
+  return (DOC_TYPE_KEYS as string[]).includes(v);
+}
+
+/** Saves story answers from the walkthrough: only the sent fields change (blank clears). */
+export async function saveAppealAnswers(householdId: string, userId: string, input: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = AppealAnswersSchema.safeParse(input);
+  if (!parsed.success) {
+    const i = parsed.error.issues[0];
+    return { ok: false, error: `${i.path.join(".") || "answers"}: ${i.message}` };
+  }
+  const db = await getDb();
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) });
+  const merged: Record<string, unknown> = { ...(packet?.answers ?? {}) };
+  for (const k of Object.keys(input)) {
+    const v = (parsed.data as Record<string, unknown>)[k];
+    if (v === undefined || v === "" || (Array.isArray(v) && !v.length)) delete merged[k];
+    else merged[k] = v;
+  }
+  const answers = merged as AppealAnswers;
+  await db
+    .insert(schema.appealPackets)
+    .values({ householdId, answers, updatedById: userId })
+    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { answers, updatedById: userId, updatedAt: new Date() } });
+  return { ok: true };
+}
+
+/** One accepted fact folded into the answers (income by year, costs, dates, work effect…). */
+function applyFact(a: AppealAnswers, f: FactProposal): AppealAnswers {
+  const n = Number(f.value.replace(/[$,\s]/g, ""));
+  switch (f.field) {
+    case "agi": {
+      const year = Number(f.year);
+      if (!Number.isInteger(year) || !Number.isFinite(n)) return a;
+      const rows = (a.incomeByYear ?? []).filter((r) => r.year !== year);
+      const old = (a.incomeByYear ?? []).find((r) => r.year === year);
+      return { ...a, incomeByYear: [...rows, { year, agi: n, note: old?.note }].sort((x, y) => x.year - y.year) };
+    }
+    case "medical_costs":
+      return Number.isFinite(n) ? { ...a, medicalCostsPerYear: n } : a;
+    case "since":
+      return { ...a, since: f.value.slice(0, 20) };
+    case "work_impact":
+      return ["cannot_work", "part_time", "reduced", "other"].includes(f.value) ? { ...a, workImpact: f.value as AppealAnswers["workImpact"] } : a;
+    case "who_affected":
+      return { ...a, whoAffected: f.value.slice(0, 80) };
+    case "condition":
+      return { ...a, condition: f.value.slice(0, 200) };
+  }
+}
+
+/** Accept (fold into the answers) or dismiss one fact found in the documents. */
+export async function decideProposal(householdId: string, userId: string, id: string, accept: boolean): Promise<void> {
+  const db = await getDb();
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) });
+  if (!packet) return;
+  const fact = packet.proposals.find((p) => p.id === id && p.status === "proposed");
+  if (!fact) return;
+  const answers = accept ? AppealAnswersSchema.parse(applyFact(packet.answers, fact)) : packet.answers;
+  const proposals = packet.proposals.map((p) => (p.id === id ? { ...p, status: accept ? ("accepted" as const) : ("dismissed" as const) } : p));
+  await db
+    .update(schema.appealPackets)
+    .set({ answers, proposals, updatedById: userId, updatedAt: new Date() })
+    .where(eq(schema.appealPackets.householdId, householdId));
 }
 
 /** One file's bytes, only within its household. */
@@ -55,13 +136,18 @@ export async function appealContext(householdId: string) {
     db.query.scholarships.findMany({ where: eq(schema.scholarships.householdId, householdId) }),
   ]);
   const sum = (schoolId: string, kinds: string[]) => awards.filter((a) => a.schoolId === schoolId && kinds.includes(a.kind)).reduce((t, a) => t + a.annualAmount, 0);
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) });
   return {
+    story: packet?.answers ?? {}, // the family's own answers: health, work, income by year, caregiving
     family: {
       aidPreference: family.aidPreference ?? null,
       incomeBand: family.incomeBand ?? null,
       plannedPaymentPerYear: family.annualBudget ?? null,
       savings529: family.savings529 ?? null,
       kidsInCollege: family.kidsInCollege ?? null,
+      parentsInHousehold: family.parentsInHousehold ?? null,
+      otherDependents: family.otherDependents ?? null,
+      otherCollegeSavings: family.otherCollegeSavings ?? null,
       parentScholarships: family.parentScholarships ?? null,
       parentColleges: family.parentColleges ?? null,
       notes: family.notes ?? null,
@@ -104,12 +190,25 @@ export async function appealContext(householdId: string) {
   };
 }
 
-/** Stores a new plan (validated) and clears the request. */
+/**
+ * Stores a new plan (validated), clears the request, and offers the facts it found for the family
+ * to accept: earlier undecided ones are replaced, and ones they already accepted aren't repeated.
+ */
 export async function saveAppealPlan(householdId: string, plan: unknown, source: "session" | "ai"): Promise<{ ok: true; plan: AppealPlan } | { ok: false; error: string }> {
   const parsed = AppealPlanSchema.safeParse(plan);
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
   const db = await getDb();
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) });
+  const kept = (packet?.proposals ?? []).filter((p) => p.status !== "proposed");
+  const same = (a: { field: string; year: string; value: string }, b: { field: string; year: string; value: string }) =>
+    a.field === b.field && a.year === b.year && a.value.trim().toLowerCase() === b.value.trim().toLowerCase();
+  const fresh: FactProposal[] = parsed.data.facts
+    .filter((f) => f.value.trim() && !kept.some((k) => k.status === "accepted" && same(k, f)))
+    .map((f) => ({ ...f, id: crypto.randomUUID(), status: "proposed" as const }));
   await db.insert(schema.appealPlans).values({ id: crypto.randomUUID(), householdId, data: parsed.data, source });
-  await db.update(schema.appealPackets).set({ requestedAt: null }).where(eq(schema.appealPackets.householdId, householdId));
+  await db
+    .insert(schema.appealPackets)
+    .values({ householdId, requestedAt: null, proposals: [...kept, ...fresh] })
+    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { requestedAt: null, proposals: [...kept, ...fresh] } });
   return { ok: true, plan: parsed.data };
 }

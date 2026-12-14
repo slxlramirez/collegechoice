@@ -52,7 +52,12 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               open this, and nothing here shows in their view unless you share the 529 below.
             </p>
           </div>
-          <ParentTabs on="family" studentFirst={studentFirst} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink">
+              Walk me through it
+            </Link>
+            <ParentTabs on="family" studentFirst={studentFirst} />
+          </div>
         </div>
         <Card className="max-w-3xl">
           <FamilyForm initial={family} studentName={studentFirst} />

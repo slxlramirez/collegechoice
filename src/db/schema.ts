@@ -15,7 +15,7 @@ import {
 import type { SchoolProfile } from "@/lib/research-schema";
 import type { IntakeActions } from "@/lib/intake-schema";
 import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
-import type { AppealPlan } from "@/lib/appeal-schema";
+import type { AppealAnswers, AppealPlan, FactProposal } from "@/lib/appeal-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
@@ -370,6 +370,8 @@ export const appealPackets = pgTable("appeal_packets", {
     .primaryKey()
     .references(() => households.id, { onDelete: "cascade" }),
   notes: text("notes").notNull().default(""),
+  answers: jsonb("answers").$type<AppealAnswers>().notNull().default({}), // the story, from the parent walkthrough
+  proposals: jsonb("proposals").$type<FactProposal[]>().notNull().default([]), // facts found in the documents, for the family to accept
   requestedAt: timestamp("requested_at", { withTimezone: true }), // a parent asked for a (new) analysis
   updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -384,6 +386,7 @@ export const appealFiles = pgTable(
       .references(() => households.id, { onDelete: "cascade" }),
     filename: text("filename").notNull(),
     contentType: text("content_type").notNull(),
+    docType: text("doc_type").notNull().default("other"), // DOC_TYPES in src/lib/appeal-schema.ts
     size: integer("size").notNull(),
     data: bytea("data").notNull(),
     uploadedById: text("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),

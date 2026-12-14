@@ -106,6 +106,12 @@ export const FamilyProfileSchema = z.object({
   use529PerYear: num(0, 500_000), // what to draw each year; blank = balance ÷ 4
   share529: z.boolean().optional(), // include it in the student's gap numbers
   kidsInCollege: num(1, 10),
+  parentsInHousehold: z.enum(["two", "one", "other"]).optional(),
+  texasYears: num(0, 100), // years lived in Texas (Baumberger and in-state tuition ask)
+  homeCounty: str(80),
+  otherDependents: str(400), // e.g. a grandparent the family supports
+  otherCollegeSavings: num(0, 5_000_000), // set aside for college outside the 529, $
+  walkthroughDone: z.array(z.string().max(20)).max(10).optional(), // parent walkthrough steps finished
   parentEmployers: str(400),
   affiliations: str(1000), // military/veteran, union, church, clubs, alumni
   parentColleges: str(400), // colleges either parent graduated from: legacy awards (see lib/legacy.ts)
