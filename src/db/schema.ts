@@ -15,6 +15,7 @@ import {
 import type { SchoolProfile } from "@/lib/research-schema";
 import type { IntakeActions } from "@/lib/intake-schema";
 import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
+import type { AppealPlan } from "@/lib/appeal-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
@@ -358,6 +359,51 @@ export const scholarships = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("scholarships_household_idx").on(t.householdId)],
+);
+
+// Special circumstances packet (parents only): what the family wants financial aid offices to
+// reconsider. Notes plus files (letter, doctor's letter, income history…), read into an
+// AppealPlan (src/lib/appeal-schema.ts). Never shown to students; nothing here goes in the
+// change log or the timeline.
+export const appealPackets = pgTable("appeal_packets", {
+  householdId: text("household_id")
+    .primaryKey()
+    .references(() => households.id, { onDelete: "cascade" }),
+  notes: text("notes").notNull().default(""),
+  requestedAt: timestamp("requested_at", { withTimezone: true }), // a parent asked for a (new) analysis
+  updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const appealFiles = pgTable(
+  "appeal_files",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    data: bytea("data").notNull(),
+    uploadedById: text("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appeal_files_household_idx").on(t.householdId)],
+);
+
+export const appealPlans = pgTable(
+  "appeal_plans",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    data: jsonb("data").$type<AppealPlan>().notNull(),
+    source: text("source", { enum: ["session", "ai"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appeal_plans_household_idx").on(t.householdId, t.createdAt)],
 );
 
 // The latest aid outlook and recommendations for a household (written after a review).

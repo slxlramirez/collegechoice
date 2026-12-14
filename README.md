@@ -120,6 +120,22 @@ The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). R
 npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
 ```
 
+### Special circumstances (parents only)
+
+**/finances/appeal** is where parents drop off a packet for a financial aid review: a letter, a physician's letter, income history and notes (an illness, disability, caregiving or job change that limits income). The packet is read against every school and every need-based scholarship into a plan (`AppealPlanSchema` in `src/lib/appeal-schema.ts`). The plan covers how likely each school is to use professional judgment, what to ask for and how, which need-based scholarships to try with the story, what's missing from the packet, letter tips and timing. It's stored in `appeal_packets`, `appeal_files` and `appeal_plans`. Students can't open it, and it never goes in the change log or timeline.
+
+With `APPEAL_AUTO=1` (and the API key), **Read my packet** runs Claude Opus 5.5 on it right away (`src/lib/appeal-ai.ts`, a few tens of cents a read). Otherwise the request waits and is read in a Claude Code session:
+
+```bash
+./deploy/appeal.sh pending                          # waiting packets: notes, file list, colleges, scholarships, instructions
+./deploy/appeal.sh file <file-id> <out-file>        # download a file to read it (scratchpad; delete after)
+./deploy/appeal.sh apply <household-id> plan.json   # store the plan
+```
+
+### Legacy
+
+The parent profile asks which colleges the parents graduated from (`parentColleges`). Matching schools (`src/lib/legacy.ts`) get a **Legacy** chip in the schools table and a card on the school page: mark legacy on the application, plus the school's legacy award from research with a prefilled "add to aid" form. It goes in as aid at that school only (for example Trinity University's one-time $1,000). It isn't an outside scholarship, which would count at every school. The colleges and any scholarships the parents won themselves also go into scholarship matching.
+
 ### Today's one thing
 
 Home opens with **"If you do nothing else today, do this"**: one pick per person per day (`daily_focus`, `src/lib/focus.ts`). Candidates are that person's own to-dos (student, parent or both), strong-fit scholarships with deadlines inside 45 days, and setup steps (the walkthrough, the family profile). They're scored by urgency (overdue, due today, this week…) × what's at stake (category weight and dollars). There's no AI: it's instant and free, and the reason line is written from the facts. **Done** checks off the to-do or marks the scholarship submitted (logged to history) and builds a 🔥 streak. Once it's done, the next two picks appear.
@@ -136,7 +152,7 @@ Matching is by email, or by name when there's no email, and only missing fields 
 
 ### The gap
 
-The point of the app is the **gap**: each school's published cost of attendance per year, minus known merit aid and financial aid (need-based grants plus work-study). Loans don't close it. `gapOf()` in `src/lib/school-data.ts` computes it. It appears as the **Gap / yr** column in the schools table, the "Gap to close" card on each school page (with the four-year total), and **Close the gap** on Home, which lists admitted schools first, smallest gap first. Aid comes from award letters, entered on the school page or forwarded to the Inbox.
+The point of the app is the **gap**: each school's published cost of attendance per year, minus known merit aid and financial aid (need-based grants plus work-study), outside scholarships won and the family 529's yearly amount (parents always; the student only when a parent shares it). Loans don't close it. `gapOf()` in `src/lib/school-data.ts` computes it. It appears as the **Gap / yr** column in the schools table, the "Gap to close" card on each school page (with the four-year total), and **Close the gap** on Home, which lists admitted schools first, smallest gap first. Aid comes from award letters, entered on the school page or forwarded to the Inbox.
 
 ### School research
 

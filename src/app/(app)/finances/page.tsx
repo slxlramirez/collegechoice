@@ -69,6 +69,20 @@ export default async function FinancesPage() {
         ))}
       </div>
 
+      <Link
+        href="/finances/appeal"
+        className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span>
+          <span className="block font-semibold">Special circumstances</span>
+          <span className="block text-sm text-muted">
+            An illness, disability or caregiving that limits income? Drop off your packet; see which schools and need-based scholarships may
+            reconsider.
+          </span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-brand">Open →</span>
+      </Link>
+
       {live.length > 0 && (
         <Card padded={false} className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-sm">
