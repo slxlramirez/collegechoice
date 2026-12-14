@@ -13,6 +13,7 @@ import { researchEnabled } from "@/lib/research";
 import { parseSchoolForm, STATUS_LABELS } from "@/lib/schools";
 import { matchAward } from "@/lib/awards";
 import { logChanges } from "@/lib/history";
+import { syncScholarshipFromTask } from "@/lib/scholarship-tracking";
 
 // Schools, aid and the game plan are shared by the whole household: the student and every
 // parent can add, edit and remove them. Every query is scoped to the signed-in user's household.
@@ -234,12 +235,14 @@ export async function toggleTask(formData: FormData): Promise<void> {
     .set(done ? { done: true, doneById: me.id, doneAt: new Date() } : { done: false, doneById: null, doneAt: null })
     .where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId)))
     .returning();
-  if (t) {
+  // a scholarship's "Apply" to-do moves the scholarship to submitted (and logs that instead)
+  if (t && !(await syncScholarshipFromTask(me, t.id, done, "checked off on the game plan"))) {
     const school = t.schoolId ? await db.query.schools.findFirst({ where: eq(schema.schools.id, t.schoolId) }) : undefined;
     await logChanges([{ householdId: me.householdId, schoolId: t.schoolId, schoolName: school?.name ?? "", entity: "task", entityId: t.id, summary: `${done ? "Checked off" : "Unchecked"}: ${t.title}`, before: { done: !done }, after: { done }, source: "manual", userId: me.id }]);
   }
   revalidatePath("/plan");
   revalidatePath("/schools", "layout");
+  revalidatePath("/scholarships");
   revalidatePath("/");
 }
 

@@ -159,6 +159,24 @@ export const FIXTURE_TASKS = () => [
   { id: "fixture-task-4", schoolId: "fixture-school-1", title: "Accept or decline the admission offer", detail: "", dueDate: null, category: "enrollment" as const, owner: "both" as const, url: "", source: "manual" as const },
 ];
 
+/**
+ * Example outside scholarships (made-up names): mostly untracked, one being applied for (with its
+ * "Apply" to-do), one submitted, one won, one skipped, and one only for women so the gender
+ * question has something to rule out.
+ */
+export const FIXTURE_SCHOLARSHIPS = () => {
+  const base = { url: "https://example.test/scholarship", renewable: false, deadlineNote: "", requirements: [] as string[], meritBased: true, needBased: false, restrictions: [] as string[], fitReason: "", notes: "" };
+  return [
+    { ...base, id: "fixture-sch-1", name: "Example Area Foundation Scholarship", provider: "Example Area Foundation", amountText: "$1,000–$10,000", amountMin: 1000, amountMax: 10000, renewable: true, deadline: inDays(20), level: "county" as const, region: "Bexar County", eligibility: "Seniors at a Bexar County high school.", requirements: ["Essay", "Transcript", "One recommendation letter"], fields: ["Any"], status: "applying" as const, fit: "strong" as const, fitReason: "Bexar County senior with strong grades", taskId: "fixture-task-sch-1" },
+    { ...base, id: "fixture-sch-2", name: "Example Engineering Society Award", provider: "Example Society of Engineers, San Antonio", amountText: "$2,500", amountMin: 2500, amountMax: 2500, deadline: inDays(34), level: "local" as const, region: "San Antonio", eligibility: "Seniors planning to major in engineering.", requirements: ["Essay"], fields: ["Engineering"], status: "new" as const, fit: "strong" as const, fitReason: "Mechanical engineering major", taskId: null },
+    { ...base, id: "fixture-sch-3", name: "Example Women in Engineering Scholarship", provider: "Example Women Engineers", amountText: "$5,000", amountMin: 5000, amountMax: 5000, deadline: inDays(50), level: "national" as const, region: "National", eligibility: "Women planning to study engineering.", fields: ["Engineering"], restrictions: ["Women only"], status: "new" as const, fit: "possible" as const, fitReason: "Engineering major; gender not on the profile", taskId: null },
+    { ...base, id: "fixture-sch-4", name: "Example Texas Merit Award", provider: "Example Texas Fund", amountText: "$4,000/yr", amountMin: 4000, amountMax: 4000, renewable: true, deadline: inDays(75), level: "state" as const, region: "Texas", eligibility: "Texas seniors with a 3.5 GPA or higher.", fields: ["Any"], status: "new" as const, fit: "possible" as const, fitReason: "Texas resident; GPA not on the profile yet", taskId: null },
+    { ...base, id: "fixture-sch-5", name: "Example Robotics League Scholarship", provider: "Example Robotics League", amountText: "$1,500", amountMin: 1500, amountMax: 1500, deadline: inDays(-6), level: "national" as const, region: "National", eligibility: "Seniors on a competition robotics team.", fields: ["STEM"], status: "submitted" as const, fit: "strong" as const, fitReason: "Robotics team member", taskId: null },
+    { ...base, id: "fixture-sch-6", name: "Example Credit Union Scholarship", provider: "Example Credit Union", amountText: "$1,000", amountMin: 1000, amountMax: 1000, deadline: inDays(-40), level: "local" as const, region: "San Antonio", eligibility: "Members' children.", fields: ["Any"], status: "won" as const, fit: "strong" as const, fitReason: "Parent is a member", wonAnnualAmount: 1000, wonYears: 1, taskId: null },
+    { ...base, id: "fixture-sch-7", name: "Example Need-Based Grant", provider: "Example Community Fund", amountText: "Up to $3,000", amountMin: null, amountMax: 3000, deadline: inDays(28), level: "local" as const, region: "San Antonio", eligibility: "Families under $60,000 a year.", meritBased: false, needBased: true, fields: ["Any"], status: "skipped" as const, fit: "unlikely" as const, fitReason: "Need-based; the family prefers merit", taskId: null },
+  ];
+};
+
 /** Inserts the fixture family if it isn't there. Safe to call repeatedly. */
 export async function seedFixtures(): Promise<void> {
   const db = await getDb();
@@ -188,6 +206,19 @@ export async function seedFixtures(): Promise<void> {
   await db
     .insert(schema.tasks)
     .values(FIXTURE_TASKS().map((t) => ({ ...t, householdId: FIXTURE_HOUSEHOLD.id, createdById: "fixture-parent" })))
+    .onConflictDoNothing();
+  const sch = FIXTURE_SCHOLARSHIPS();
+  await db
+    .insert(schema.tasks)
+    .values(
+      sch
+        .filter((x) => x.taskId)
+        .map((x) => ({ id: x.taskId!, householdId: FIXTURE_HOUSEHOLD.id, schoolId: null, title: `Apply: ${x.name}`, detail: `${x.provider} · ${x.amountText} · Needs: ${x.requirements.join(", ")}`, dueDate: x.deadline, category: "scholarship" as const, owner: "both" as const, url: x.url, source: "manual" as const, createdById: "fixture-student" })),
+    )
+    .onConflictDoNothing();
+  await db
+    .insert(schema.scholarships)
+    .values(sch.map((x) => ({ ...x, householdId: FIXTURE_HOUSEHOLD.id })))
     .onConflictDoNothing();
   await db.insert(schema.familyProfiles).values({ householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_FAMILY, updatedById: "fixture-parent" }).onConflictDoNothing();
   await db

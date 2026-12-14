@@ -25,6 +25,15 @@ export const PRIORITIES = [
   "Friends going there",
 ] as const;
 
+// Some scholarships are only for women (or men). "skip" = prefer not to say.
+export const GENDERS = ["male", "female", "nonbinary", "skip"] as const;
+export const GENDER_LABEL: Record<(typeof GENDERS)[number], string> = {
+  male: "Male",
+  female: "Female",
+  nonbinary: "Nonbinary / another",
+  skip: "Prefer not to say",
+};
+
 export const ActivitySchema = z.object({
   name: z.string().trim().min(1).max(120),
   type: z.enum(ACTIVITY_TYPES).catch("Other"),
@@ -47,6 +56,7 @@ export const StudentProfileSchema = z.object({
   city: str(80),
   county: str(80),
   gradYear: num(2024, 2032),
+  gender: z.enum(GENDERS).optional(),
   // numbers
   gpaUnweighted: num(0, 5),
   gpaWeighted: num(0, 7),

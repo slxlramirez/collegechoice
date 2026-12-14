@@ -51,6 +51,19 @@ export async function saveStudentProfile(user: User, input: unknown, step?: stri
   return { ok: true };
 }
 
+/** Sets the student's gender (the student or a parent). Scholarship fits depend on it. */
+export async function setStudentGender(student: User, gender: StudentProfileData["gender"]): Promise<void> {
+  const db = await getDb();
+  const current = await getStudentProfile(student.id);
+  const data: StudentProfileData = { ...(current?.data ?? {}), gender };
+  if (!gender) delete data.gender;
+  if (current) {
+    await db.update(schema.studentProfiles).set({ data, updatedAt: new Date() }).where(eq(schema.studentProfiles.userId, student.id));
+  } else {
+    await db.insert(schema.studentProfiles).values({ userId: student.id, householdId: student.householdId, data, stepsDone: [] });
+  }
+}
+
 /** Sets the student's federal loan plan (the student's profile; a parent may set it too). */
 export async function setStudentLoanPlan(student: User, mode: "off" | "max" | "custom", perYear?: number): Promise<void> {
   const db = await getDb();
@@ -106,6 +119,7 @@ export function profileForAI(p: StudentProfileData): string {
   add("Name", p.preferredName);
   add("High school", [p.highSchool, p.city, p.county].filter(Boolean).join(", "));
   add("Graduating", p.gradYear);
+  add("Gender", p.gender === "skip" ? undefined : p.gender);
   add("GPA", [p.gpaUnweighted && `${p.gpaUnweighted} unweighted`, p.gpaWeighted && `${p.gpaWeighted} weighted`].filter(Boolean).join(", "));
   add("Class rank", p.classRank);
   add("SAT", p.sat);

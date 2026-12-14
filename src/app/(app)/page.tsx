@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
@@ -11,7 +11,8 @@ import { SchoolMark } from "./schools/tabs";
 import { FocusCard } from "@/components/focus-card";
 import { todaysFocus } from "@/lib/focus";
 import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
-import { PageHeader } from "@/components/brand";
+import { DueChip, PageHeader } from "@/components/brand";
+import { IN_PROGRESS, SCHOLARSHIP_LABEL, TRACKED } from "@/lib/scholarship-status";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
 const DECISION_DAY = new Date("2027-05-01T23:59:59-05:00");
@@ -51,8 +52,9 @@ const STEPS: Step[] = [
   {
     n: 5,
     title: "Scholarships",
-    blurb: "Outside scholarships matched to the student profile, with deadlines tracked.",
+    blurb: "Outside scholarships matched to the student profile. Track the ones you're going for and they join the game plan.",
     who: "both",
+    href: "/scholarships",
   },
   {
     n: 6,
@@ -65,14 +67,21 @@ const STEPS: Step[] = [
 export default async function HomePage() {
   const user = await requireUser();
   const db = await getDb();
-  const [members, openTasks] = await Promise.all([
+  const [members, openTasks, trackedScholarships] = await Promise.all([
     db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
     db.query.tasks.findMany({
       where: and(eq(schema.tasks.householdId, user.householdId), eq(schema.tasks.done, false)),
       orderBy: [sql`${schema.tasks.dueDate} asc nulls last`, asc(schema.tasks.createdAt)],
       limit: 6,
     }),
+    db.query.scholarships.findMany({
+      where: and(eq(schema.scholarships.householdId, user.householdId), inArray(schema.scholarships.status, [...TRACKED])),
+      orderBy: [sql`${schema.scholarships.deadline} asc nulls last`],
+    }),
   ]);
+  const working = trackedScholarships.filter((s) => IN_PROGRESS.includes(s.status));
+  const waiting = trackedScholarships.filter((s) => s.status === "submitted");
+  const wonPerYear = trackedScholarships.reduce((t, s) => t + (s.status === "won" ? (s.wonAnnualAmount ?? 0) : 0), 0);
   const schoolOf = await loadSchoolBadges(user.householdId);
   const student = user.role === "student" ? user : await householdStudent(user.householdId);
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
@@ -203,6 +212,61 @@ export default async function HomePage() {
           </p>
         </section>
       )}
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold tracking-tight">Scholarships we&apos;re going for</h2>
+          <Link href="/scholarships" className="text-sm font-medium text-brand hover:underline">
+            {trackedScholarships.length ? "All scholarships →" : "Pick some →"}
+          </Link>
+        </div>
+        {trackedScholarships.length ? (
+          <Card padded={false} className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <tbody className="divide-y divide-line">
+                {[...working, ...waiting].slice(0, 6).map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-2.5">
+                      <Link href={`/scholarships#s-${s.id}`} className="font-medium hover:text-brand">
+                        {s.name}
+                      </Link>
+                      <span className="ml-2 text-xs text-muted">{SCHOLARSHIP_LABEL[s.status]}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-muted">
+                      <span className="ml-auto line-clamp-1 max-w-[16rem]" title={s.amountText}>
+                        {s.amountText || "—"}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right">{s.deadline ? <DueChip date={s.deadline} /> : <span className="text-xs text-muted">no date</span>}</td>
+                  </tr>
+                ))}
+                {working.length + waiting.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-3 text-muted">Nothing open right now.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
+              {working.length} in the works · {waiting.length} submitted
+              {wonPerYear ? (
+                <>
+                  {" "}
+                  · <strong className="text-good">won {money(wonPerYear)}/yr</strong>, already off every gap above
+                </>
+              ) : null}
+            </p>
+          </Card>
+        ) : (
+          <Card className="text-sm text-muted">
+            None tracked yet. Track the ones worth applying for on{" "}
+            <Link href="/scholarships" className="font-medium text-brand hover:underline">
+              Scholarships
+            </Link>
+            , and they join the game plan and today&apos;s one thing.
+          </Card>
+        )}
+      </section>
 
       {openTasks.length > 0 && (
         <section>

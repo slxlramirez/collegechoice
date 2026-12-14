@@ -1,28 +1,25 @@
 "use server";
 
-import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb, schema } from "@/db";
 import { SCHOLARSHIP_STATUSES, type ScholarshipStatus } from "@/db/enums";
 import { requireUser } from "@/lib/auth";
-import { logChanges } from "@/lib/history";
 import { matchScholarships } from "@/lib/scholarships";
+import { moveScholarship } from "@/lib/scholarship-tracking";
 
-const LABEL: Record<ScholarshipStatus, string> = {
-  new: "New",
-  interested: "Interested",
-  applying: "Applying",
-  submitted: "Submitted",
-  won: "Won",
-  not_selected: "Not selected",
-  not_eligible: "Not eligible",
-  skipped: "Skipped",
-};
+function revalidateAll() {
+  revalidatePath("/scholarships");
+  revalidatePath("/plan");
+  revalidatePath("/timeline");
+  revalidatePath("/");
+  revalidatePath("/schools", "layout");
+}
 
 /**
- * Moves a scholarship along. "Applying" puts an "Apply: …" to-do with its deadline on the game
- * plan (once). "Won" needs the yearly amount; that money then closes the gap at every school.
+ * Moves a scholarship along (lib/scholarship-tracking.ts keeps its "Apply" to-do in step).
+ * Tracking it ("Planning") puts the to-do with its deadline on the game plan; "Won" needs the
+ * yearly amount, and that money then closes the gap at every school.
  */
 export async function setScholarshipStatus(
   id: string,
@@ -42,54 +39,8 @@ export async function setScholarshipStatus(
     if (!(amt > 0 && amt <= 100_000)) return { ok: false, error: "Enter the amount per year." };
     if (!(yrs >= 1 && yrs <= 6)) return { ok: false, error: "Years should be 1 to 6." };
   }
-
-  const patch: Partial<typeof schema.scholarships.$inferInsert> = { status, updatedAt: new Date() };
-  if (status === "won") {
-    patch.wonAnnualAmount = Math.round(won!.annualAmount);
-    patch.wonYears = Math.round(won!.years);
-  } else {
-    patch.wonAnnualAmount = null;
-    patch.wonYears = null;
-  }
-  if (status === "applying" && !s.taskId) {
-    const taskId = crypto.randomUUID();
-    await db.insert(schema.tasks).values({
-      id: taskId,
-      householdId: me.householdId,
-      schoolId: null,
-      title: `Apply: ${s.name}`.slice(0, 200),
-      detail: [s.provider, s.amountText, s.requirements.length ? `Needs: ${s.requirements.join(", ")}` : ""].filter(Boolean).join(" · ").slice(0, 2000),
-      dueDate: s.deadline,
-      category: "scholarship",
-      owner: "student",
-      url: s.url,
-      source: "manual",
-      createdById: me.id,
-    });
-    patch.taskId = taskId;
-  }
-  await db.update(schema.scholarships).set(patch).where(eq(schema.scholarships.id, id));
-  await logChanges([
-    {
-      householdId: me.householdId,
-      schoolId: null,
-      schoolName: "",
-      entity: "scholarship",
-      entityId: id,
-      summary:
-        status === "won"
-          ? `Scholarship won: ${s.name}, $${patch.wonAnnualAmount!.toLocaleString("en-US")}/yr for ${patch.wonYears} yr`
-          : `Scholarship ${s.name}: ${LABEL[s.status]} → ${LABEL[status]}`,
-      before: { status: s.status, wonAnnualAmount: s.wonAnnualAmount },
-      after: { status, wonAnnualAmount: patch.wonAnnualAmount ?? null },
-      source: "manual",
-      userId: me.id,
-    },
-  ]);
-  revalidatePath("/scholarships");
-  revalidatePath("/plan");
-  revalidatePath("/");
-  revalidatePath("/schools", "layout");
+  await moveScholarship(me, s, status, { won });
+  revalidateAll();
   return { ok: true };
 }
 

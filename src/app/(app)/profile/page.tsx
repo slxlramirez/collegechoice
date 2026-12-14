@@ -6,6 +6,7 @@ import { Card } from "@/components/ui";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import { AppearanceForm } from "./appearance-form";
 import { FamilyForm } from "./family-form";
+import { GenderPicker } from "./gender-form";
 import { StudentLoanForm } from "./loan-form";
 import { RefreshRead } from "./refresh-read";
 import { PageHeader } from "@/components/brand";
@@ -154,6 +155,9 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           ) : (
             `${first} hasn't started yet. It starts automatically the next time they sign in.`
           )}
+          <dl className="mt-3 border-t border-line">
+            <GenderPicker initial={p.gender ?? ""} />
+          </dl>
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
@@ -162,6 +166,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             <dl className="mt-2 divide-y divide-line">
               <Row label="High school" value={[p.highSchool, p.city, p.county && `${p.county} County`].filter(Boolean).join(", ")} />
               <Row label="Graduating" value={p.gradYear} />
+              <GenderPicker initial={p.gender ?? ""} />
               <Row label="GPA" value={[p.gpaUnweighted && `${p.gpaUnweighted} unweighted`, p.gpaWeighted && `${p.gpaWeighted} weighted`].filter(Boolean).join(" · ")} />
               <Row label="Class rank" value={p.classRank} />
               <Row label="Tests" value={[p.sat && `SAT ${p.sat}`, p.act && `ACT ${p.act}`, p.psat && `PSAT ${p.psat}`].filter(Boolean).join(" · ")} />

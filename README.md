@@ -92,7 +92,7 @@ This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`.
 
 ### Student walkthrough and profile
 
-A student's first visit goes to **/onboarding**, a 7-step walkthrough. The steps are basics, numbers, activities, honors, goals, what they want in a college, and "scholarship unlockers". The last covers first-gen, military family, scouting, heritage, faith and affiliations, all optional. Each step is saved to `student_profiles` as it's completed. Two small **Claude Haiku 5.5** calls keep the AI cost to fractions of a cent (`src/lib/profile-ai.ts`):
+A student's first visit goes to **/onboarding**, a walkthrough. The steps are basics (including gender, since some scholarships are only for women or men; a parent can also set it on the student's Profile), numbers, activities, honors, goals, what they want in a college, and "scholarship unlockers". The last covers first-gen, military family, scouting, heritage, faith and affiliations, all optional. Each step is saved to `student_profiles` as it's completed. Two small **Claude Haiku 5.5** calls keep the AI cost to fractions of a cent (`src/lib/profile-ai.ts`):
 
 - an optional **resume upload** (PDF or image) pre-fills activities, honors and scores
 - finishing the walkthrough gets one **coach's read**: strengths, story themes, scholarship angles and follow-up questions, capped at 6 reads per student
@@ -110,7 +110,9 @@ A student's first visit goes to **/onboarding**, a 7-step walkthrough. The steps
 ./deploy/scholarships.sh match                                                  # re-rank against the profile (Haiku)
 ```
 
-The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished and from the **Re-check fits** button. Statuses go from new to interested to applying (which adds an "Apply: …" to-do with the deadline) to submitted to won (yearly amount and years). **Won scholarships reduce the gap at every school**, since they go with him.
+The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished, when the student's gender changes on Profile, and from the **Re-check fits** button.
+
+The page has two parts, like the school list. **Going for** is a grid of the scholarships the family is tracking: status (Planning, Applying, Submitted, Won, Not selected), deadline, and its to-do, with totals on top. **Everything we found** is the full researched list, where **+ Track** moves one up into the grid and **Skip** sets it aside. Tracking adds an "Apply: …" to-do with the deadline to the game plan (for both student and parents), so it also shows up in Up next and in today's one thing. Checking that to-do off marks the scholarship submitted. Untracking removes the open to-do. `src/lib/scholarship-tracking.ts` keeps the two in step, and the timeline shows "Going for", "Submitted", "Won" and "Not selected" moments. Home lists the open ones under **Scholarships we're going for**. **Won scholarships reduce the gap at every school**, since they go with the student.
 
 ### Aid outlook (parents only for now)
 

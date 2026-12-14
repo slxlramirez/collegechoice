@@ -64,14 +64,15 @@ export async function focusCandidates(user: User): Promise<FocusCandidate[]> {
       key: `task:${t.id}`,
       title: t.title,
       why: [school ? `For ${school}.` : "", dueWords(days, t.dueDate), dollars ? `Worth up to ${money(dollars)}.` : ""].filter(Boolean).join(" ") || "On the game plan.",
-      href: t.schoolId ? `/schools/${t.schoolId}` : sch ? "/scholarships" : "/plan",
+      href: t.schoolId ? `/schools/${t.schoolId}` : sch ? `/scholarships#s-${sch.id}` : "/plan",
       score: urgency(days) * (KIND_WEIGHT[t.category] ?? 1) * (1 + Math.min(dollars, 60_000) / 20_000),
     });
   }
 
-  // strong-fit scholarships nobody has started, with a deadline coming up
+  // strong-fit scholarships the family hasn't tracked yet, with a deadline coming up (tracked
+  // ones are already in the list above through their "Apply" to-do)
   const fresh = await db.query.scholarships.findMany({
-    where: and(eq(schema.scholarships.householdId, user.householdId), inArray(schema.scholarships.status, ["new", "interested"]), eq(schema.scholarships.fit, "strong")),
+    where: and(eq(schema.scholarships.householdId, user.householdId), inArray(schema.scholarships.status, ["new"]), eq(schema.scholarships.fit, "strong")),
   });
   for (const s of fresh) {
     const days = s.deadline ? daysFromToday(s.deadline) : null;
@@ -79,9 +80,16 @@ export async function focusCandidates(user: User): Promise<FocusCandidate[]> {
     const dollars = s.amountMax ?? s.amountMin ?? 0;
     out.push({
       key: `scholarship:${s.id}`,
-      title: `Apply for the ${s.name.replace(/ scholarship$/i, "")} scholarship`,
-      why: [`A strong fit${s.fitReason ? `: ${s.fitReason.replace(/\.$/, "")}` : ""}.`, dueWords(days, s.deadline), dollars ? `Worth up to ${money(dollars)}.` : ""].filter(Boolean).join(" "),
-      href: "/scholarships",
+      title: `Decide on the ${s.name.replace(/ scholarship$/i, "")} scholarship`,
+      why: [
+        `A strong fit${s.fitReason ? `: ${s.fitReason.replace(/\.$/, "")}` : ""}.`,
+        dueWords(days, s.deadline),
+        dollars ? `Worth up to ${money(dollars)}.` : "",
+        "Track it to put it on the game plan, or skip it.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      href: `/scholarships?show=all#s-${s.id}`,
       score: urgency(days) * 1.5 * (1 + Math.min(dollars, 60_000) / 20_000),
     });
   }

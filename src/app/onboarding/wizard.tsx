@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import {
   ACTIVITY_TYPES,
+  GENDERS,
+  GENDER_LABEL,
   HONOR_LEVELS,
   PRIORITIES,
   type Activity,
@@ -61,7 +63,7 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
   function fieldsFor(key: StepKey): Partial<Data> {
     const pick = (...ks: (keyof Data)[]) => Object.fromEntries(ks.map((k) => [k, data[k]])) as Partial<Data>;
     switch (key) {
-      case "basics": return pick("preferredName", "highSchool", "city", "county", "gradYear");
+      case "basics": return pick("preferredName", "gender", "highSchool", "city", "county", "gradYear");
       case "numbers": return pick("gpaUnweighted", "gpaWeighted", "classRank", "sat", "act", "psat", "nationalMerit", "apCourses", "dualCredit");
       case "activities": return { activities: (data.activities ?? []).filter((a) => a.name.trim()) };
       case "honors": return { honors: (data.honors ?? []).filter((h) => h.name.trim()) };
@@ -122,6 +124,14 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="What should we call you?"><Input {...txt("preferredName")} maxLength={60} placeholder={firstName} /></Field>
               <Field label="Graduating"><Input {...txt("gradYear")} inputMode="numeric" placeholder="2027" /></Field>
+              <Field label="Gender" hint="(some scholarships are only for women, or only for men)">
+                <Select {...txt("gender")}>
+                  <option value="">Pick one</option>
+                  {GENDERS.map((g) => (
+                    <option key={g} value={g}>{GENDER_LABEL[g]}</option>
+                  ))}
+                </Select>
+              </Field>
               <Field label="High school"><Input {...txt("highSchool")} maxLength={120} /></Field>
               <Field label="City"><Input {...txt("city")} maxLength={80} placeholder="San Antonio" /></Field>
               <Field label="County" hint="(lots of local scholarships go by county)"><Input {...txt("county")} maxLength={80} placeholder="Bexar" /></Field>

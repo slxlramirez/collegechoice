@@ -13,6 +13,7 @@ export type TimelineKind =
   | "started" // considering → applying
   | "aid" // merit, need-based or work-study added
   | "loan"
+  | "scholarship_tracked" // the family decided to go for one (it's on the game plan now)
   | "scholarship_submitted"
   | "scholarship_won"
   | "added" // a school added to the list
@@ -111,6 +112,11 @@ export function classify(row: LogRow, school: string): Classified {
       return { kind: "scholarship_won", title: `Won ${name}${amt ? `: ${usd(amt)}/yr` : ""}`, milestone: true, amount: amt };
     }
     if (after.status === "submitted") return { kind: "scholarship_submitted", title: `Submitted ${name}`, milestone: true, note: "scholarship" };
+    if (after.status === "not_selected") return { kind: "denied", title: `Not selected for ${name}`, milestone: true, note: "scholarship" };
+    const from = typeof before.status === "string" ? before.status : "new";
+    const wasOpen = from === "new" || from === "skipped" || from === "not_eligible";
+    if (after.status === "interested" && wasOpen) return { kind: "scholarship_tracked", title: `Going for ${name}`, milestone: true, note: "scholarship" };
+    if (after.status === "applying" && (wasOpen || from === "interested")) return { kind: "scholarship_tracked", title: `Started applying for ${name}`, milestone: true, note: "scholarship" };
   }
 
   return { kind: "activity", title: row.summary, milestone: false };
@@ -126,6 +132,7 @@ export const KIND_STYLE: Record<TimelineKind, { glyph: string; chip: string; lab
   started: { glyph: "→", chip: "bg-brand-soft text-brand", label: "Started" },
   aid: { glyph: "$", chip: "bg-good-soft text-good", label: "Aid" },
   loan: { glyph: "$", chip: "bg-paper text-muted border border-line", label: "Loan" },
+  scholarship_tracked: { glyph: "★", chip: "bg-accent-soft text-accent", label: "Scholarship" },
   scholarship_submitted: { glyph: "↗", chip: "bg-brand-soft text-brand", label: "Scholarship" },
   scholarship_won: { glyph: "$", chip: "bg-good text-white", label: "Scholarship won" },
   added: { glyph: "+", chip: "bg-paper text-muted border border-line", label: "Added" },
