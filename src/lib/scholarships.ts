@@ -54,6 +54,8 @@ export async function matchScholarships(householdId: string): Promise<{ checked:
     `Colleges on the list: ${schools.map((s) => `${s.name} (${s.state || "?"}, ${s.status})`).join("; ")}`,
     family.parentEmployers ? `Parents' employers: ${family.parentEmployers}` : "",
     family.affiliations ? `Family affiliations: ${family.affiliations}` : "",
+    family.parentColleges ? `Parents graduated from (legacy): ${family.parentColleges}` : "",
+    family.parentScholarships ? `Scholarships the parents won themselves: ${family.parentScholarships}` : "",
     family.aidPreference === "merit_first" ? "The family is middle class: need-based awards are unlikely to pay out." : "",
   ]
     .filter(Boolean)

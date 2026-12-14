@@ -68,6 +68,20 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
           </Label>
           <textarea id="affiliations" name="affiliations" rows={2} maxLength={1000} defaultValue={initial.affiliations ?? ""} className={area} />
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="parentColleges">
+              Colleges you graduated from <span className="font-normal text-muted">(legacy awards; comma between)</span>
+            </Label>
+            <Input id="parentColleges" name="parentColleges" maxLength={400} defaultValue={initial.parentColleges ?? ""} placeholder="Trinity University, UTSA" />
+          </div>
+          <div>
+            <Label htmlFor="parentScholarships">
+              Scholarships you won yourselves <span className="font-normal text-muted">(some favor past scholars&apos; kids)</span>
+            </Label>
+            <Input id="parentScholarships" name="parentScholarships" maxLength={400} defaultValue={initial.parentScholarships ?? ""} placeholder="Baumberger Endowment" />
+          </div>
+        </div>
         <div>
           <Label htmlFor="notes">Anything else we should weigh</Label>
           <textarea

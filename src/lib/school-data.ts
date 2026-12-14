@@ -4,7 +4,8 @@ import { getDb, schema } from "@/db";
 import type { SchoolStatus } from "@/db/schema";
 import { todayIso } from "./format";
 import { getFamilyProfile } from "./profile";
-import { perYear529 } from "./profile-schema";
+import { isLegacySchool } from "./legacy";
+import { perYear529, type FamilyProfileData } from "./profile-schema";
 import { outsideAidPerYear } from "./scholarships";
 
 export type SchoolRow = {
@@ -22,6 +23,7 @@ export type SchoolRow = {
   needAid: number; // known need-based grants + work-study, $/yr
   costOfAttendance: number | null;
   savings: number; // the family 529's yearly amount, when this viewer may see it (else 0)
+  legacy: boolean; // a parent graduated from here (family profile); everyone sees it
   gap: number | null; // what's left per year after merit, financial aid, outside scholarships and the 529: the number to close
   nextDeadline: { date: string; title: string } | null;
   researchStatus: string | null;
@@ -45,7 +47,10 @@ export type Savings = { perYear: number; planName: string; shared: boolean; bala
  * their gap numbers) only when a parent has ticked "share with the student". Otherwise perYear is 0.
  */
 export async function savingsFor(householdId: string, viewer: { role: string }): Promise<Savings> {
-  const f = await getFamilyProfile(householdId);
+  return savingsFrom(await getFamilyProfile(householdId), viewer);
+}
+
+function savingsFrom(f: FamilyProfileData, viewer: { role: string }): Savings {
   const shared = f.share529 === true;
   const visible = viewer.role === "parent" || shared;
   const parent = viewer.role === "parent";
@@ -56,7 +61,8 @@ export async function savingsFor(householdId: string, viewer: { role: string }):
 /** Everything the schools table and map need, in one pass. The 529 counts only if this viewer may see it. */
 export async function loadSchoolRows(householdId: string, viewer: { role: string }): Promise<SchoolRow[]> {
   const db = await getDb();
-  const [outside, { perYear: savings }] = await Promise.all([outsideAidPerYear(householdId), savingsFor(householdId, viewer)]);
+  const [outside, family] = await Promise.all([outsideAidPerYear(householdId), getFamilyProfile(householdId)]);
+  const savings = savingsFrom(family, viewer).perYear;
   const [schools, images, aid, deadlines] = await Promise.all([
     db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId), orderBy: [asc(schema.schools.name)] }),
     db
@@ -121,6 +127,7 @@ export async function loadSchoolRows(householdId: string, viewer: { role: string
       needAid: a?.need ?? 0,
       costOfAttendance: s.profile?.facts.costOfAttendance ?? null,
       savings,
+      legacy: isLegacySchool(s.name, family.parentColleges),
       gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside + savings),
       nextDeadline: d ? { date: d.date, title: nextTitles.get(s.id) ?? "" } : null,
       researchStatus: s.researchStatus,

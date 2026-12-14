@@ -160,6 +160,11 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
                   <Link href={`/schools/${r.id}`} className="font-medium hover:text-brand">
                     {r.name}
                   </Link>
+                  {r.legacy && (
+                    <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent" title="A parent graduated here: mark legacy on the application">
+                      Legacy
+                    </span>
+                  )}
                   <div className="text-xs text-muted">
                     {r.program || r.city}
                     {(r.researchStatus === "pending" || r.researchStatus === "running") && (

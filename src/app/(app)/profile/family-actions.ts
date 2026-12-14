@@ -9,7 +9,7 @@ export type FamilyState = { status: "idle" | "saved" | "error"; message?: string
 export async function saveFamily(_prev: FamilyState, formData: FormData): Promise<FamilyState> {
   const me = await requireParent();
   const get = (k: string) => {
-    const text = k === "parentEmployers" || k === "affiliations" || k === "notes" || k === "plan529Name";
+    const text = ["parentEmployers", "affiliations", "notes", "plan529Name", "parentColleges", "parentScholarships"].includes(k);
     const v = String(formData.get(k) ?? "").trim().replace(/[$,]/g, (m) => (text ? m : ""));
     return v === "" ? undefined : v;
   };
@@ -19,6 +19,8 @@ export async function saveFamily(_prev: FamilyState, formData: FormData): Promis
     annualBudget: get("annualBudget"),
     savings529: get("savings529"),
     plan529Name: get("plan529Name"),
+    parentColleges: get("parentColleges"),
+    parentScholarships: get("parentScholarships"),
     use529PerYear: get("use529PerYear"),
     share529: formData.get("share529") === "on",
     kidsInCollege: get("kidsInCollege"),

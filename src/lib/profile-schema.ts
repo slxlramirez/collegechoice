@@ -108,6 +108,8 @@ export const FamilyProfileSchema = z.object({
   kidsInCollege: num(1, 10),
   parentEmployers: str(400),
   affiliations: str(1000), // military/veteran, union, church, clubs, alumni
+  parentColleges: str(400), // colleges either parent graduated from: legacy awards (see lib/legacy.ts)
+  parentScholarships: str(400), // scholarships the parents won themselves, e.g. a foundation's past scholar
   notes: str(2000),
 });
 export type FamilyProfileData = z.infer<typeof FamilyProfileSchema>;

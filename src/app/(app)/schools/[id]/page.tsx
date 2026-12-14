@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { researchBusy } from "@/lib/enrich";
 import { researchEnabled } from "@/lib/research";
 import { money, shortDate } from "@/lib/format";
+import { isLegacySchool, looksLikeLegacyAward } from "@/lib/legacy";
+import { getFamilyProfile } from "@/lib/profile";
 import { gapOf, savingsFor } from "@/lib/school-data";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { STATUS_LABELS, STATUS_TONES, displayHost } from "@/lib/schools";
@@ -98,7 +100,20 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const need = sum(["need", "work_study"]);
   const loans = sum(["loan"]);
   const coa = p?.facts.costOfAttendance ?? null;
-  const [outside, savings] = await Promise.all([outsideAidPerYear(user.householdId), savingsFor(user.householdId, user)]);
+  const [outside, savings, family] = await Promise.all([
+    outsideAidPerYear(user.householdId),
+    savingsFor(user.householdId, user),
+    getFamilyProfile(user.householdId),
+  ]);
+  // Legacy: a parent graduated here. Offer the school's legacy award (from research) as aid to add.
+  const legacy = isLegacySchool(school.name, family.parentColleges);
+  const legacyAward = legacy ? p?.scholarships.find((s) => looksLikeLegacyAward(`${s.name} ${s.howToApply} ${s.amount}`)) : undefined;
+  const legacyAmount = legacyAward ? Number(/\$\s?([\d,]+)/.exec(legacyAward.amount)?.[1]?.replace(/,/g, "") ?? NaN) : NaN;
+  const legacyOneTime = legacyAward ? /one[- ]time|once/i.test(`${legacyAward.amount} ${legacyAward.howToApply}`) : false;
+  const legacyRecorded = awards.some((a) => looksLikeLegacyAward(a.name));
+  // four years, counting each award only for the years it pays (a one-time award counts once)
+  const aidOverFour = awards.filter((a) => a.kind !== "loan").reduce((t, a) => t + a.annualAmount * Math.min(a.years, 4), 0);
+  const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - (outside + savings.perYear) * 4);
   const gap = gapOf(coa, merit, need, outside + savings.perYear);
 
   return (
@@ -280,13 +295,51 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                   {money(coa)} cost of attendance − {money(merit)} merit − {money(need)} financial aid
                   {outside > 0 && <> − {money(outside)} outside scholarships</>}
                   {savings.perYear > 0 && <> − {money(savings.perYear)} from the {savings.planName || "529"}</>}
-                  {gap != null && <> · about {money(gap * 4)} over four years</>}
+                  {gapOverFour != null && <> · about {money(gapOverFour)} over four years</>}
                 </>
               ) : (
                 "Shows once the school's cost of attendance is researched."
               )}
             </p>
           </Card>
+
+          {legacy && (
+            <Card className="space-y-3 border-accent/40 bg-accent-soft/40">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Legacy</p>
+                <p className="mt-1 text-sm">
+                  A parent graduated from {school.name.replace(/^The /, "")}. Say so on the application (there&apos;s usually a legacy question);
+                  many schools give admitted legacies an award.
+                </p>
+              </div>
+              {legacyAward && (
+                <p className="text-sm">
+                  <strong>{legacyAward.name}</strong>: {legacyAward.amount}
+                  {legacyAward.howToApply && <span className="text-muted"> · {legacyAward.howToApply}</span>}
+                </p>
+              )}
+              {legacyRecorded ? (
+                <p className="text-sm text-good">✓ The legacy award is in the aid below.</p>
+              ) : (
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-semibold text-brand">Add the legacy award to the aid</summary>
+                  <div className="mt-3">
+                    <AddAwardForm
+                      schoolId={id}
+                      defaults={{
+                        kind: "merit",
+                        name: (legacyAward?.name ?? `${school.name.replace(/^The /, "")} Legacy Scholarship`).slice(0, 120),
+                        annualAmount: Number.isFinite(legacyAmount) ? legacyAmount : undefined,
+                        years: legacyOneTime ? 1 : legacyAward ? 4 : 1,
+                        notes: "Legacy award: mark legacy on the application. Confirm it on the award letter.",
+                        submitLabel: "Add legacy award",
+                      }}
+                    />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
 
           <Section title="Aid offered">
             {awards.length ? (
