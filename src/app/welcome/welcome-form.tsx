@@ -51,7 +51,7 @@ export function WelcomeForm({
       {step === 1 && (
         <section>
           <Heading title="Pick your look" lede={intro} />
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {THEMES.map((t) => (
               <label key={t} className="cursor-pointer text-left">
                 <input type="radio" name="theme" value={t} checked={theme === t} onChange={() => pick(t, mode)} className="peer sr-only" />

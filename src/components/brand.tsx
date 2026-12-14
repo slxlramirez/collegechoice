@@ -8,6 +8,7 @@ import { URGENCY_LABEL, URGENCY_STYLE, relativeDue, urgencyOf, type Urgency } fr
  * The art is also in src/app/icon.svg and public/brand/*.svg.
  */
 export const LOGO = {
+  neutral: { kidney: "#9F7E69", shine: "#D4C0B2", cap: "#262625", capOnDark: "#ECECEA", tile: "#262625" },
   kidney: { kidney: "#DD5D83", shine: "#F7A9C0", cap: "#4A1D45", capOnDark: "#FFF4E8", tile: "#4A1D45" },
   stone: { kidney: "#3F7CC4", shine: "#A6C8EE", cap: "#1E2A36", capOnDark: "#E7ECF1", tile: "#1E2A36" },
 } as const;
@@ -34,7 +35,7 @@ function KidneyArt({ cap, kidney, shine }: { cap: string; kidney: string; shine:
 
 /**
  * The mark: a kidney in a mortarboard. It made it to graduation, and it's still yours.
- * Colors follow the theme (pink kidney in Kidney, cobalt in Stone) and the cap follows the ground
+ * Colors follow the theme (latte in Neutral, pink in Kidney, cobalt in Stone) and the cap follows the ground
  * (dark on light, light on dark). `onDark` is for the logo on the theme's brand tile.
  * Don't recolor the kidney, take off the cap, add a face, or rotate or stretch it.
  */
@@ -51,7 +52,7 @@ export function LogoMark({ className = "h-8 w-8", title, onDark = false }: { cla
   );
 }
 
-/** The app icon: the mark on the theme's tile (Plum or Graphite). For favicons, home screens, avatars. */
+/** The app icon: the mark on the theme's tile (Charcoal, Plum or Graphite). For favicons, home screens, avatars. */
 export function LogoTile({ className = "h-8 w-8", title }: { className?: string; title?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>

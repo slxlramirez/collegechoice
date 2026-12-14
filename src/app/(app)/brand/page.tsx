@@ -18,6 +18,13 @@ type Swatch = { name: string; token: string; light: string; dark: string; swatch
 
 /** Each theme's own colors. The swatches render inside that theme's scope, so they're live. */
 const THEME_COLORS: Record<Theme, Swatch[]> = {
+  neutral: [
+    { name: "Chalk", token: "paper", light: "#F6F6F4", dark: "#141413", swatch: "bg-paper", use: "The page. Plain and calm." },
+    { name: "Ink", token: "ink", light: "#1C1C1B", dark: "#ECECEA", swatch: "bg-ink", use: "Text." },
+    { name: "Ash", token: "muted", light: "#62625E", dark: "#A4A49F", swatch: "bg-muted", use: "Secondary text, later dates." },
+    { name: "Charcoal", token: "brand", light: "#262625", dark: "#E6E6E2", swatch: "bg-brand", use: "Buttons, links, focus, the cap, this month." },
+    { name: "Taupe", token: "accent", light: "#76604F", dark: "#CBB4A3", swatch: "bg-accent", use: "The spark, quietly: wordmark, eyebrows, streaks." },
+  ],
   kidney: [
     { name: "Oat", token: "paper", light: "#FAF5EF", dark: "#17111A", swatch: "bg-paper", use: "The page. Warm, like good letter stock." },
     { name: "Aubergine", token: "ink", light: "#26182A", dark: "#F2EAF0", swatch: "bg-ink", use: "Text." },
@@ -34,7 +41,7 @@ const THEME_COLORS: Record<Theme, Swatch[]> = {
   ],
 };
 
-/** Meaning colors are the same in both themes, so a gap is red and money in hand is green everywhere. */
+/** Meaning colors are the same in every theme, so a gap is red and money in hand is green everywhere. */
 const MEANING: Swatch[] = [
   { name: "Healthy Green", token: "good", light: "#15803D", dark: "#5FCF86", swatch: "bg-good", use: "Money in hand, admitted, done. Never decorative." },
   { name: "Signal Red", token: "danger", light: "#B42318", dark: "#F88A73", swatch: "bg-danger", use: "The gap left to close, overdue. Never decorative." },
@@ -74,7 +81,7 @@ function ThemeSample({ theme, mode }: { theme: Theme; mode: "light" | "dark" }) 
           <Badge tone="accent">🔥 4-day streak</Badge>
           <Badge tone="good">Admitted</Badge>
         </div>
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <p className="font-display text-3xl font-bold tabular-nums text-danger">$26,840</p>
           <div className="flex gap-2">
             <DateTile date={inDays(-2)} />
@@ -119,7 +126,7 @@ export default async function BrandPage() {
       <PageHeader
         eyebrow="Brand guide"
         title="Pay for college. Keep your kidneys."
-        lede="How Keep Your Kidneys looks and sounds, in both themes. The name gets the smile; everything after it earns the trust. Everything here is live, drawn with the same tokens and components as the app."
+        lede="How Keep Your Kidneys looks and sounds, in all three themes. The name gets the smile; everything after it earns the trust. Everything here is live, drawn with the same tokens and components as the app."
       />
 
       <Block id="idea" eyebrow="01 · The idea" title="The name is the joke. The numbers aren't.">
@@ -150,9 +157,9 @@ export default async function BrandPage() {
       </Block>
 
       <Block id="logo" eyebrow="02 · Logo" title="A kidney that made it to graduation">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-3">
           {THEMES.map((t) => (
-            <div key={t} data-theme={t} data-mode="light" className="space-y-3 rounded-2xl border border-line bg-surface p-6 text-ink">
+            <div key={t} data-theme={t} data-mode="light" className="space-y-3 rounded-2xl border border-line bg-surface p-5 text-ink">
               <div className="flex items-center justify-between">
                 <Eyebrow>{THEME_INFO[t].name}</Eyebrow>
                 <span className="font-mono text-xs text-muted">
@@ -190,12 +197,12 @@ export default async function BrandPage() {
             need.
           </li>
           <li>
-            <strong className="text-ink">One mascot, two coats.</strong> Kidney is pink with a plum cap; Stone is cobalt with a graphite cap. The shape,
-            cap, tilt and shine never change. On dark grounds the cap turns light.
+            <strong className="text-ink">One mascot, three coats.</strong> Neutral is latte with a charcoal cap, Kidney is pink with a plum cap, and
+            Stone is cobalt with a graphite cap. The shape, cap, tilt and shine never change. On dark grounds the cap turns light.
           </li>
           <li>
-            <strong className="text-ink">Kidney is the master brand.</strong> The favicon, home-screen icon, emails and anything public use Kidney. Stone
-            is a look people pick for themselves inside the app.
+            <strong className="text-ink">Kidney is the master brand.</strong> The favicon, home-screen icon, emails and anything public use Kidney.
+            Inside the app, Neutral is the default look, and anyone can switch to Kidney or Stone.
           </li>
           <li>
             <strong className="text-ink">Wordmark:</strong> always lowercase, &ldquo;keep your <span className="text-accent">kidneys</span>&rdquo; in
@@ -205,24 +212,27 @@ export default async function BrandPage() {
             <strong className="text-ink">Clear space</strong> of half the cap&apos;s width all around; 16px minimum (use the tile below 24px).
           </li>
           <li>
-            <strong className="text-ink">Don&apos;t</strong> recolor the kidney outside its two themes, take off the cap, give it a face or a scalpel,
+            <strong className="text-ink">Don&apos;t</strong> recolor the kidney outside its three themes, take off the cap, give it a face or a scalpel,
             rotate or stretch it, or set it on a busy photo.
           </li>
         </ul>
       </Block>
 
-      <Block id="themes" eyebrow="03 · Themes" title="Two looks, light and dark, one brand">
+      <Block id="themes" eyebrow="03 · Themes" title="Three looks, light and dark, one brand">
         <p className="mb-4 max-w-3xl text-muted">
-          <strong className="text-ink">Kidney</strong> is warm and playful: oat, plum and kidney pink. <strong className="text-ink">Stone</strong> is the
-          same brand with harder edges: limestone, graphite and cobalt (yes, as in kidney stone). Each comes in light and dark. Everyone picks their own when they first sign in, and any time after on{" "}
-          <strong className="text-ink">Profile → Appearance</strong>, and &ldquo;Match my device&rdquo; follows the phone or computer. Layout, type,
-          words and the meaning colors are identical, so a parent on Stone and a student on Kidney are looking at the same app.
+          <strong className="text-ink">Neutral</strong> (the default) is calm and plain: chalk, charcoal and taupe.{" "}
+          <strong className="text-ink">Kidney</strong> is warm and playful: oat, plum and kidney pink. <strong className="text-ink">Stone</strong> is
+          cool, with harder edges: limestone, graphite and cobalt (yes, as in kidney stone). Each comes in light and dark. Everyone picks their own when
+          they first sign in, and any time after on <strong className="text-ink">Profile → Appearance</strong>; &ldquo;Match my device&rdquo; follows the
+          phone or computer. Layout, type, words and the meaning colors are identical, so everyone in the family is looking at the same app.
         </p>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ThemeSample theme="kidney" mode="light" />
-          <ThemeSample theme="stone" mode="light" />
-          <ThemeSample theme="kidney" mode="dark" />
-          <ThemeSample theme="stone" mode="dark" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          {THEMES.map((t) => (
+            <ThemeSample key={`${t}-light`} theme={t} mode="light" />
+          ))}
+          {THEMES.map((t) => (
+            <ThemeSample key={`${t}-dark`} theme={t} mode="dark" />
+          ))}
         </div>
       </Block>
 
@@ -239,7 +249,7 @@ export default async function BrandPage() {
             </div>
           ))}
           <div>
-            <p className="mb-2 font-display font-soft text-xl font-bold">Meaning, in both themes</p>
+            <p className="mb-2 font-display font-soft text-xl font-bold">Meaning, in every theme</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {MEANING.map((c) => (
                 <SwatchCard key={c.token} c={c} />
@@ -258,7 +268,7 @@ export default async function BrandPage() {
         <p className="mt-2 text-sm text-muted">
           Rough balance in either theme: 60% page and white cards, 25% ink and brand, 10% green, red and amber for data, 5% accent. Every text color
           passes 4.5:1 on its page, on white cards and on its own tint, in light and dark. In Stone, &ldquo;this month&rdquo; dates use Cobalt, because
-          Graphite sits too close to Slate.
+          Graphite sits too close to Slate. In Neutral they use Charcoal, a clearly darker strip than Ash.
         </p>
       </Block>
 

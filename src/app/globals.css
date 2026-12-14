@@ -4,8 +4,9 @@
  * Keep Your Kidneys brand tokens. The guide lives at /brand (src/app/(app)/brand/page.tsx) and
  * docs/BRAND.md. Change a value here and every page follows; never hard-code a hex in a component.
  *
- * Two themes, each with a light and a dark mode, picked per person on Profile:
- *   data-theme="kidney" (default): Oat, Plum and Kidney Pink
+ * Three themes, each with a light and a dark mode, picked per person at first sign-in and on Profile:
+ *   data-theme="neutral" (default): Chalk, Charcoal and Taupe
+ *   data-theme="kidney": Oat, Plum and Kidney Pink
  *   data-theme="stone": Limestone, Graphite and Cobalt
  *   data-mode="system" (default) | "light" | "dark"
  * The root layout puts both attributes on <html>. Any element can carry them too, which is how the
@@ -36,8 +37,30 @@
   color-scheme: light;
 }
 
-/* ---------- Kidney, light (the default) ---------- */
+/* ---------- Neutral, light (the default) ---------- */
 :root,
+[data-theme="neutral"] {
+  --paper: #f6f6f4; /* Chalk: the page */
+  --surface: #ffffff;
+  --line: #e2e2de;
+  --ink: #1c1c1b; /* Ink */
+  --muted: #62625e; /* Ash */
+  --brand: #262625; /* Charcoal: actions, links, focus, this month */
+  --brand-ink: #ffffff;
+  --brand-soft: #ebebe8;
+  --accent: #76604f; /* Taupe: the spark, quietly */
+  --accent-soft: #f2ede8;
+  --due-later-soft: #ececea;
+  --logo-kidney: #9f7e69;
+  --logo-shine: #d4c0b2;
+  --logo-cap: #262625;
+  --logo-tile: #262625;
+  --logo-tile-kidney: #c2a592;
+  --logo-tile-shine: #e6d6cb;
+  --logo-tile-cap: #f6f6f4;
+}
+
+/* ---------- Kidney, light ---------- */
 [data-theme="kidney"] {
   --paper: #faf5ef; /* Oat: the page */
   --surface: #ffffff; /* Card */
@@ -101,9 +124,54 @@
   color-scheme: dark;
 }
 
+/* ---------- Neutral, dark ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]):not([data-theme="kidney"]):not([data-theme="stone"]),
+  [data-theme="neutral"]:not([data-mode="light"]) {
+    --paper: #141413;
+    --surface: #1d1d1c;
+    --line: #313130;
+    --ink: #ececea;
+    --muted: #a4a49f;
+    --brand: #e6e6e2;
+    --brand-ink: #141413;
+    --brand-soft: #272726;
+    --accent: #cbb4a3;
+    --accent-soft: #2a2420;
+    --good-soft: #15251a;
+    --danger-soft: #2e1a17;
+    --warn-soft: #2b2117;
+    --due-later-soft: #242423;
+    --on-due: #141413;
+    --logo-kidney: #b89a86;
+    --logo-shine: #e2d2c6;
+    --logo-cap: #ececea;
+  }
+}
+[data-theme="neutral"][data-mode="dark"],
+:root[data-mode="dark"]:not([data-theme="kidney"]):not([data-theme="stone"]) {
+  --paper: #141413;
+  --surface: #1d1d1c;
+  --line: #313130;
+  --ink: #ececea;
+  --muted: #a4a49f;
+  --brand: #e6e6e2;
+  --brand-ink: #141413;
+  --brand-soft: #272726;
+  --accent: #cbb4a3;
+  --accent-soft: #2a2420;
+  --good-soft: #15251a;
+  --danger-soft: #2e1a17;
+  --warn-soft: #2b2117;
+  --due-later-soft: #242423;
+  --on-due: #141413;
+  --logo-kidney: #b89a86;
+  --logo-shine: #e2d2c6;
+  --logo-cap: #ececea;
+}
+
 /* ---------- Kidney, dark ---------- */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]):not([data-theme="stone"]),
   [data-theme="kidney"]:not([data-mode="light"]) {
     --paper: #17111a;
     --surface: #211924;
@@ -123,8 +191,7 @@
     --logo-cap: #fff4e8;
   }
 }
-[data-theme="kidney"][data-mode="dark"],
-:root[data-mode="dark"]:not([data-theme="stone"]) {
+[data-theme="kidney"][data-mode="dark"] {
   --paper: #17111a;
   --surface: #211924;
   --line: #382c3a;

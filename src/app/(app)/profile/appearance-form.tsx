@@ -30,7 +30,7 @@ export function AppearanceForm({ theme: initialTheme, colorMode: initialMode }: 
     <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
       <fieldset>
         <legend className="text-sm font-semibold">Theme</legend>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
           {THEMES.map((t) => (
             <label key={t} className="cursor-pointer">
               <input type="radio" name="theme" value={t} checked={theme === t} onChange={() => choose({ theme: t })} className="peer sr-only" />
