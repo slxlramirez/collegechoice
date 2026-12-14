@@ -60,9 +60,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
-      <footer className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pb-8 text-xs text-muted sm:px-6">
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-8 text-xs text-muted sm:px-6">
         <span>Keep Your Kidneys · close the gap, keep both</span>
         <span className="flex gap-4">
+          <Link href="/workflow" className="hover:text-ink">
+            Workflow
+          </Link>
           <Link href="/terms" className="hover:text-ink">
             Terms
           </Link>
