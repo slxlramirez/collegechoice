@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
 import { TaskItem } from "@/components/plan";
-import { loadSchoolRows } from "@/lib/school-data";
+import { loadSchoolBadges, loadSchoolRows } from "@/lib/school-data";
 import { money } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
@@ -65,16 +65,15 @@ const STEPS: Step[] = [
 export default async function HomePage() {
   const user = await requireUser();
   const db = await getDb();
-  const [members, openTasks, schools] = await Promise.all([
+  const [members, openTasks] = await Promise.all([
     db.query.users.findMany({ where: eq(schema.users.householdId, user.householdId) }),
     db.query.tasks.findMany({
       where: and(eq(schema.tasks.householdId, user.householdId), eq(schema.tasks.done, false)),
       orderBy: [sql`${schema.tasks.dueDate} asc nulls last`, asc(schema.tasks.createdAt)],
       limit: 6,
     }),
-    db.query.schools.findMany({ where: eq(schema.schools.householdId, user.householdId) }),
   ]);
-  const schoolOf = new Map(schools.map((s) => [s.id, { id: s.id, name: s.name }]));
+  const schoolOf = await loadSchoolBadges(user.householdId);
   const student = user.role === "student" ? user : await householdStudent(user.householdId);
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
   // a student's first visit goes straight to the walkthrough

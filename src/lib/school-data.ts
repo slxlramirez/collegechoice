@@ -107,3 +107,20 @@ export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> 
     };
   });
 }
+
+export type SchoolBadge = { id: string; name: string; image: "icon" | "logo" | null };
+
+/** id → name and which image to show, for labeling to-dos and scholarships with their school. */
+export async function loadSchoolBadges(householdId: string): Promise<Map<string, SchoolBadge>> {
+  const db = await getDb();
+  const [schools, images] = await Promise.all([
+    db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId), orderBy: [asc(schema.schools.name)] }),
+    db.select({ schoolId: schema.schoolImages.schoolId, kind: schema.schoolImages.kind }).from(schema.schoolImages),
+  ]);
+  return new Map(
+    schools.map((s) => {
+      const kinds = images.filter((i) => i.schoolId === s.id).map((i) => i.kind);
+      return [s.id, { id: s.id, name: s.name, image: kinds.includes("icon") ? "icon" : kinds.includes("logo") ? "logo" : null }];
+    }),
+  );
+}

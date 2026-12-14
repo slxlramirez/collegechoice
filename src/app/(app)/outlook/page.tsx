@@ -5,23 +5,12 @@ import { requireParent } from "@/lib/auth";
 import { daysFromToday, money, shortDate } from "@/lib/format";
 import { loadSchoolRows, type SchoolRow } from "@/lib/school-data";
 import { Card } from "@/components/ui";
+import { DueChip } from "@/components/brand";
 import { SchoolMark } from "../schools/tabs";
 
 export const metadata = { title: "Aid outlook · College Choice" };
 
 const k = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n / 100) / 10}k`);
-
-/** Days-left chip: red inside a week, amber inside a month. */
-function Due({ date }: { date: string | null }) {
-  if (!date) return null;
-  const d = daysFromToday(date);
-  const tone = d < 0 ? "bg-paper text-muted line-through" : d <= 7 ? "bg-danger-soft text-danger" : d <= 30 ? "bg-accent-soft text-accent" : "bg-paper text-muted";
-  return (
-    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
-      {d < 0 ? "passed" : d === 0 ? "today" : d === 1 ? "tomorrow" : `${d} days`} · {shortDate(date)}
-    </span>
-  );
-}
 
 /**
  * One school's year on a shared scale: aid in hand | aid still possible | gap left.
@@ -86,9 +75,14 @@ export default async function OutlookPage() {
       {/* the three numbers that matter */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Smallest gap now</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">Best realistic gap</p>
           <p className="mt-1 font-display text-3xl tabular-nums">{k(lowest?.s.estimatedGapLow ?? lowest?.row.gap)}<span className="text-base text-muted">/yr</span></p>
-          <p className="mt-1 truncate text-sm text-muted">{lowest?.row.name}</p>
+          <p className="mt-1 truncate text-sm text-muted">
+            {lowest?.row.name}
+            {lowest?.s.estimatedGapLow != null && lowest.row.gap != null && lowest.row.gap !== lowest.s.estimatedGapLow && (
+              <> · {k(lowest.row.gap)} today</>
+            )}
+          </p>
         </Card>
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Biggest lever</p>
@@ -200,7 +194,7 @@ export default async function OutlookPage() {
               <Card key={i} className="!p-4">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold leading-snug">{t.name}</p>
-                  <Due date={t.deadline} />
+                  <DueChip date={t.deadline} />
                 </div>
                 <p className="mt-1.5 text-sm text-muted">{t.why}</p>
               </Card>

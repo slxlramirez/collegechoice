@@ -61,6 +61,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+      <footer className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pb-8 text-xs text-muted sm:px-6">
+        <span>College Choice · close the gap, together</span>
+        <Link href="/brand" className="hover:text-ink">
+          Brand guide
+        </Link>
+      </footer>
     </div>
   );
 }

@@ -33,6 +33,10 @@ Dev sign-in only works when `ENABLE_DEV_LOGIN=true` **and** the app is a non-pro
 
 Schema changes: edit `src/db/schema.ts`, then `npx drizzle-kit generate --name <what-changed>`.
 
+## Brand
+
+The brand guide is [docs/BRAND.md](docs/BRAND.md), with a live version in the app at **/brand** (linked in the footer). Colors are tokens in `src/app/globals.css`, and the shared pieces are in `src/components/brand.tsx`: the logo mark, `PageHeader`, `SectionTitle`, the calendar `DateTile` for to-dos, and `DueChip` for deadlines. Every date takes the urgency colors (overdue red, this week amber, this month navy, later slate) plus words. Use those rather than a hard-coded hex.
+
 ## How sign-in works
 
 - Email-only magic links, with no passwords. Links work once, expire in 30 minutes (invites: 7 days), and only a hash is stored.

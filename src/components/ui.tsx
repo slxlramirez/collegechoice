@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { LogoMark } from "./brand";
 
 export function Card({ className = "", padded = true, ...props }: ComponentProps<"div"> & { padded?: boolean }) {
   return <div className={`rounded-2xl border border-line bg-surface ${padded ? "p-6" : ""} ${className}`} {...props} />;
@@ -61,8 +62,11 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "acce
 
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
-    <span className={`font-display text-xl font-semibold tracking-tight text-ink ${className}`}>
-      College <span className="text-accent">Choice</span>
+    <span className={`inline-flex items-center gap-[0.4em] font-display text-xl font-bold tracking-tight text-ink ${className}`}>
+      <LogoMark className="h-[1.25em] w-[1.25em]" />
+      <span>
+        College <span className="text-accent">Choice</span>
+      </span>
     </span>
   );
 }

@@ -17,6 +17,7 @@ import { deleteAward, researchAgain } from "../actions";
 import { SchoolMark } from "../tabs";
 import { AddAwardForm } from "./award-form";
 import { People } from "./people";
+import { DueChip } from "@/components/brand";
 
 export const metadata = { title: "School · College Choice" };
 
@@ -43,7 +44,7 @@ function Section({ title, children, aside }: { title: string; children: React.Re
   return (
     <Card>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight">{title}</h2>
         {aside}
       </div>
       {children}
@@ -201,7 +202,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                   {p.applicationDeadlines.map((d, i) => (
                     <tr key={i}>
                       <td className="py-2 pr-3 font-medium">{d.round}</td>
-                      <td className="py-2 pr-3 tabular-nums">{d.date ? shortDate(d.date) : "—"}</td>
+                      <td className="py-2 pr-3">{d.date ? <DueChip date={d.date} /> : "—"}</td>
                       <td className="py-2 text-muted">
                         {d.decisionBy && <>Decision by {shortDate(d.decisionBy)}. </>}
                         {d.notes}
