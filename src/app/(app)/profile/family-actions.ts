@@ -22,14 +22,14 @@ export async function saveFamily(_prev: FamilyState, formData: FormData): Promis
     parentColleges: get("parentColleges"),
     parentScholarships: get("parentScholarships"),
     use529PerYear: get("use529PerYear"),
-    share529: formData.get("share529") === "on",
+    shareSupport: formData.get("shareSupport") === "on",
     kidsInCollege: get("kidsInCollege"),
     parentEmployers: get("parentEmployers"),
     affiliations: get("affiliations"),
     notes: get("notes"),
   });
   if (!res.ok) return { status: "error", message: res.error };
-  // the 529 changes the gap on every page
+  // family support changes the gap on every page
   revalidatePath("/", "layout");
   return { status: "saved", message: "Saved. Scholarship matches, the outlook and every gap number use it." };
 }

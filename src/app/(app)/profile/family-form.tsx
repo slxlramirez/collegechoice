@@ -13,10 +13,14 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 export function FamilyForm({ initial, studentName }: { initial: FamilyProfileData; studentName: string | null }) {
   const [state, action, pending] = useActionState<FamilyState, FormData>(saveFamily, { status: "idle" });
-  // live preview of the 529's yearly amount
+  // live preview of family support: the 529's yearly amount plus what the parents plan to pay
   const [balance, setBalance] = useState(initial.savings529 != null ? String(initial.savings529) : "");
   const [perYear, setPerYear] = useState(initial.use529PerYear != null ? String(initial.use529PerYear) : "");
+  const [budget, setBudget] = useState(initial.annualBudget != null ? String(initial.annualBudget) : "");
   const yearly = perYear.trim() ? dollars(perYear) : Math.round(dollars(balance) / 4);
+  const total = yearly + dollars(budget);
+  // shared the 529 alone before family support had its own switch
+  const legacyShare = initial.shareSupport == null && initial.share529 === true;
   const who = studentName ?? "the student";
 
   return (
@@ -44,12 +48,6 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
               <option value="over_250k">Over $250k</option>
               <option value="skip">Rather not say</option>
             </Select>
-          </div>
-          <div>
-            <Label htmlFor="annualBudget">
-              What you plan to pay per year <span className="font-normal text-muted">(from income and other savings, not the 529)</span>
-            </Label>
-            <Input id="annualBudget" name="annualBudget" inputMode="numeric" defaultValue={initial.annualBudget ?? ""} placeholder="25000" />
           </div>
           <div>
             <Label htmlFor="kidsInCollege">Kids in college at the same time</Label>
@@ -98,9 +96,10 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
 
       <section className="space-y-4 rounded-2xl border border-line bg-paper/60 p-5">
         <div>
-          <h3 className="font-display text-xl font-bold">529 college savings</h3>
+          <h3 className="font-display text-xl font-bold">Family support</h3>
           <p className="mt-1 text-sm text-muted">
-            The yearly amount comes off the gap at every school in your view. {who} only sees it if you tick the box below.
+            What you put toward each year: the 529 and what you plan to pay. It comes off the gap at every school in your view. {who} doesn&apos;t
+            see any of it unless you tick the box below.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -126,24 +125,37 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
             />
           </div>
         </div>
+        <div className="sm:max-w-sm">
+          <Label htmlFor="annualBudget">
+            What you plan to pay per year ($) <span className="font-normal text-muted">(from income and other savings, not the 529)</span>
+          </Label>
+          <Input id="annualBudget" name="annualBudget" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="25000" />
+        </div>
         <p className="text-sm">
-          {yearly > 0 ? (
+          {total > 0 ? (
             <>
-              Closes <strong className="tabular-nums text-good">{usd(yearly)}/yr</strong> of the gap
-              {!perYear.trim() && dollars(balance) ? " (balance spread over four years)" : ""}.
+              Closes <strong className="tabular-nums text-good">{usd(total)}/yr</strong> of the gap
+              {yearly > 0 && dollars(budget) > 0 ? ` (${usd(yearly)} from the 529 + ${usd(dollars(budget))} you pay)` : ""}
+              {!perYear.trim() && dollars(balance) ? "; the 529 is spread over four years" : ""}.
             </>
           ) : (
-            <span className="text-muted">Add a balance to see what it covers each year.</span>
+            <span className="text-muted">Add a 529 balance or what you plan to pay to see what it covers each year.</span>
           )}
         </p>
         <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
-          <input type="checkbox" name="share529" defaultChecked={initial.share529 === true} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+          <input type="checkbox" name="shareSupport" defaultChecked={initial.shareSupport === true} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
           <span>
-            <span className="font-medium">Share the 529 with {who}</span>
+            <span className="font-medium">Share family support with {who}</span>
             <span className="block text-muted">
-              Their gap numbers will include the yearly amount, so they see what&apos;s really left to close. They never see the balance,
-              income or anything else on this page.
+              Off by default. When on, their gap numbers and outlook include one combined &ldquo;family covers&rdquo; amount per year, so
+              they see what&apos;s really left to close. They never see the split, the 529 balance, income or anything else on this page.
             </span>
+            {legacyShare && (
+              <span className="mt-1 block text-warn">
+                Right now {who} sees the 529&apos;s yearly amount only (you shared it earlier). Tick to share all family support, or save
+                unticked to stop sharing.
+              </span>
+            )}
           </span>
         </label>
       </section>

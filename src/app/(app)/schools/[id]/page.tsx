@@ -8,7 +8,7 @@ import { researchEnabled } from "@/lib/research";
 import { money, shortDate } from "@/lib/format";
 import { isLegacySchool, looksLikeLegacyAward } from "@/lib/legacy";
 import { getFamilyProfile } from "@/lib/profile";
-import { gapOf, savingsFor } from "@/lib/school-data";
+import { familySupportFor, gapOf } from "@/lib/school-data";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { STATUS_LABELS, STATUS_TONES, displayHost } from "@/lib/schools";
 import { Badge, Card } from "@/components/ui";
@@ -100,9 +100,9 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const need = sum(["need", "work_study"]);
   const loans = sum(["loan"]);
   const coa = p?.facts.costOfAttendance ?? null;
-  const [outside, savings, family] = await Promise.all([
+  const [outside, support, family] = await Promise.all([
     outsideAidPerYear(user.householdId),
-    savingsFor(user.householdId, user),
+    familySupportFor(user.householdId, user),
     getFamilyProfile(user.householdId),
   ]);
   // Legacy: a parent graduated here. Offer the school's legacy award (from research) as aid to add.
@@ -113,8 +113,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const legacyRecorded = awards.some((a) => looksLikeLegacyAward(a.name));
   // four years, counting each award only for the years it pays (a one-time award counts once)
   const aidOverFour = awards.filter((a) => a.kind !== "loan").reduce((t, a) => t + a.annualAmount * Math.min(a.years, 4), 0);
-  const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - (outside + savings.perYear) * 4);
-  const gap = gapOf(coa, merit, need, outside + savings.perYear);
+  const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - (outside + support.perYear) * 4);
+  const gap = gapOf(coa, merit, need, outside + support.perYear);
 
   return (
     <div className="space-y-6">
@@ -300,7 +300,14 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                 <>
                   {money(coa)} cost of attendance − {money(merit)} merit − {money(need)} financial aid
                   {outside > 0 && <> − {money(outside)} outside scholarships</>}
-                  {savings.perYear > 0 && <> − {money(savings.perYear)} from the {savings.planName || "529"}</>}
+                  {support.itemized ? (
+                    <>
+                      {support.from529 > 0 && <> − {money(support.from529)} from the {support.planName || "529"}</>}
+                      {support.planned > 0 && <> − {money(support.planned)} you plan to pay</>}
+                    </>
+                  ) : (
+                    support.perYear > 0 && <> − {money(support.perYear)} family support</>
+                  )}
                   {gapOverFour != null && <> · about {money(gapOverFour)} over four years</>}
                 </>
               ) : (

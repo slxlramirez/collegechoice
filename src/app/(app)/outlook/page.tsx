@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { requireParent } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
+import { householdStudent } from "@/lib/profile";
 import { daysFromToday, money, shortDate } from "@/lib/format";
-import { loadSchoolRows, type SchoolRow } from "@/lib/school-data";
+import { familySupportFor, loadSchoolRows, type SchoolRow } from "@/lib/school-data";
 import { Card } from "@/components/ui";
 import { DueChip, DueText, PageHeader } from "@/components/brand";
 import { URGENCY_STYLE, urgencyOf } from "@/lib/urgency";
@@ -19,7 +20,7 @@ export const metadata = { title: "Aid outlook · College Choice" };
 const k = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n / 100) / 10}k`);
 
 /**
- * One school's year on a shared scale: aid in hand | the 529 | aid still possible | gap left.
+ * One school's year on a shared scale: aid in hand | family support | aid still possible | gap left.
  * Fills are separated by a 2px surface gap; the hatched segment is "possible", not promised.
  */
 function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null; high: number | null; scale: number }) {
@@ -28,16 +29,16 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
   const gapHigh = high ?? row.gap ?? Math.max(0, cost - aid);
   const gapLow = Math.min(low ?? gapHigh, gapHigh);
   const possible = Math.max(0, gapHigh - gapLow);
-  const savings = Math.min(row.savings, Math.max(0, cost - aid));
+  const family = Math.min(row.support, Math.max(0, cost - aid));
   const pct = (n: number) => `${(n / scale) * 100}%`;
   return (
     <div
       className="flex h-3.5 w-full gap-[2px]"
       role="img"
-      aria-label={`${row.name}: ${money(aid)} aid in hand${savings ? `, ${money(savings)} from the 529` : ""}, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}
+      aria-label={`${row.name}: ${money(aid)} aid in hand${family ? `, ${money(family)} family support` : ""}, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}
     >
       {aid > 0 && <div className="h-full rounded-l-[4px] bg-good" style={{ width: pct(aid) }} title={`Aid in hand: ${money(aid)}/yr`} />}
-      {savings > 0 && <div className={`h-full bg-brand/60 ${aid > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(savings) }} title={`From the 529: ${money(savings)}/yr`} />}
+      {family > 0 && <div className={`h-full bg-brand/60 ${aid > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(family) }} title={`Family support: ${money(family)}/yr`} />}
       {possible > 0 && (
         <div
           className="h-full border border-good/60"
@@ -45,37 +46,47 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
           title={`Still possible: up to ${money(possible)}/yr`}
         />
       )}
-      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || savings > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
+      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || family > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
     </div>
   );
 }
 
-// Parents only: it reasons about family income and budget.
+// Parents and the student. The parts written about family income (the short version, need-based
+// aid) are parents only, and family support counts in the student's numbers only when a parent
+// shares it (see familySupportFor).
 export default async function OutlookPage() {
-  const me = await requireParent();
+  const me = await requireUser();
+  const isParent = me.role === "parent";
   const db = await getDb();
-  const [latest, rows] = await Promise.all([
+  const [latest, rows, support, student] = await Promise.all([
     db.query.recommendations.findFirst({ where: eq(schema.recommendations.householdId, me.householdId), orderBy: [desc(schema.recommendations.createdAt)] }),
     loadSchoolRows(me.householdId, me),
+    familySupportFor(me.householdId, me),
+    isParent ? householdStudent(me.householdId) : null,
   ]);
+  const who = { isParent, studentFirst: student?.name.split(" ")[0] || "the student", shared: support.shared };
 
   if (!latest) {
     return (
       <div className="space-y-6">
-        <Header />
-        <Card className="text-muted">The first outlook is written once the student profile and your family profile are in.</Card>
+        <Header who={who} />
+        <Card className="text-muted">
+          {isParent
+            ? "The first outlook is written once the student profile and your family profile are in."
+            : "Your first outlook is written once your profile and your parents' profile are in."}
+        </Card>
       </div>
     );
   }
 
   const o = latest.data;
   const byName = new Map(rows.map((r) => [r.name.toLowerCase(), r]));
-  // The outlook's estimates count aid only; take the family 529 off them too, like every other gap.
+  // The outlook's estimates count aid only; take family support off them too, like every other gap.
   const less = (n: number | null, by: number) => (n == null ? null : Math.max(0, n - by));
   const schools = o.schools
     .map((s) => ({ s, row: byName.get(s.school.toLowerCase()) }))
     .filter((x): x is { s: (typeof o.schools)[number]; row: SchoolRow } => !!x.row)
-    .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.savings), estimatedGapHigh: less(s.estimatedGapHigh, row.savings) } }))
+    .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.support), estimatedGapHigh: less(s.estimatedGapHigh, row.support) } }))
     .sort((a, b) => (a.s.estimatedGapLow ?? a.row.gap ?? 1e9) - (b.s.estimatedGapLow ?? b.row.gap ?? 1e9));
   const scale = Math.max(...schools.map((x) => x.row.costOfAttendance ?? 0), 1);
   const lowest = schools[0];
@@ -85,7 +96,7 @@ export default async function OutlookPage() {
 
   return (
     <div className="space-y-8">
-      <Header written={written} />
+      <Header written={written} who={who} />
 
       {/* the three numbers that matter */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -121,13 +132,17 @@ export default async function OutlookPage() {
         </Card>
       </div>
 
-      <details className="group rounded-2xl border border-line bg-surface px-6 py-4">
-        <summary className="cursor-pointer list-none text-sm">
-          <span className="font-semibold">The short version</span>
-          <span className="ml-2 text-muted group-open:hidden">{o.summary.split(". ")[0]}.</span>
-        </summary>
-        <p className="mt-2 leading-relaxed text-muted">{o.summary}</p>
-      </details>
+      {/* written with family income in mind: parents only */}
+      {isParent && (
+        <details className="group rounded-2xl border border-line bg-surface px-6 py-4">
+          <summary className="cursor-pointer list-none text-sm">
+            <span className="font-semibold">The short version</span>
+            <span className="ml-2 text-muted group-open:hidden">{o.summary.split(". ")[0]}.</span>
+            <span className="ml-2 text-xs text-muted">· Parents only</span>
+          </summary>
+          <p className="mt-2 leading-relaxed text-muted">{o.summary}</p>
+        </details>
+      )}
 
       {/* comparison: every school on one scale */}
       <section>
@@ -135,7 +150,7 @@ export default async function OutlookPage() {
           <h2 className="font-display text-2xl font-bold tracking-tight">The gap, school by school</h2>
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-good" />Aid in hand</span>
-            {rows[0]?.savings ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />529</span> : null}
+            {rows[0]?.support ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />Family support</span> : null}
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-4 rounded-sm border border-good/60" style={{ background: "repeating-linear-gradient(135deg, var(--good-soft) 0 3px, transparent 3px 6px)" }} />
               Still possible
@@ -170,7 +185,7 @@ export default async function OutlookPage() {
         schools={schools.map(({ s, row }) => ({
           id: row.id,
           name: row.name.replace(/^The /, ""),
-          detail: <SchoolDetail s={s} row={row} scale={scale} />,
+          detail: <SchoolDetail s={s} row={row} scale={scale} isParent={isParent} />,
         }))}
       />
 
@@ -222,7 +237,7 @@ const range = (low: number | null, high: number | null) =>
   low != null && high != null && low !== high ? `${k(low)}–${k(high)}` : k(low ?? high);
 
 /** What the drawer shows for one school: the numbers, why, and what to do. */
-function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; scale: number }) {
+function SchoolDetail({ s, row, scale, isParent }: { s: SchoolOutlook; row: SchoolRow; scale: number; isParent: boolean }) {
   const aid = row.merit + row.needAid;
   const stat = (label: string, value: string, tone = "") => (
     <div className="rounded-xl bg-paper px-3 py-2.5">
@@ -251,7 +266,7 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
         </div>
         <GapBar row={row} low={s.estimatedGapLow} high={s.estimatedGapHigh} scale={scale} />
         <p className="text-xs text-muted">
-          Gap left: {range(s.estimatedGapLow, row.gap)}/yr{row.savings ? <>, after {money(row.savings)}/yr from the 529</> : null}. The hatched part is aid
+          Gap left: {range(s.estimatedGapLow, row.gap)}/yr{row.support ? <>, after {money(row.support)}/yr of family support</> : null}. The hatched part is aid
           that&apos;s possible, not promised.
         </p>
       </div>
@@ -261,15 +276,18 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
         <p className="mt-1.5 leading-relaxed">{s.outlook}</p>
       </section>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className={`grid gap-2 ${isParent ? "sm:grid-cols-2" : ""}`}>
         <div className="rounded-xl bg-good-soft/60 p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-good">More merit</p>
           <p className="mt-1 text-sm">{s.likelyMoreMerit}</p>
         </div>
-        <div className="rounded-xl bg-paper p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Need-based</p>
-          <p className="mt-1 text-sm">{s.needAidOutlook}</p>
-        </div>
+        {/* reasons from the family's income band: parents only */}
+        {isParent && (
+          <div className="rounded-xl bg-paper p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Need-based · parents only</p>
+            <p className="mt-1 text-sm">{s.needAidOutlook}</p>
+          </div>
+        )}
       </div>
 
       {s.actions.length > 0 && (
@@ -289,15 +307,24 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
   );
 }
 
-function Header({ written }: { written?: string }) {
+type Who = { isParent: boolean; studentFirst: string; shared: boolean };
+
+function Header({ written, who }: { written?: string; who: Who }) {
   return (
     <PageHeader
-      eyebrow="Parents only"
+      eyebrow={who.isParent ? `Shared with ${who.studentFirst}` : "Paying for college"}
       title="Aid outlook"
       lede={
         <>
           What each school will likely end up costing, what&apos;s still possible, and the moves that close the gap fastest.
           {written && <> Updated {written}.</>}
+          {who.isParent && (
+            <>
+              {" "}
+              {who.studentFirst} sees this page too, without the parts marked parents only
+              {who.shared ? " and with family support as one combined number." : " and without family support (share it from your profile)."}
+            </>
+          )}
         </>
       }
     />

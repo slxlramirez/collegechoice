@@ -14,7 +14,7 @@ type PacketFile = { id: string; filename: string; docType: string; size: number 
 const STEPS: { key: StepKey; emoji: string; title: string; blurb: string }[] = [
   { key: "family", emoji: "👪", title: "Your family", blurb: "A minute. Residency and who's in college at once change what aid and scholarships you qualify for." },
   { key: "money", emoji: "💵", title: "Money basics", blurb: "Rough is fine. This tunes need-aid estimates and which scholarships are worth the essay." },
-  { key: "savings", emoji: "🐷", title: "Savings", blurb: "The 529's yearly amount comes off the gap at every school, in your view." },
+  { key: "savings", emoji: "🐷", title: "Savings", blurb: "The 529 and what you plan to pay come off the gap at every school, in your view." },
   { key: "connections", emoji: "🎓", title: "Connections", blurb: "Your colleges, scholarships you won, and groups you belong to. Each one can unlock money." },
   { key: "story", emoji: "🤝", title: "Your story (optional)", blurb: "If something has limited what your family earns, aid offices can take it into account. Only parents ever see this." },
   { key: "review", emoji: "✅", title: "All set", blurb: "Here's what the app does with it." },
@@ -165,7 +165,8 @@ export function ParentWizard({
       case "money":
         return { family: pick("incomeBand", "aidPreference", "annualBudget", "parentEmployers") };
       case "savings":
-        return { family: { ...pick("savings529", "plan529Name", "use529PerYear", "otherCollegeSavings"), share529: data.share529 === true } };
+        // send the switch only once it's been set, so an earlier 529-only share isn't silently undone
+        return { family: { ...pick("savings529", "plan529Name", "use529PerYear", "otherCollegeSavings"), ...(data.shareSupport != null ? { shareSupport: data.shareSupport } : {}) } };
       case "connections":
         return { family: pick("parentColleges", "parentScholarships", "affiliations") };
       case "story": {
@@ -271,7 +272,7 @@ export function ParentWizard({
                 <option value="need_first">Need-based first</option>
               </Select>
             </Field>
-            <Field label="What you can pay per year" hint="(income and other savings, not the 529)">
+            <Field label="What you can pay per year" hint="(income and other savings, not the 529; it closes the gap)">
               <Input {...txt("annualBudget")} inputMode="numeric" placeholder="25000" />
             </Field>
             <Field label="Parents' employers" hint="(many give scholarships)">
@@ -294,10 +295,13 @@ export function ParentWizard({
               </Field>
             </div>
             <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm">
-              <input type="checkbox" checked={data.share529 === true} onChange={(e) => set("share529", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+              <input type="checkbox" checked={data.shareSupport === true} onChange={(e) => set("shareSupport", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
               <span>
-                <span className="font-medium">Share the 529 with {kid}</span>
-                <span className="block text-muted">Their gap numbers include the yearly amount. They never see the balance or anything else here.</span>
+                <span className="font-medium">Share family support with {kid}</span>
+                <span className="block text-muted">
+                  Off by default. When on, their gap numbers and outlook include one combined amount: the 529 plus what you plan to pay. They
+                  never see the split, the balance or anything else here.
+                </span>
               </span>
             </label>
             <Field label="Other savings set aside for college ($)" hint="(outside the 529)">
@@ -411,9 +415,9 @@ export function ParentWizard({
             <ul className="space-y-2">
               <li>
                 <strong>The gap:</strong>{" "}
-                {data.savings529 || data.use529PerYear
-                  ? `every school's gap now counts the 529${data.share529 ? `, and ${kid} sees it too` : " (in your view)"}.`
-                  : "add a 529 any time and it comes off every gap."}
+                {data.savings529 || data.use529PerYear || data.annualBudget
+                  ? `every school's gap now counts family support (the 529 and what you plan to pay)${data.shareSupport ? `, and ${kid} sees it as one combined amount` : `, in your view only; ${kid} doesn't see it`}.`
+                  : "add a 529 or what you plan to pay any time and it comes off every gap."}
               </li>
               <li>
                 <strong>Legacy:</strong> {data.parentColleges ? `schools matching ${data.parentColleges} get a Legacy flag and their legacy award.` : "no parent colleges listed."}

@@ -22,9 +22,10 @@ export type SchoolRow = {
   merit: number; // known merit aid, $/yr
   needAid: number; // known need-based grants + work-study, $/yr
   costOfAttendance: number | null;
-  savings: number; // the family 529's yearly amount, when this viewer may see it (else 0)
+  support: number; // family support per year (529 + planned payment), when this viewer may see it (else 0)
+  afterAid: number | null; // the gap before family support: cost minus aid and outside scholarships
   legacy: boolean; // a parent graduated from here (family profile); everyone sees it
-  gap: number | null; // what's left per year after merit, financial aid, outside scholarships and the 529: the number to close
+  gap: number | null; // what's left per year after merit, financial aid, outside scholarships and family support: the number to close
   nextDeadline: { date: string; title: string } | null;
   researchStatus: string | null;
 };
@@ -32,37 +33,53 @@ export type SchoolRow = {
 /**
  * The gap: published cost of attendance per year minus known merit aid and financial aid
  * (need-based grants + work-study), minus outside scholarships already won (they go with him to
- * any school), minus what the family 529 covers each year (pass it in `outside` too; see
- * savingsFor). Loans don't close it; they're money the family pays back.
+ * any school), minus family support each year: the 529 plus what the parents plan to pay (pass it
+ * in `outside` too; see familySupportFor). Loans don't close it; they're money the family pays back.
  * Null when the cost isn't known yet.
  */
 export function gapOf(cost: number | null, merit: number, needAid: number, outside = 0): number | null {
   return cost == null ? null : Math.max(0, cost - merit - needAid - outside);
 }
 
-export type Savings = { perYear: number; planName: string; shared: boolean; balance: number };
-
 /**
- * The family 529 as this viewer sees it. Parents always see it; the student sees it (folded into
- * their gap numbers) only when a parent has ticked "share with the student". Otherwise perYear is 0.
+ * Family support: what the parents put toward each year, the 529's yearly amount plus what they
+ * plan to pay from income and other savings (annualBudget). It closes the gap like aid does.
+ *
+ * Parents always see it, itemized. The student sees it only when a parent ticks "share family
+ * support", and then only as one combined yearly number (from529, planned, plan name and balance
+ * stay 0/blank). Families who shared the 529 before shareSupport existed keep sharing just the 529
+ * until they save the switch; the planned payment needs its own yes.
  */
-export async function savingsFor(householdId: string, viewer: { role: string }): Promise<Savings> {
-  return savingsFrom(await getFamilyProfile(householdId), viewer);
+export type FamilySupport = {
+  perYear: number; // what comes off every gap for this viewer (0 when not theirs to see)
+  from529: number; // parents only
+  planned: number; // parents only: what they plan to pay per year from income and other savings
+  planName: string; // parents only
+  balance: number; // parents only: the 529 balance
+  shared: boolean; // a parent shares family support with the student
+  itemized: boolean; // this viewer may see the parts (parents)
+};
+
+export async function familySupportFor(householdId: string, viewer: { role: string }): Promise<FamilySupport> {
+  return supportFrom(await getFamilyProfile(householdId), viewer);
 }
 
-function savingsFrom(f: FamilyProfileData, viewer: { role: string }): Savings {
-  const shared = f.share529 === true;
-  const visible = viewer.role === "parent" || shared;
-  const parent = viewer.role === "parent";
-  // a shared 529 gives the student its yearly amount only; the plan and balance stay with the parents
-  return { perYear: visible ? perYear529(f) : 0, planName: parent ? (f.plan529Name ?? "") : "", shared, balance: parent ? (f.savings529 ?? 0) : 0 };
+function supportFrom(f: FamilyProfileData, viewer: { role: string }): FamilySupport {
+  const from529 = perYear529(f);
+  const planned = Math.round(f.annualBudget ?? 0);
+  const shared = f.shareSupport === true;
+  if (viewer.role === "parent") {
+    return { perYear: from529 + planned, from529, planned, planName: f.plan529Name ?? "", balance: f.savings529 ?? 0, shared, itemized: true };
+  }
+  const visible = ((f.shareSupport ?? f.share529) === true ? from529 : 0) + (shared ? planned : 0);
+  return { perYear: visible, from529: 0, planned: 0, planName: "", balance: 0, shared, itemized: false };
 }
 
-/** Everything the schools table and map need, in one pass. The 529 counts only if this viewer may see it. */
+/** Everything the schools table and map need, in one pass. Family support counts only if this viewer may see it. */
 export async function loadSchoolRows(householdId: string, viewer: { role: string }): Promise<SchoolRow[]> {
   const db = await getDb();
   const [outside, family] = await Promise.all([outsideAidPerYear(householdId), getFamilyProfile(householdId)]);
-  const savings = savingsFrom(family, viewer).perYear;
+  const support = supportFrom(family, viewer).perYear;
   const [schools, images, aid, deadlines] = await Promise.all([
     db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId), orderBy: [asc(schema.schools.name)] }),
     db
@@ -126,9 +143,10 @@ export async function loadSchoolRows(householdId: string, viewer: { role: string
       merit: a?.merit ?? 0,
       needAid: a?.need ?? 0,
       costOfAttendance: s.profile?.facts.costOfAttendance ?? null,
-      savings,
+      support,
+      afterAid: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside),
       legacy: isLegacySchool(s.name, family.parentColleges),
-      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside + savings),
+      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside + support),
       nextDeadline: d ? { date: d.date, title: nextTitles.get(s.id) ?? "" } : null,
       researchStatus: s.researchStatus,
     };

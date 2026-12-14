@@ -17,7 +17,7 @@ const STATUS_STYLE: Record<SchoolStatus, string> = {
   applied: "bg-accent-soft text-accent",
   admitted: "bg-good-soft text-good font-semibold",
   committed: "bg-good text-surface font-semibold",
-  waitlisted: "bg-accent-soft text-accent",
+  waitlisted: "bg-warn-soft text-warn",
   denied: "bg-danger-soft text-danger",
 };
 
@@ -213,7 +213,7 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
         <strong className="text-ink">Gap</strong> is what&apos;s left to close each year: the published cost of attendance minus
         merit aid and financial aid. Aid comes from award letters (entered on a school&apos;s page or forwarded to the Inbox).
         Financial aid counts need-based grants and work-study; loans don&apos;t close the gap.
-        {rows[0]?.savings ? <> It also subtracts {money(rows[0].savings)}/yr from the family 529.</> : null}
+        {rows[0]?.support ? <> It also subtracts {money(rows[0].support)}/yr of family support.</> : null}
       </p>
     </div>
   );

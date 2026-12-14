@@ -93,8 +93,8 @@ export const CoachReadSchema = z.object({
 });
 export type CoachRead = z.infer<typeof CoachReadSchema>;
 
-// Parent-only family profile (the parent's Profile page). Never shown to students, except the
-// 529's yearly amount in their gap numbers when a parent ticks share529.
+// Parent-only family profile (the parent's Profile page). Never shown to students, except one
+// combined "family covers" yearly amount in their gap numbers when a parent ticks shareSupport.
 export const AID_PREFERENCES = ["merit_first", "both", "need_first"] as const;
 export const INCOME_BANDS = ["under_60k", "60_100k", "100_150k", "150_250k", "over_250k", "skip"] as const;
 export const FamilyProfileSchema = z.object({
@@ -104,7 +104,8 @@ export const FamilyProfileSchema = z.object({
   savings529: num(0, 5_000_000), // 529 balance today, $
   plan529Name: str(120), // e.g. "Texas College Savings Plan"
   use529PerYear: num(0, 500_000), // what to draw each year; blank = balance ÷ 4
-  share529: z.boolean().optional(), // include it in the student's gap numbers
+  share529: z.boolean().optional(), // legacy: shared the 529 only (before shareSupport); still honored for the 529 part
+  shareSupport: z.boolean().optional(), // include family support (529 + annualBudget) in the student's numbers
   kidsInCollege: num(1, 10),
   parentsInHousehold: z.enum(["two", "one", "other"]).optional(),
   texasYears: num(0, 100), // years lived in Texas (Baumberger and in-state tuition ask)
