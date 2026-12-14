@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireParent } from "@/lib/auth";
@@ -6,7 +7,11 @@ import { daysFromToday, money, shortDate } from "@/lib/format";
 import { loadSchoolRows, type SchoolRow } from "@/lib/school-data";
 import { Card } from "@/components/ui";
 import { DueChip } from "@/components/brand";
+import type { Recommendations } from "@/lib/recommendations-schema";
 import { SchoolMark } from "../schools/tabs";
+import { SchoolDrawer } from "./school-drawer";
+
+type SchoolOutlook = Recommendations["schools"][number];
 
 export const metadata = { title: "Aid outlook · College Choice" };
 
@@ -74,7 +79,7 @@ export default async function OutlookPage() {
 
       {/* the three numbers that matter */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
+        <HeadlineCard to={lowest?.row.id}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Best realistic gap</p>
           <p className="mt-1 font-display text-3xl tabular-nums">{k(lowest?.s.estimatedGapLow ?? lowest?.row.gap)}<span className="text-base text-muted">/yr</span></p>
           <p className="mt-1 truncate text-sm text-muted">
@@ -83,14 +88,14 @@ export default async function OutlookPage() {
               <> · {k(lowest.row.gap)} today</>
             )}
           </p>
-        </Card>
-        <Card>
+        </HeadlineCard>
+        <HeadlineCard to={lever?.row.id}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Biggest lever</p>
           <p className="mt-1 font-display text-3xl tabular-nums">
             −{k((lever?.s.estimatedGapHigh ?? 0) - (lever?.s.estimatedGapLow ?? 0))}<span className="text-base text-muted">/yr</span>
           </p>
           <p className="mt-1 truncate text-sm text-muted">{lever?.row.name}: {lever?.s.actions[0]}</p>
-        </Card>
+        </HeadlineCard>
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Next scholarship deadline</p>
           {nextDeadline ? (
@@ -127,7 +132,7 @@ export default async function OutlookPage() {
         </div>
         <Card padded={false} className="divide-y divide-line">
           {schools.map(({ s, row }) => (
-            <a key={row.id} href={`#s-${row.id}`} className="grid items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-paper/60 sm:grid-cols-[14rem_1fr_9.5rem]">
+            <a key={row.id} href={`#s-${row.id}`} aria-label={`${row.name}: open the outlook`} className="group grid items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-paper/60 sm:grid-cols-[14rem_1fr_9.5rem_1rem]">
               <span className="flex min-w-0 items-center gap-3">
                 <SchoolMark id={row.id} name={row.name} image={row.image} size={28} />
                 <span className="truncate text-sm font-medium">{row.name.replace(/^The /, "").replace(/ \(UTSA\)$/, "")}</span>
@@ -139,52 +144,22 @@ export default async function OutlookPage() {
                   : k(s.estimatedGapLow ?? s.estimatedGapHigh ?? row.gap)}
                 <span className="font-normal text-muted">/yr</span>
               </span>
+              <span aria-hidden className="hidden text-muted transition group-hover:translate-x-0.5 group-hover:text-brand sm:block">›</span>
             </a>
           ))}
         </Card>
-        <p className="mt-2 text-xs text-muted">Bars share one scale: the whole bar is the yearly cost of attendance. Hover a segment for the amount.</p>
+        <p className="mt-2 text-xs text-muted">
+          Bars share one scale: the whole bar is the yearly cost of attendance. Click a school for why, and what to do next.
+        </p>
       </section>
 
-      {/* per-school detail */}
-      <section className="grid gap-4 lg:grid-cols-2">
-        {schools.map(({ s, row }) => (
-          <Card key={row.id} id={`s-${row.id}`} className="scroll-mt-24 space-y-4">
-            <div className="flex items-start gap-3">
-              <SchoolMark id={row.id} name={row.name} image={row.image} size={40} />
-              <div className="min-w-0 flex-1">
-                <Link href={`/schools/${row.id}`} className="font-semibold hover:text-brand">{row.name}</Link>
-                <p className="text-sm text-muted">
-                  Cost {k(row.costOfAttendance)} · aid {k(row.merit + row.needAid)} · gap{" "}
-                  <strong className="text-ink">
-                    {s.estimatedGapLow !== s.estimatedGapHigh ? `${k(s.estimatedGapLow)}–${k(s.estimatedGapHigh)}` : k(s.estimatedGapHigh)}
-                  </strong>
-                </p>
-              </div>
-            </div>
-            <p className="text-sm leading-relaxed">{s.outlook}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl bg-good-soft/60 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-good">More merit</p>
-                <p className="mt-1 text-sm">{s.likelyMoreMerit}</p>
-              </div>
-              <div className="rounded-xl bg-paper p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Need-based</p>
-                <p className="mt-1 text-sm">{s.needAidOutlook}</p>
-              </div>
-            </div>
-            {s.actions.length > 0 && (
-              <ol className="space-y-1.5">
-                {s.actions.map((a, i) => (
-                  <li key={i} className="flex gap-2.5 text-sm">
-                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i === 0 ? "bg-brand text-brand-ink" : "bg-paper text-muted"}`}>{i + 1}</span>
-                    <span className={i === 0 ? "font-medium" : ""}>{a}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
-        ))}
-      </section>
+      <SchoolDrawer
+        schools={schools.map(({ s, row }) => ({
+          id: row.id,
+          name: row.name.replace(/^The /, ""),
+          detail: <SchoolDetail s={s} row={row} scale={scale} />,
+        }))}
+      />
 
       <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div>
@@ -216,6 +191,84 @@ export default async function OutlookPage() {
           </Card>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** A headline number that opens its school's drawer. */
+function HeadlineCard({ to, children }: { to: string | undefined; children: ReactNode }) {
+  if (!to) return <Card>{children}</Card>;
+  return (
+    <a href={`#s-${to}`} className="group block rounded-2xl border border-line bg-surface p-6 transition hover:border-brand/40 hover:shadow-sm">
+      {children}
+    </a>
+  );
+}
+
+const range = (low: number | null, high: number | null) =>
+  low != null && high != null && low !== high ? `${k(low)}–${k(high)}` : k(low ?? high);
+
+/** What the drawer shows for one school: the numbers, why, and what to do. */
+function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; scale: number }) {
+  const aid = row.merit + row.needAid;
+  const stat = (label: string, value: string, tone = "") => (
+    <div className="rounded-xl bg-paper px-3 py-2.5">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted">{label}</p>
+      <p className={`mt-0.5 font-display text-xl tabular-nums ${tone}`}>{value}</p>
+    </div>
+  );
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <SchoolMark id={row.id} name={row.name} image={row.image} size={48} />
+        <div className="min-w-0">
+          <h2 className="font-display text-2xl leading-tight">{row.name}</h2>
+          <Link href={`/schools/${row.id}`} className="text-sm font-medium text-brand hover:underline">
+            School page →
+          </Link>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {stat("Cost / yr", k(row.costOfAttendance))}
+          {stat("Aid in hand", k(aid), "text-good")}
+          {stat("Gap today", k(row.gap))}
+          {stat("Best realistic", k(s.estimatedGapLow ?? row.gap), "text-brand")}
+        </div>
+        <GapBar row={row} low={s.estimatedGapLow} high={s.estimatedGapHigh} scale={scale} />
+        <p className="text-xs text-muted">Gap left: {range(s.estimatedGapLow, row.gap)}/yr. The hatched part is aid that&apos;s possible, not promised.</p>
+      </div>
+
+      <section>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">The outlook</h3>
+        <p className="mt-1.5 leading-relaxed">{s.outlook}</p>
+      </section>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl bg-good-soft/60 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-good">More merit</p>
+          <p className="mt-1 text-sm">{s.likelyMoreMerit}</p>
+        </div>
+        <div className="rounded-xl bg-paper p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Need-based</p>
+          <p className="mt-1 text-sm">{s.needAidOutlook}</p>
+        </div>
+      </div>
+
+      {s.actions.length > 0 && (
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">What to do</h3>
+          <ol className="mt-2 space-y-2">
+            {s.actions.map((a, i) => (
+              <li key={i} className="flex gap-2.5 text-sm">
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i === 0 ? "bg-brand text-brand-ink" : "bg-paper text-muted"}`}>{i + 1}</span>
+                <span className={i === 0 ? "font-medium" : ""}>{a}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }
