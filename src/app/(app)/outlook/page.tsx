@@ -18,7 +18,7 @@ export const metadata = { title: "Aid outlook · College Choice" };
 const k = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n / 100) / 10}k`);
 
 /**
- * One school's year on a shared scale: aid in hand | aid still possible | gap left.
+ * One school's year on a shared scale: aid in hand | the 529 | aid still possible | gap left.
  * Fills are separated by a 2px surface gap; the hatched segment is "possible", not promised.
  */
 function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null; high: number | null; scale: number }) {
@@ -27,10 +27,16 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
   const gapHigh = high ?? row.gap ?? Math.max(0, cost - aid);
   const gapLow = Math.min(low ?? gapHigh, gapHigh);
   const possible = Math.max(0, gapHigh - gapLow);
+  const savings = Math.min(row.savings, Math.max(0, cost - aid));
   const pct = (n: number) => `${(n / scale) * 100}%`;
   return (
-    <div className="flex h-3.5 w-full gap-[2px]" role="img" aria-label={`${row.name}: ${money(aid)} aid in hand, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}>
+    <div
+      className="flex h-3.5 w-full gap-[2px]"
+      role="img"
+      aria-label={`${row.name}: ${money(aid)} aid in hand${savings ? `, ${money(savings)} from the 529` : ""}, up to ${money(possible)} more possible, ${money(gapLow)} to ${money(gapHigh)} left per year`}
+    >
       {aid > 0 && <div className="h-full rounded-l-[4px] bg-good" style={{ width: pct(aid) }} title={`Aid in hand: ${money(aid)}/yr`} />}
+      {savings > 0 && <div className={`h-full bg-brand/60 ${aid > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(savings) }} title={`From the 529: ${money(savings)}/yr`} />}
       {possible > 0 && (
         <div
           className="h-full border border-good/60"
@@ -38,7 +44,7 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
           title={`Still possible: up to ${money(possible)}/yr`}
         />
       )}
-      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
+      <div className={`h-full rounded-r-[4px] bg-ink/25 ${aid > 0 || savings > 0 || possible > 0 ? "" : "rounded-l-[4px]"}`} style={{ width: pct(gapLow) }} title={`Gap left: ${money(gapLow)}${gapLow !== gapHigh ? `–${money(gapHigh)}` : ""}/yr`} />
     </div>
   );
 }
@@ -49,7 +55,7 @@ export default async function OutlookPage() {
   const db = await getDb();
   const [latest, rows] = await Promise.all([
     db.query.recommendations.findFirst({ where: eq(schema.recommendations.householdId, me.householdId), orderBy: [desc(schema.recommendations.createdAt)] }),
-    loadSchoolRows(me.householdId),
+    loadSchoolRows(me.householdId, me),
   ]);
 
   if (!latest) {
@@ -63,9 +69,12 @@ export default async function OutlookPage() {
 
   const o = latest.data;
   const byName = new Map(rows.map((r) => [r.name.toLowerCase(), r]));
+  // The outlook's estimates count aid only; take the family 529 off them too, like every other gap.
+  const less = (n: number | null, by: number) => (n == null ? null : Math.max(0, n - by));
   const schools = o.schools
     .map((s) => ({ s, row: byName.get(s.school.toLowerCase()) }))
     .filter((x): x is { s: (typeof o.schools)[number]; row: SchoolRow } => !!x.row)
+    .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.savings), estimatedGapHigh: less(s.estimatedGapHigh, row.savings) } }))
     .sort((a, b) => (a.s.estimatedGapLow ?? a.row.gap ?? 1e9) - (b.s.estimatedGapLow ?? b.row.gap ?? 1e9));
   const scale = Math.max(...schools.map((x) => x.row.costOfAttendance ?? 0), 1);
   const lowest = schools[0];
@@ -123,6 +132,7 @@ export default async function OutlookPage() {
           <h2 className="font-display text-2xl">The gap, school by school</h2>
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-good" />Aid in hand</span>
+            {rows[0]?.savings ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />529</span> : null}
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-4 rounded-sm border border-good/60" style={{ background: "repeating-linear-gradient(135deg, var(--good-soft) 0 3px, transparent 3px 6px)" }} />
               Still possible
@@ -237,7 +247,10 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
           {stat("Best realistic", k(s.estimatedGapLow ?? row.gap), "text-brand")}
         </div>
         <GapBar row={row} low={s.estimatedGapLow} high={s.estimatedGapHigh} scale={scale} />
-        <p className="text-xs text-muted">Gap left: {range(s.estimatedGapLow, row.gap)}/yr. The hatched part is aid that&apos;s possible, not promised.</p>
+        <p className="text-xs text-muted">
+          Gap left: {range(s.estimatedGapLow, row.gap)}/yr{row.savings ? <>, after {money(row.savings)}/yr from the 529</> : null}. The hatched part is aid
+          that&apos;s possible, not promised.
+        </p>
       </div>
 
       <section>

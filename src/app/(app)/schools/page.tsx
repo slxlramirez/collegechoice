@@ -19,7 +19,7 @@ export default async function SchoolsPage() {
   const todo = all.filter(needsEnrichment).map((s) => s.id);
   if (todo.length) after(() => scheduleEnrichment(todo));
 
-  const rows = await loadSchoolRows(user.householdId);
+  const rows = await loadSchoolRows(user.householdId, user);
 
   return (
     <div className="space-y-6">

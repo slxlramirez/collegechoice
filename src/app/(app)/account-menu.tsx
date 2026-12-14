@@ -14,7 +14,7 @@ type Props = {
 };
 
 const ITEMS = [
-  { href: "/profile", label: "Profile", hint: "About you, and the student walkthrough" },
+  { href: "/profile", label: "Profile", hint: "" }, // hint depends on role, below
   { href: "/household", label: "Family", hint: "Who's in, invites" },
   { href: "/inbox", label: "Inbox", hint: "Emails read so far, and what they changed" },
 ];
@@ -93,7 +93,9 @@ export function AccountMenu({ name, role, household, inboxAttention, signOut }: 
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{i.label}</span>
-                    <span className="block truncate text-xs text-muted">{i.hint}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {i.href === "/profile" ? (role === "parent" ? "Family questions, the 529, and the student's profile" : "About you, and the walkthrough") : i.hint}
+                    </span>
                   </span>
                   {i.href === "/inbox" && inboxAttention > 0 && (
                     <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger tabular-nums">{inboxAttention}</span>

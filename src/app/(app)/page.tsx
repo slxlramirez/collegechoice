@@ -78,7 +78,7 @@ export default async function HomePage() {
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
   // a student's first visit goes straight to the walkthrough
   if (user.role === "student" && !studentProfile) redirect("/onboarding");
-  const [rows, today] = await Promise.all([loadSchoolRows(user.householdId), todaysFocus(user)]);
+  const [rows, today] = await Promise.all([loadSchoolRows(user.householdId, user), todaysFocus(user)]);
   const inHand = (st: string) => st === "admitted" || st === "committed";
   const gapRows = rows
     .filter((r) => r.status !== "denied")
@@ -196,6 +196,7 @@ export default async function HomePage() {
           </Card>
           <p className="mt-2 text-xs text-muted">
             Forward award letters to the Inbox and the aid lands here. Loans don&apos;t close the gap; they&apos;re shown on each school&apos;s page.
+            {gapRows[0]?.savings ? <> The gap also counts {money(gapRows[0].savings)}/yr from the family 529.</> : null}
           </p>
         </section>
       )}

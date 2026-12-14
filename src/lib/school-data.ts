@@ -3,6 +3,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolStatus } from "@/db/schema";
 import { todayIso } from "./format";
+import { getFamilyProfile } from "./profile";
+import { perYear529 } from "./profile-schema";
 import { outsideAidPerYear } from "./scholarships";
 
 export type SchoolRow = {
@@ -19,7 +21,8 @@ export type SchoolRow = {
   merit: number; // known merit aid, $/yr
   needAid: number; // known need-based grants + work-study, $/yr
   costOfAttendance: number | null;
-  gap: number | null; // what's left per year after merit and financial aid: the number to close
+  savings: number; // the family 529's yearly amount, when this viewer may see it (else 0)
+  gap: number | null; // what's left per year after merit, financial aid, outside scholarships and the 529: the number to close
   nextDeadline: { date: string; title: string } | null;
   researchStatus: string | null;
 };
@@ -27,17 +30,33 @@ export type SchoolRow = {
 /**
  * The gap: published cost of attendance per year minus known merit aid and financial aid
  * (need-based grants + work-study), minus outside scholarships already won (they go with him to
- * any school). Loans don't close it; they're money the family pays back.
+ * any school), minus what the family 529 covers each year (pass it in `outside` too; see
+ * savingsFor). Loans don't close it; they're money the family pays back.
  * Null when the cost isn't known yet.
  */
 export function gapOf(cost: number | null, merit: number, needAid: number, outside = 0): number | null {
   return cost == null ? null : Math.max(0, cost - merit - needAid - outside);
 }
 
-/** Everything the schools table and map need, in one pass. */
-export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> {
+export type Savings = { perYear: number; planName: string; shared: boolean; balance: number };
+
+/**
+ * The family 529 as this viewer sees it. Parents always see it; the student sees it (folded into
+ * their gap numbers) only when a parent has ticked "share with the student". Otherwise perYear is 0.
+ */
+export async function savingsFor(householdId: string, viewer: { role: string }): Promise<Savings> {
+  const f = await getFamilyProfile(householdId);
+  const shared = f.share529 === true;
+  const visible = viewer.role === "parent" || shared;
+  const parent = viewer.role === "parent";
+  // a shared 529 gives the student its yearly amount only; the plan and balance stay with the parents
+  return { perYear: visible ? perYear529(f) : 0, planName: parent ? (f.plan529Name ?? "") : "", shared, balance: parent ? (f.savings529 ?? 0) : 0 };
+}
+
+/** Everything the schools table and map need, in one pass. The 529 counts only if this viewer may see it. */
+export async function loadSchoolRows(householdId: string, viewer: { role: string }): Promise<SchoolRow[]> {
   const db = await getDb();
-  const outside = await outsideAidPerYear(householdId);
+  const [outside, { perYear: savings }] = await Promise.all([outsideAidPerYear(householdId), savingsFor(householdId, viewer)]);
   const [schools, images, aid, deadlines] = await Promise.all([
     db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId), orderBy: [asc(schema.schools.name)] }),
     db
@@ -101,7 +120,8 @@ export async function loadSchoolRows(householdId: string): Promise<SchoolRow[]> 
       merit: a?.merit ?? 0,
       needAid: a?.need ?? 0,
       costOfAttendance: s.profile?.facts.costOfAttendance ?? null,
-      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside),
+      savings,
+      gap: gapOf(s.profile?.facts.costOfAttendance ?? null, a?.merit ?? 0, a?.need ?? 0, outside + savings),
       nextDeadline: d ? { date: d.date, title: nextTitles.get(s.id) ?? "" } : null,
       researchStatus: s.researchStatus,
     };

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
+import { ONBOARDING_STEPS, getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { MAX_READS, profileAiEnabled } from "@/lib/profile-ai";
 import { Card } from "@/components/ui";
+import { FamilyForm } from "./family-form";
 import { RefreshRead } from "./refresh-read";
 
 export const metadata = { title: "Profile · College Choice" };
@@ -17,9 +18,49 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default async function ProfilePage() {
+/** Parents: their own family profile (with the 529) or the student's. */
+function ParentTabs({ on, studentFirst }: { on: "family" | "student"; studentFirst: string | null }) {
+  const tab = (href: string, label: string, active: boolean) => (
+    <Link href={href} className={`rounded-lg px-3 py-1.5 font-semibold ${active ? "bg-brand text-brand-ink" : "text-muted hover:text-ink"}`}>
+      {label}
+    </Link>
+  );
+  return (
+    <div className="inline-flex gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
+      {tab("/profile", "Parent profile", on === "family")}
+      {studentFirst && tab("/profile?view=student", `${studentFirst}'s profile`, on === "student")}
+    </div>
+  );
+}
+
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const user = await requireUser();
+  const sp = await searchParams;
   const student = user.role === "student" ? user : await householdStudent(user.householdId);
+  const studentFirst = student ? student.name.split(" ")[0] || null : null;
+
+  if (user.role === "parent" && sp.view !== "student") {
+    const family = await getFamilyProfile(user.householdId);
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium uppercase tracking-widest text-accent">Parents only</p>
+            <h1 className="mt-1 font-display text-3xl">Parent profile</h1>
+            <p className="mt-1 max-w-2xl text-muted">
+              Your family&apos;s answers: aid preference, income band, budget, employers and affiliations, and the 529. Students can&apos;t
+              open this, and nothing here shows in their view unless you share the 529 below.
+            </p>
+          </div>
+          <ParentTabs on="family" studentFirst={studentFirst} />
+        </div>
+        <Card className="max-w-3xl">
+          <FamilyForm initial={family} studentName={studentFirst} />
+        </Card>
+      </div>
+    );
+  }
+
   if (!student) {
     return <Card className="text-muted">No student in the family yet. Invite one from the Family page.</Card>;
   }
@@ -40,10 +81,12 @@ export default async function ProfilePage() {
             {row?.completedAt ? " · complete" : ""}. Scholarship matches and recommendations come from this.
           </p>
         </div>
-        {isStudent && (
+        {isStudent ? (
           <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink">
             {row?.completedAt ? "Edit in the walkthrough" : "Continue the walkthrough →"}
           </Link>
+        ) : (
+          <ParentTabs on="student" studentFirst={studentFirst} />
         )}
       </div>
 

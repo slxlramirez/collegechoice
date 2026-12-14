@@ -93,17 +93,27 @@ export const CoachReadSchema = z.object({
 });
 export type CoachRead = z.infer<typeof CoachReadSchema>;
 
-// Parent-only family profile (/finances). Never shown to students.
+// Parent-only family profile (the parent's Profile page). Never shown to students, except the
+// 529's yearly amount in their gap numbers when a parent ticks share529.
 export const AID_PREFERENCES = ["merit_first", "both", "need_first"] as const;
 export const INCOME_BANDS = ["under_60k", "60_100k", "100_150k", "150_250k", "over_250k", "skip"] as const;
 export const FamilyProfileSchema = z.object({
   aidPreference: z.enum(AID_PREFERENCES).optional(),
   incomeBand: z.enum(INCOME_BANDS).optional(),
   annualBudget: num(0, 200_000), // what the family plans to pay per year
-  savings529: num(0, 5_000_000),
+  savings529: num(0, 5_000_000), // 529 balance today, $
+  plan529Name: str(120), // e.g. "Texas College Savings Plan"
+  use529PerYear: num(0, 500_000), // what to draw each year; blank = balance ÷ 4
+  share529: z.boolean().optional(), // include it in the student's gap numbers
   kidsInCollege: num(1, 10),
   parentEmployers: str(400),
   affiliations: str(1000), // military/veteran, union, church, clubs, alumni
   notes: str(2000),
 });
 export type FamilyProfileData = z.infer<typeof FamilyProfileSchema>;
+
+/** What the 529 covers each year: the amount the parents set, or the balance spread over four years. */
+export function perYear529(f: FamilyProfileData): number {
+  if (f.use529PerYear != null) return Math.round(f.use529PerYear);
+  return f.savings529 ? Math.round(f.savings529 / 4) : 0;
+}

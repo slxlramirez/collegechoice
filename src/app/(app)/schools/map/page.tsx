@@ -11,7 +11,7 @@ export const metadata = { title: "Schools map · College Choice" };
 
 export default async function SchoolsMapPage() {
   const user = await requireUser();
-  const rows = await loadSchoolRows(user.householdId);
+  const rows = await loadSchoolRows(user.householdId, user);
   const unplaced = rows.filter((r) => r.latitude == null || r.longitude == null);
   const used = SCHOOL_STATUSES.filter((s) => rows.some((r) => r.status === s));
 
