@@ -140,6 +140,18 @@ npx tsx scripts/earnings-to-sql.ts <household-id> earnings.json | ssh do02 'cd /
 
 The JSON follows `ProgramEarningsListSchema` (`src/lib/earnings-schema.ts`).
 
+### What if
+
+**/what-if** (parents and the student) is the place to play with the numbers; Payback stays the real plan.
+
+- 🔒 **Locked facts:** cost, aid in hand and scholarships won.
+- **Sliders:** loans, family help, Parent PLUS (parents only), extra merit (a share of what the aid outlook thinks is possible), the program, pay against the Scorecard median, raises, and the loan rate.
+- **Family help, by viewer:** a student whose parents don't share family support gets a family slider that starts at $0, labeled as their own guess.
+- **How the money flows:** family help goes first, then the student's loan, then Parent PLUS, each borrowed only as needed.
+- **The comparison:** **total cost** is four years of family cash, plus every loan dollar repaid, plus any gap still unfunded. Schools are compared with each other, and there's no "versus not going" ROI. The math lives in `src/lib/scenario.ts`.
+
+**Ask AI** gives one answer per person per week. It sends the scenario (no names, emails, income or balances) to Claude Opus 5.5 with the server-side refusal fallback (`src/lib/what-if-ai.ts`), and needs `ANTHROPIC_API_KEY`. The server rebuilds the scenario from the database under the viewer's own visibility rules, and takes only slider values from the browser. Each answer is logged in `ai_requests` with its tokens and estimated cost (about 7¢); that log enforces the weekly limit and is where paid credits would hook in.
+
 ### Special circumstances (parents only)
 
 **/finances/appeal** is where parents drop off a packet for a financial aid review: a letter, a physician's letter, income history and notes (an illness, disability, caregiving or job change that limits income). The packet is read against every school and every need-based scholarship into a plan (`AppealPlanSchema` in `src/lib/appeal-schema.ts`). The plan covers how likely each school is to use professional judgment, what to ask for and how, which need-based scholarships to try with the story, what's missing from the packet, letter tips and timing. It's stored in `appeal_packets`, `appeal_files` and `appeal_plans`. Students can't open it, and it never goes in the change log or timeline.

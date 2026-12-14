@@ -505,3 +505,28 @@ export const programEarnings = pgTable(
   },
   (t) => [uniqueIndex("program_earnings_school_field_idx").on(t.schoolId, t.field, t.credential)],
 );
+
+// Every AI answer someone asked for: who, which feature, the model, tokens and estimated cost,
+// what was sent and what came back. It enforces the weekly limit per person now and can carry a
+// credit balance (paid answers) later.
+export const aiRequests = pgTable(
+  "ai_requests",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    feature: text("feature").notNull(), // e.g. "what_if"
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    costMicros: integer("cost_micros").notNull().default(0), // estimated, millionths of a dollar
+    input: jsonb("input").notNull(),
+    output: jsonb("output"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_requests_user_idx").on(t.userId, t.feature, t.createdAt)],
+);

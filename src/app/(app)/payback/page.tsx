@@ -53,7 +53,11 @@ export default async function PaybackPage() {
         lede={
           <>
             What the loans cost to pay back, for each school whose gap is closed. Until a school&apos;s gap reaches $0 there&apos;s no plan to
-            pay back yet, so it waits below.
+            pay back yet, so it waits below. To try other amounts, majors or pay, use{" "}
+            <Link href="/what-if" className="text-brand underline">
+              What if
+            </Link>
+            .
             {isParent && " Parent PLUS shows to parents only."}
           </>
         }
