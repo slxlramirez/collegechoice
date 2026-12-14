@@ -110,7 +110,7 @@ export default function TermsPage() {
       <p>These terms are governed by the laws of the State of {who.state()}, without regard to its conflict-of-laws rules.</p>
 
       <h2>13. Contact</h2>
-      <p>Questions about these terms: {who.email()}.</p>
+      <p>Questions about these terms: {who.contact()}.</p>
     </LegalPage>
   );
 }

@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     <LegalPage title="Privacy Policy" version={LEGAL.privacyVersion}>
       <p>
         This explains what {app} collects, why, who else handles it, and what you can ask us to do with it. {app} is run by {who.operator()}.
-        Questions or requests: {who.email()}.
+        Questions or requests: {who.contact()}.
       </p>
 
       <h2>The short version</h2>

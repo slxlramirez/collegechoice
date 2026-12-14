@@ -9,14 +9,16 @@
 export const LEGAL = {
   appName: "Keep Your Kidneys",
   /** the person or company that runs the app, e.g. "Jane Doe" or "Example Labs LLC" */
-  operator: "",
+  operator: "Orange Pulley, LLC",
+  /** the person who answers privacy, deletion and legal requests */
+  contactName: "Logan Ramirez",
   /** where privacy, deletion and legal requests go */
-  contactEmail: "",
+  contactEmail: "logan@orangepulley.com",
   /** the US state whose laws govern the Terms, e.g. "Texas" */
-  governingState: "",
-  termsVersion: "2026-12-14",
-  privacyVersion: "2026-12-14",
-  effective: "December 14, 2026",
+  governingState: "Texas",
+  termsVersion: "2026-12-13",
+  privacyVersion: "2026-12-13",
+  effective: "December 13, 2026",
 } as const;
 
 export function legalReady(): boolean {

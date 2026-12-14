@@ -6,6 +6,8 @@ import { LEGAL, legalReady } from "@/lib/legal";
 export const who = {
   operator: () => LEGAL.operator || "[operator name]",
   email: () => LEGAL.contactEmail || "[contact email]",
+  /** "Logan Ramirez, logan@…" */
+  contact: () => (LEGAL.contactEmail ? `${LEGAL.contactName ? `${LEGAL.contactName}, ` : ""}${LEGAL.contactEmail}` : "[contact email]"),
   state: () => LEGAL.governingState || "[state]",
 };
 
