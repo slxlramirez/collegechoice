@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { todayIso } from "@/lib/format";
 import { Badge, Button, Card, Wordmark } from "@/components/ui";
 import { DateTile, DueChip, DueText, Eyebrow, LOGO, LogoMark, LogoTile, PageHeader, SectionTitle } from "@/components/brand";
+import { THEMES, THEME_INFO, type Theme } from "@/lib/appearance";
 
 export const metadata = { title: "Brand guide · Keep Your Kidneys" };
 
@@ -13,17 +14,79 @@ function inDays(n: number): string {
   return d.toLocaleDateString("en-CA");
 }
 
-const COLORS: { name: string; token: string; light: string; dark: string; swatch: string; use: string }[] = [
-  { name: "Oat", token: "paper", light: "#FAF5EF", dark: "#17111A", swatch: "bg-paper", use: "The page. Warm, like good letter stock." },
-  { name: "White", token: "surface", light: "#FFFFFF", dark: "#211924", swatch: "bg-surface", use: "Cards." },
-  { name: "Aubergine", token: "ink", light: "#26182A", dark: "#F2EAF0", swatch: "bg-ink", use: "Text." },
-  { name: "Mauve", token: "muted", light: "#6B5C6B", dark: "#B2A2B0", swatch: "bg-muted", use: "Secondary text, later dates." },
-  { name: "Plum", token: "brand", light: "#4A1D45", dark: "#DFAAD6", swatch: "bg-brand", use: "Buttons, links, focus, the cap, this month." },
-  { name: "Kidney Pink", token: "accent", light: "#B4326C", dark: "#F59AB9", swatch: "bg-accent", use: "The spark: wordmark, eyebrows, streaks, things in motion." },
+type Swatch = { name: string; token: string; light: string; dark: string; swatch: string; use: string };
+
+/** Each theme's own colors. The swatches render inside that theme's scope, so they're live. */
+const THEME_COLORS: Record<Theme, Swatch[]> = {
+  kidney: [
+    { name: "Oat", token: "paper", light: "#FAF5EF", dark: "#17111A", swatch: "bg-paper", use: "The page. Warm, like good letter stock." },
+    { name: "Aubergine", token: "ink", light: "#26182A", dark: "#F2EAF0", swatch: "bg-ink", use: "Text." },
+    { name: "Mauve", token: "muted", light: "#6B5C6B", dark: "#B2A2B0", swatch: "bg-muted", use: "Secondary text, later dates." },
+    { name: "Plum", token: "brand", light: "#4A1D45", dark: "#DFAAD6", swatch: "bg-brand", use: "Buttons, links, focus, the cap, this month." },
+    { name: "Kidney Pink", token: "accent", light: "#B4326C", dark: "#F59AB9", swatch: "bg-accent", use: "The spark: wordmark, eyebrows, streaks, things in motion." },
+  ],
+  stone: [
+    { name: "Limestone", token: "paper", light: "#F2F4F5", dark: "#101418", swatch: "bg-paper", use: "The page. Cool and quiet." },
+    { name: "Basalt", token: "ink", light: "#151C24", dark: "#E7ECF1", swatch: "bg-ink", use: "Text." },
+    { name: "Slate", token: "muted", light: "#56616D", dark: "#9AA6B3", swatch: "bg-muted", use: "Secondary text, later dates." },
+    { name: "Graphite", token: "brand", light: "#1E2A36", dark: "#D5DEE8", swatch: "bg-brand", use: "Buttons, links, focus, the cap." },
+    { name: "Cobalt", token: "accent", light: "#1F64B0", dark: "#7DB3F0", swatch: "bg-accent", use: "The spark, things in motion, and this month." },
+  ],
+};
+
+/** Meaning colors are the same in both themes, so a gap is red and money in hand is green everywhere. */
+const MEANING: Swatch[] = [
   { name: "Healthy Green", token: "good", light: "#15803D", dark: "#5FCF86", swatch: "bg-good", use: "Money in hand, admitted, done. Never decorative." },
   { name: "Signal Red", token: "danger", light: "#B42318", dark: "#F88A73", swatch: "bg-danger", use: "The gap left to close, overdue. Never decorative." },
   { name: "Deadline Amber", token: "warn", light: "#B45309", dark: "#F0A457", swatch: "bg-warn", use: "This week, and heads-ups. Never decorative." },
 ];
+
+function SwatchCard({ c }: { c: Swatch }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className={`h-16 ${c.swatch} ${c.token === "paper" ? "border-b border-line" : ""}`} />
+      <div className="p-3">
+        <p className="font-semibold">{c.name}</p>
+        <p className="font-mono text-xs text-muted">
+          {c.token} · {c.light} / {c.dark}
+        </p>
+        <p className="mt-1 text-xs text-muted">{c.use}</p>
+      </div>
+    </div>
+  );
+}
+
+/** A slice of the app drawn in one theme and mode, whatever the viewer has picked. */
+function ThemeSample({ theme, mode }: { theme: Theme; mode: "light" | "dark" }) {
+  return (
+    <div data-theme={theme} data-mode={mode} className="overflow-hidden rounded-2xl border border-line bg-paper text-ink">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
+        <Wordmark className="text-lg" />
+        <span className="text-xs font-medium text-muted">{mode === "light" ? "Light" : "Dark"}</span>
+      </div>
+      <div className="space-y-3 p-4">
+        <div>
+          <Eyebrow>If you do nothing else today, do this</Eyebrow>
+          <p className="mt-1 font-display font-soft text-2xl font-bold tracking-tight">Submit the CSS Profile</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button>Go do it →</Button>
+          <Badge tone="accent">🔥 4-day streak</Badge>
+          <Badge tone="good">Admitted</Badge>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <p className="font-display text-3xl font-bold tabular-nums text-danger">$26,840</p>
+          <div className="flex gap-2">
+            <DateTile date={inDays(-2)} />
+            <DateTile date={inDays(3)} />
+            <DateTile date={inDays(19)} />
+            <DateTile date={inDays(75)} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const VOICE: [string, string][] = [
   ["If you do nothing else today, do this.", "URGENT: Complete tasks now!!!"],
@@ -56,7 +119,7 @@ export default async function BrandPage() {
       <PageHeader
         eyebrow="Brand guide"
         title="Pay for college. Keep your kidneys."
-        lede="How Keep Your Kidneys looks and sounds. The name gets the smile; everything after it earns the trust. Everything here is live, drawn with the same tokens and components as the app."
+        lede="How Keep Your Kidneys looks and sounds, in both themes. The name gets the smile; everything after it earns the trust. Everything here is live, drawn with the same tokens and components as the app."
       />
 
       <Block id="idea" eyebrow="01 · The idea" title="The name is the joke. The numbers aren't.">
@@ -87,66 +150,104 @@ export default async function BrandPage() {
       </Block>
 
       <Block id="logo" eyebrow="02 · Logo" title="A kidney that made it to graduation">
-        <div className="grid gap-4 md:grid-cols-[1fr_1fr]">
-          <Card className="flex flex-col items-center justify-center gap-6 py-10">
-            <LogoMark className="h-32 w-32" title="Keep Your Kidneys" />
-            <Wordmark className="text-4xl" />
-          </Card>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2 flex items-center justify-center rounded-2xl p-8" style={{ background: LOGO.plum }}>
-              <Wordmark onDark className="text-3xl" />
-            </div>
-            <div className="flex items-end justify-center gap-4 rounded-2xl border border-line bg-surface p-6">
-              <LogoTile className="h-16 w-16" title="App icon" />
-              <LogoTile className="h-8 w-8" />
-              <LogoTile className="h-4 w-4" />
-            </div>
-            <div className="flex items-end justify-center gap-4 rounded-2xl border border-line bg-paper p-6">
-              <LogoMark className="h-16 w-16" />
-              <LogoMark className="h-8 w-8" />
-              <LogoMark className="h-5 w-5" />
-            </div>
-            <ul className="col-span-2 space-y-1.5 text-sm text-muted">
-              <li>
-                <strong className="text-ink">The meaning:</strong> it graduated, and it&apos;s still yours. College got paid for without selling anything
-                you need.
-              </li>
-              <li>
-                <strong className="text-ink">Wordmark:</strong> always lowercase, &ldquo;keep your <span className="text-accent">kidneys</span>&rdquo; in
-                Fraunces Soft Bold. In sentences it&apos;s Keep Your Kidneys. Never KYK.
-              </li>
-              <li>
-                <strong className="text-ink">Colors:</strong> kidney {LOGO.kidney} with a {LOGO.shine} shine. The cap is Plum {LOGO.plum} on light grounds
-                and Cream {LOGO.cream} on dark ones. The app icon sits on a Plum tile.
-              </li>
-              <li>
-                <strong className="text-ink">Clear space</strong> of half the cap&apos;s width all around; 16px minimum (use the tile below 24px).
-              </li>
-              <li>
-                <strong className="text-ink">Don&apos;t</strong> recolor the kidney, take off the cap, give it a face or a scalpel, rotate or stretch it, or
-                set it on a busy photo.
-              </li>
-            </ul>
-          </div>
-        </div>
-      </Block>
-
-      <Block id="color" eyebrow="03 · Color" title="Oat and plum, with color saved for meaning">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {COLORS.map((c) => (
-            <div key={c.token} className="overflow-hidden rounded-2xl border border-line bg-surface">
-              <div className={`h-20 ${c.swatch} ${c.token === "surface" || c.token === "paper" ? "border-b border-line" : ""}`} />
-              <div className="p-3">
-                <p className="font-semibold">{c.name}</p>
-                <p className="font-mono text-xs text-muted">
-                  {c.token} · {c.light} / {c.dark}
-                </p>
-                <p className="mt-1 text-xs text-muted">{c.use}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {THEMES.map((t) => (
+            <div key={t} data-theme={t} data-mode="light" className="space-y-3 rounded-2xl border border-line bg-surface p-6 text-ink">
+              <div className="flex items-center justify-between">
+                <Eyebrow>{THEME_INFO[t].name}</Eyebrow>
+                <span className="font-mono text-xs text-muted">
+                  kidney {LOGO[t].kidney} · cap {LOGO[t].cap}
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-5 py-4">
+                <LogoMark className="h-28 w-28" title={`Keep Your Kidneys, ${THEME_INFO[t].name} theme`} />
+                <Wordmark className="text-3xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center justify-center rounded-xl p-4" style={{ background: "var(--logo-tile)" }}>
+                  <Wordmark onDark className="text-lg" />
+                </div>
+                <div data-mode="dark" className="flex items-center justify-center rounded-xl bg-paper p-4">
+                  <Wordmark className="text-lg" />
+                </div>
+                <div className="flex items-end justify-center gap-3 rounded-xl border border-line p-4">
+                  <LogoTile className="h-12 w-12" />
+                  <LogoTile className="h-8 w-8" />
+                  <LogoTile className="h-4 w-4" />
+                </div>
+                <div className="flex items-end justify-center gap-3 rounded-xl border border-line bg-paper p-4">
+                  <LogoMark className="h-12 w-12" />
+                  <LogoMark className="h-8 w-8" />
+                  <LogoMark className="h-5 w-5" />
+                </div>
               </div>
             </div>
           ))}
         </div>
-        <div className="mt-4 flex h-4 overflow-hidden rounded-full" role="img" aria-label="Balance: 60% oat and white, 25% ink and plum, 10% green, red and amber, 5% kidney pink">
+        <ul className="mt-4 max-w-3xl space-y-1.5 text-sm text-muted">
+          <li>
+            <strong className="text-ink">The meaning:</strong> it graduated, and it&apos;s still yours. College got paid for without selling anything you
+            need.
+          </li>
+          <li>
+            <strong className="text-ink">One mascot, two coats.</strong> Kidney is pink with a plum cap; Stone is cobalt with a graphite cap. The shape,
+            cap, tilt and shine never change. On dark grounds the cap turns light.
+          </li>
+          <li>
+            <strong className="text-ink">Kidney is the master brand.</strong> The favicon, home-screen icon, emails and anything public use Kidney. Stone
+            is a look people pick for themselves inside the app.
+          </li>
+          <li>
+            <strong className="text-ink">Wordmark:</strong> always lowercase, &ldquo;keep your <span className="text-accent">kidneys</span>&rdquo; in
+            Fraunces Soft Bold, with &ldquo;kidneys&rdquo; in the theme&apos;s accent. In sentences it&apos;s Keep Your Kidneys. Never KYK.
+          </li>
+          <li>
+            <strong className="text-ink">Clear space</strong> of half the cap&apos;s width all around; 16px minimum (use the tile below 24px).
+          </li>
+          <li>
+            <strong className="text-ink">Don&apos;t</strong> recolor the kidney outside its two themes, take off the cap, give it a face or a scalpel,
+            rotate or stretch it, or set it on a busy photo.
+          </li>
+        </ul>
+      </Block>
+
+      <Block id="themes" eyebrow="03 · Themes" title="Two looks, light and dark, one brand">
+        <p className="mb-4 max-w-3xl text-muted">
+          <strong className="text-ink">Kidney</strong> is warm and playful: oat, plum and kidney pink. <strong className="text-ink">Stone</strong> is the
+          same brand with harder edges: limestone, graphite and cobalt (yes, as in kidney stone). Each comes in light and dark. Everyone picks their own on{" "}
+          <strong className="text-ink">Profile → Appearance</strong>, and &ldquo;Match my device&rdquo; follows the phone or computer. Layout, type,
+          words and the meaning colors are identical, so a parent on Stone and a student on Kidney are looking at the same app.
+        </p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ThemeSample theme="kidney" mode="light" />
+          <ThemeSample theme="stone" mode="light" />
+          <ThemeSample theme="kidney" mode="dark" />
+          <ThemeSample theme="stone" mode="dark" />
+        </div>
+      </Block>
+
+      <Block id="color" eyebrow="04 · Color" title="Quiet grounds, with color saved for meaning">
+        <div className="space-y-6">
+          {THEMES.map((t) => (
+            <div key={t} data-theme={t} data-mode="light" className="text-ink">
+              <p className="mb-2 font-display font-soft text-xl font-bold">{THEME_INFO[t].name}</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {THEME_COLORS[t].map((c) => (
+                  <SwatchCard key={c.token} c={c} />
+                ))}
+              </div>
+            </div>
+          ))}
+          <div>
+            <p className="mb-2 font-display font-soft text-xl font-bold">Meaning, in both themes</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {MEANING.map((c) => (
+                <SwatchCard key={c.token} c={c} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-6 flex h-4 overflow-hidden rounded-full" role="img" aria-label="Balance: 60% page and white, 25% ink and brand, 10% green, red and amber, 5% accent">
           <div className="w-[60%] bg-paper ring-1 ring-inset ring-line" />
           <div className="w-[25%] bg-brand" />
           <div className="w-[4%] bg-good" />
@@ -155,12 +256,13 @@ export default async function BrandPage() {
           <div className="w-[5%] bg-accent" />
         </div>
         <p className="mt-2 text-sm text-muted">
-          Rough balance: 60% oat and white, 25% ink and plum, 10% green, red and amber for data, 5% kidney pink. Every text color passes 4.5:1 on
-          both Oat and White, in light and dark.
+          Rough balance in either theme: 60% page and white cards, 25% ink and brand, 10% green, red and amber for data, 5% accent. Every text color
+          passes 4.5:1 on its page, on white cards and on its own tint, in light and dark. In Stone, &ldquo;this month&rdquo; dates use Cobalt, because
+          Graphite sits too close to Slate.
         </p>
       </Block>
 
-      <Block id="dates" eyebrow="04 · Dates" title="Every date in color, and in words">
+      <Block id="dates" eyebrow="05 · Dates" title="Every date in color, and in words">
         <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
           <Card>
             <div className="flex flex-wrap gap-5">
@@ -200,7 +302,7 @@ export default async function BrandPage() {
         </div>
       </Block>
 
-      <Block id="type" eyebrow="05 · Type" title="Fraunces Soft speaks; Geist works">
+      <Block id="type" eyebrow="06 · Type" title="Fraunces Soft speaks; Geist works">
         <Card className="space-y-6">
           <div>
             <Eyebrow className="text-muted">Wordmark · Fraunces Soft Bold, lowercase</Eyebrow>
@@ -236,7 +338,7 @@ export default async function BrandPage() {
         </Card>
       </Block>
 
-      <Block id="parts" eyebrow="06 · Building blocks" title="Shape, space and parts">
+      <Block id="parts" eyebrow="07 · Building blocks" title="Shape, space and parts">
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -261,7 +363,7 @@ export default async function BrandPage() {
                 like the mark.
               </li>
               <li>
-                <strong className="text-ink">Borders over shadows:</strong> white cards on oat with a 1px rule.
+                <strong className="text-ink">Borders over shadows:</strong> white cards on the page color with a 1px rule.
               </li>
               <li>
                 <strong className="text-ink">Spacing:</strong> an 8px rhythm; 32px between page sections, 24px inside cards.
@@ -278,7 +380,7 @@ export default async function BrandPage() {
         </div>
       </Block>
 
-      <Block id="voice" eyebrow="07 · Voice" title="A counselor who's on your side, and a little funny">
+      <Block id="voice" eyebrow="08 · Voice" title="A counselor who's on your side, and a little funny">
         <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
           <ul className="space-y-2 text-sm">
             <li>

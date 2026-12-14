@@ -57,6 +57,9 @@ export const users = pgTable(
     name: text("name").notNull().default(""),
     role: roleEnum("role").notNull(),
     invitedById: text("invited_by_id"),
+    // Appearance, picked on Profile (src/lib/appearance.ts): "kidney" | "stone", and "system" | "light" | "dark".
+    theme: text("theme").notNull().default("kidney"),
+    colorMode: text("color_mode").notNull().default("system"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },

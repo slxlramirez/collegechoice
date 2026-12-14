@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { ONBOARDING_STEPS, getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { MAX_READS, profileAiEnabled } from "@/lib/profile-ai";
 import { Card } from "@/components/ui";
+import { asColorMode, asTheme } from "@/lib/appearance";
+import { AppearanceForm } from "./appearance-form";
 import { FamilyForm } from "./family-form";
 import { RefreshRead } from "./refresh-read";
 import { PageHeader } from "@/components/brand";
@@ -34,6 +36,17 @@ function ParentTabs({ on, studentFirst }: { on: "family" | "student"; studentFir
   );
 }
 
+/** Appearance is per person, so it shows on your own profile page only. */
+function AppearanceCard({ theme, colorMode }: { theme: string; colorMode: string }) {
+  return (
+    <Card className="max-w-3xl">
+      <h2 className="font-display text-xl font-bold tracking-tight">Appearance</h2>
+      <p className="mb-4 mt-1 text-sm text-muted">Pick a theme, and light or dark.</p>
+      <AppearanceForm theme={asTheme(theme)} colorMode={asColorMode(colorMode)} />
+    </Card>
+  );
+}
+
 export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -60,6 +73,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         <Card className="max-w-3xl">
           <FamilyForm initial={family} studentName={studentFirst} />
         </Card>
+        <AppearanceCard theme={user.theme} colorMode={user.colorMode} />
       </div>
     );
   }
@@ -191,6 +205,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
       )}
+      {isStudent && <AppearanceCard theme={user.theme} colorMode={user.colorMode} />}
     </div>
   );
 }

@@ -3,16 +3,13 @@ import { shortDate } from "@/lib/format";
 import { URGENCY_LABEL, URGENCY_STYLE, relativeDue, urgencyOf, type Urgency } from "@/lib/urgency";
 
 /**
- * Logo colors. They're fixed except the cap, which is Plum on light grounds and Cream on dark ones.
- * The same art is in src/app/icon.svg and public/brand/*.svg.
+ * Logo colors, per theme (the live components read the --logo-* tokens in globals.css; these are the
+ * same values for docs and static files). The favicon, home-screen icon and emails always use Kidney.
+ * The art is also in src/app/icon.svg and public/brand/*.svg.
  */
 export const LOGO = {
-  plum: "#4A1D45",
-  cream: "#FFF4E8",
-  kidney: "#DD5D83",
-  shine: "#F7A9C0",
-  tileKidney: "#F07FA2",
-  tileShine: "#FFC3D5",
+  kidney: { kidney: "#DD5D83", shine: "#F7A9C0", cap: "#4A1D45", capOnDark: "#FFF4E8", tile: "#4A1D45" },
+  stone: { kidney: "#3F7CC4", shine: "#A6C8EE", cap: "#1E2A36", capOnDark: "#E7ECF1", tile: "#1E2A36" },
 } as const;
 
 function KidneyArt({ cap, kidney, shine }: { cap: string; kidney: string; shine: string }) {
@@ -37,26 +34,31 @@ function KidneyArt({ cap, kidney, shine }: { cap: string; kidney: string; shine:
 
 /**
  * The mark: a kidney in a mortarboard. It made it to graduation, and it's still yours.
- * The cap follows the ground (Plum on light, Cream on dark; `onDark` forces Cream).
+ * Colors follow the theme (pink kidney in Kidney, cobalt in Stone) and the cap follows the ground
+ * (dark on light, light on dark). `onDark` is for the logo on the theme's brand tile.
  * Don't recolor the kidney, take off the cap, add a face, or rotate or stretch it.
  */
 export function LogoMark({ className = "h-8 w-8", title, onDark = false }: { className?: string; title?: string; onDark?: boolean }) {
   return (
     <svg viewBox="0 0 64 64" className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
       {title && <title>{title}</title>}
-      <KidneyArt cap={onDark ? LOGO.cream : "var(--logo-cap)"} kidney={LOGO.kidney} shine={LOGO.shine} />
+      <KidneyArt
+        cap={onDark ? "var(--logo-tile-cap)" : "var(--logo-cap)"}
+        kidney={onDark ? "var(--logo-tile-kidney)" : "var(--logo-kidney)"}
+        shine={onDark ? "var(--logo-tile-shine)" : "var(--logo-shine)"}
+      />
     </svg>
   );
 }
 
-/** The app icon: the mark on a Plum tile. Use where the mark needs its own ground (favicon, home screen, avatars). */
+/** The app icon: the mark on the theme's tile (Plum or Graphite). For favicons, home screens, avatars. */
 export function LogoTile({ className = "h-8 w-8", title }: { className?: string; title?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
       {title && <title>{title}</title>}
-      <rect width="64" height="64" rx="15" fill={LOGO.plum} />
+      <rect width="64" height="64" rx="15" fill="var(--logo-tile)" />
       <g transform="translate(32 34) scale(.86) translate(-30 -36)">
-        <KidneyArt cap={LOGO.cream} kidney={LOGO.tileKidney} shine={LOGO.tileShine} />
+        <KidneyArt cap="var(--logo-tile-cap)" kidney="var(--logo-tile-kidney)" shine="var(--logo-tile-shine)" />
       </g>
     </svg>
   );

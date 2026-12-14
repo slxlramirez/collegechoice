@@ -3,32 +3,26 @@
 /*
  * Keep Your Kidneys brand tokens. The guide lives at /brand (src/app/(app)/brand/page.tsx) and
  * docs/BRAND.md. Change a value here and every page follows; never hard-code a hex in a component.
+ *
+ * Two themes, each with a light and a dark mode, picked per person on Profile:
+ *   data-theme="kidney" (default): Oat, Plum and Kidney Pink
+ *   data-theme="stone": Limestone, Graphite and Cobalt
+ *   data-mode="system" (default) | "light" | "dark"
+ * The root layout puts both attributes on <html>. Any element can carry them too, which is how the
+ * brand guide and the Profile picker show previews.
  */
-:root {
-  /* Surfaces */
-  --paper: #faf5ef; /* Oat: the page */
-  --surface: #ffffff; /* Card */
-  --line: #ebe0d8; /* Rule */
 
-  /* Ink */
-  --ink: #26182a; /* Aubergine ink */
-  --muted: #6b5c6b; /* Mauve: secondary text */
-
-  /* Brand */
-  --brand: #4a1d45; /* Plum: actions, links, focus */
-  --brand-ink: #ffffff; /* text on plum */
-  --brand-soft: #f4eaf2;
-  --accent: #b4326c; /* Kidney Pink: the spark (wordmark, eyebrows, streaks) */
-  --accent-soft: #fcebf1;
-  --logo-cap: #4a1d45; /* the mortarboard: Plum on light, Cream on dark */
-
-  /* Meaning (fixed; never decorative) */
+/* Shared by every theme and mode: the meaning colors (light values) and the derived date scale.
+   Declared on every scope so the var() references resolve against that scope's colors. */
+:root,
+[data-theme] {
   --good: #15803d; /* Healthy Green: money in hand, admitted, done */
   --good-soft: #eaf6ee;
   --danger: #b42318; /* Signal Red: the gap, overdue */
   --danger-soft: #fdecea;
-  --warn: #b45309; /* Deadline Amber: this week */
+  --warn: #b45309; /* Deadline Amber: this week, heads-ups */
   --warn-soft: #fef3e6;
+  --on-due: #ffffff; /* text on a filled date strip */
 
   /* Dates: overdue → this week → this month → later */
   --due-overdue: var(--danger);
@@ -38,12 +32,79 @@
   --due-month: var(--brand);
   --due-month-soft: var(--brand-soft);
   --due-later: var(--muted);
-  --due-later-soft: #f1ecef;
-  --on-due: #ffffff; /* text on a filled date strip */
+
+  color-scheme: light;
 }
 
+/* ---------- Kidney, light (the default) ---------- */
+:root,
+[data-theme="kidney"] {
+  --paper: #faf5ef; /* Oat: the page */
+  --surface: #ffffff; /* Card */
+  --line: #ebe0d8; /* Rule */
+  --ink: #26182a; /* Aubergine */
+  --muted: #6b5c6b; /* Mauve */
+  --brand: #4a1d45; /* Plum: actions, links, focus, this month */
+  --brand-ink: #ffffff; /* text on plum */
+  --brand-soft: #f4eaf2;
+  --accent: #b4326c; /* Kidney Pink: the spark (wordmark, eyebrows, streaks) */
+  --accent-soft: #fcebf1;
+  --due-later-soft: #f1ecef;
+  /* The logo follows the theme: kidney, its shine, the cap, and the app-icon tile. */
+  --logo-kidney: #dd5d83;
+  --logo-shine: #f7a9c0;
+  --logo-cap: #4a1d45;
+  --logo-tile: #4a1d45;
+  --logo-tile-kidney: #f07fa2;
+  --logo-tile-shine: #ffc3d5;
+  --logo-tile-cap: #fff4e8;
+}
+
+/* ---------- Stone, light ---------- */
+[data-theme="stone"] {
+  --paper: #f2f4f5; /* Limestone */
+  --surface: #ffffff;
+  --line: #dbe0e4;
+  --ink: #151c24; /* Basalt */
+  --muted: #56616d; /* Slate */
+  --brand: #1e2a36; /* Graphite: actions, links, focus */
+  --brand-ink: #ffffff;
+  --brand-soft: #e5eaef;
+  --accent: #1f64b0; /* Cobalt: the spark, and this month */
+  --accent-soft: #e6eff9;
+  --due-month: var(--accent); /* graphite is too close to slate, so this month is cobalt */
+  --due-month-soft: var(--accent-soft);
+  --due-later-soft: #e8ecef;
+  --logo-kidney: #3f7cc4;
+  --logo-shine: #a6c8ee;
+  --logo-cap: #1e2a36;
+  --logo-tile: #1e2a36;
+  --logo-tile-kidney: #5b95d8;
+  --logo-tile-shine: #b5d3f5;
+  --logo-tile-cap: #e7ecf1;
+}
+
+/* ---------- Dark: shared meaning colors ---------- */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-mode="light"]),
+  [data-theme]:not([data-mode="light"]) {
+    --good: #5fcf86;
+    --danger: #f88a73;
+    --warn: #f0a457;
+    color-scheme: dark;
+  }
+}
+[data-mode="dark"] {
+  --good: #5fcf86;
+  --danger: #f88a73;
+  --warn: #f0a457;
+  color-scheme: dark;
+}
+
+/* ---------- Kidney, dark ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]):not([data-theme="stone"]),
+  [data-theme="kidney"]:not([data-mode="light"]) {
     --paper: #17111a;
     --surface: #211924;
     --line: #382c3a;
@@ -54,16 +115,76 @@
     --brand-soft: #2c1c2b;
     --accent: #f59ab9;
     --accent-soft: #351a27;
-    --logo-cap: #fff4e8;
-    --good: #5fcf86;
     --good-soft: #16281d;
-    --danger: #f88a73;
     --danger-soft: #331b17;
-    --warn: #f0a457;
     --warn-soft: #2f2217;
     --due-later-soft: #2a2129;
     --on-due: #1c0f1b;
+    --logo-cap: #fff4e8;
   }
+}
+[data-theme="kidney"][data-mode="dark"],
+:root[data-mode="dark"]:not([data-theme="stone"]) {
+  --paper: #17111a;
+  --surface: #211924;
+  --line: #382c3a;
+  --ink: #f2eaf0;
+  --muted: #b2a2b0;
+  --brand: #dfaad6;
+  --brand-ink: #1c0f1b;
+  --brand-soft: #2c1c2b;
+  --accent: #f59ab9;
+  --accent-soft: #351a27;
+  --good-soft: #16281d;
+  --danger-soft: #331b17;
+  --warn-soft: #2f2217;
+  --due-later-soft: #2a2129;
+  --on-due: #1c0f1b;
+  --logo-cap: #fff4e8;
+}
+
+/* ---------- Stone, dark ---------- */
+@media (prefers-color-scheme: dark) {
+  [data-theme="stone"]:not([data-mode="light"]) {
+    --paper: #101418;
+    --surface: #181e24;
+    --line: #2a323b;
+    --ink: #e7ecf1;
+    --muted: #9aa6b3;
+    --brand: #d5dee8;
+    --brand-ink: #101418;
+    --brand-soft: #1f2830;
+    --accent: #7db3f0;
+    --accent-soft: #14233a;
+    --good-soft: #14261b;
+    --danger-soft: #2e1b18;
+    --warn-soft: #2b2117;
+    --due-later-soft: #20272e;
+    --on-due: #101418;
+    --logo-kidney: #5b95d8;
+    --logo-shine: #b5d3f5;
+    --logo-cap: #e7ecf1;
+  }
+}
+[data-theme="stone"][data-mode="dark"] {
+  --paper: #101418;
+  --surface: #181e24;
+  --line: #2a323b;
+  --ink: #e7ecf1;
+  --muted: #9aa6b3;
+  --brand: #d5dee8;
+  --brand-ink: #101418;
+  --brand-soft: #1f2830;
+  --accent: #7db3f0;
+  --accent-soft: #14233a;
+  --good-soft: #14261b;
+  --danger-soft: #2e1b18;
+  --warn-soft: #2b2117;
+  --due-later-soft: #20272e;
+  --on-due: #101418;
+  --logo-kidney: #5b95d8;
+  --logo-shine: #b5d3f5;
+  --logo-cap: #e7ecf1;
 }
 
 @theme inline {
