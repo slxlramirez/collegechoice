@@ -129,9 +129,9 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
         ) : (
           <SchoolMark id={id} name={school.name} image={kinds.includes("icon") ? "icon" : null} size={64} />
         )}
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-3xl">{school.name}</h1>
-          {school.program && <p className="mt-0.5 text-ink">{school.program}</p>}
+        <div className="min-w-[15rem] flex-1">
+          <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">{school.name}</h1>
+          {school.program && <p className="mt-1.5 text-lg font-semibold text-ink">{school.program}</p>}
           <p className="mt-1 text-muted">
             {[school.city, school.state].filter(Boolean).join(", ")}
             {school.website && (school.city || school.state) && " · "}
@@ -173,7 +173,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {p && (
             <Card>
               <p className="leading-relaxed">{p.summary}</p>
@@ -212,20 +212,22 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
 
           {p && p.applicationDeadlines.length > 0 && (
             <Section title="Application deadlines">
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-line">
-                  {p.applicationDeadlines.map((d, i) => (
-                    <tr key={i}>
-                      <td className="py-2 pr-3 font-medium">{d.round}</td>
-                      <td className="py-2 pr-3">{d.date ? <DueChip date={d.date} /> : "—"}</td>
-                      <td className="py-2 text-muted">
+              <ul className="divide-y divide-line text-sm">
+                {p.applicationDeadlines.map((d, i) => (
+                  <li key={i} className="py-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className="font-semibold">{d.round}</p>
+                      {d.date ? <DueChip date={d.date} /> : <span className="text-muted">No date</span>}
+                    </div>
+                    {(d.decisionBy || d.notes) && (
+                      <p className="mt-1 text-muted">
                         {d.decisionBy && <>Decision by {shortDate(d.decisionBy)}. </>}
                         {d.notes}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
 
@@ -233,7 +235,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
             <Section title="Financial aid">
               <dl className="grid grid-cols-2 gap-4">
                 <Fact label="Forms" value={p.financialAid.formsRequired.join(", ") || null} />
-                <Fact label="Priority deadline" value={p.financialAid.priorityDeadline ? shortDate(p.financialAid.priorityDeadline) : null} />
+                <Fact label="Priority deadline" value={p.financialAid.priorityDeadline ? <DueChip date={p.financialAid.priorityDeadline} /> : null} />
               </dl>
               {p.financialAid.notes && <p className="mt-3 text-sm text-muted">{p.financialAid.notes}</p>}
               <p className="mt-3 flex flex-wrap gap-4 text-sm">
@@ -254,9 +256,13 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
                       </p>
                       <span className="text-sm font-semibold text-good">{s.amount}</span>
                     </div>
-                    <p className="mt-0.5 text-sm text-muted">
+                    {s.deadline && (
+                      <p className="mt-1">
+                        <DueChip date={s.deadline} />
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm text-muted">
                       {s.automatic ? "Automatic with admission. " : ""}
-                      {s.deadline ? `Deadline ${shortDate(s.deadline)}. ` : ""}
                       {s.howToApply}
                     </p>
                   </li>
@@ -288,7 +294,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
         <div className="space-y-6 self-start">
           <Card className="border-brand/40">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">Gap to close</p>
-            <p className="mt-1 font-display text-4xl tabular-nums">{gap != null ? money(gap) : "—"}<span className="text-base text-muted">{gap != null ? "/yr" : ""}</span></p>
+            <p className="mt-1 font-display text-5xl font-bold tabular-nums">{gap != null ? money(gap) : "—"}<span className="text-base text-muted">{gap != null ? "/yr" : ""}</span></p>
             <p className="mt-2 text-sm text-muted">
               {coa != null ? (
                 <>

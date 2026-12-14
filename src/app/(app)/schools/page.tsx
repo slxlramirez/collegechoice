@@ -7,6 +7,7 @@ import { loadSchoolRows } from "@/lib/school-data";
 import { AddSchoolForm } from "./school-form";
 import { SchoolsTable } from "./schools-table";
 import { SchoolsTabs } from "./tabs";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Schools · College Choice" };
 
@@ -23,17 +24,16 @@ export default async function SchoolsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl">Schools</h1>
-          <p className="mt-1 text-muted">
-            {user.role === "student"
-              ? "Your list. Your parents see it too and can help keep it up to date."
-              : "The family's list. Everyone in the family can add schools and keep them up to date."}
-          </p>
-        </div>
-        <SchoolsTabs active="table" />
-      </div>
+      <PageHeader
+        eyebrow="The list"
+        title="Schools"
+        lede={
+          user.role === "student"
+            ? "Your list. Your parents see it too and can help keep it up to date."
+            : "The family's list. Everyone in the family can add schools and keep them up to date."
+        }
+        aside={<SchoolsTabs active="table" />}
+      />
 
       <details className="group rounded-2xl border border-line bg-surface">
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 font-semibold">

@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { FocusCard } from "@/components/focus-card";
 import { todaysFocus } from "@/lib/focus";
 import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
+import { PageHeader } from "@/components/brand";
 
 // National College Decision Day: most schools' enrollment-deposit deadline.
 const DECISION_DAY = new Date("2027-05-01T23:59:59-05:00");
@@ -92,24 +93,22 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-widest text-accent">
-            {isParent ? "Parent" : "Student"}
-          </p>
-          <h1 className="mt-1 font-display text-4xl tracking-tight">Hi, {user.name.split(" ")[0]}.</h1>
-          <p className="mt-2 max-w-xl text-muted">
-            {isParent
-              ? "This is your family's shared workspace for choosing a school on fit and on finances."
-              : "This is where we'll figure out which school fits you best, and how to pay for it."}
-          </p>
-        </div>
-        <Card className="shrink-0 md:w-64">
-          <p className="text-sm text-muted">Decision Day · May 1</p>
-          <p className="mt-1 font-display text-4xl">{daysLeft}</p>
-          <p className="text-sm text-muted">days to commit</p>
-        </Card>
-      </section>
+      <PageHeader
+        eyebrow={isParent ? "Parent" : "Student"}
+        title={`Hi, ${user.name.split(" ")[0]}.`}
+        lede={
+          isParent
+            ? "This is your family's shared workspace for choosing a school on fit and on finances."
+            : "This is where we'll figure out which school fits you best, and how to pay for it."
+        }
+        aside={
+          <Card className="w-full shrink-0 !p-5 sm:w-60">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Decision Day · May 1</p>
+            <p className="mt-1 font-display text-5xl font-bold tabular-nums">{daysLeft}</p>
+            <p className="text-sm text-muted">days to commit</p>
+          </Card>
+        }
+      />
 
       {isParent && !hasStudent && (
         <Card className="flex flex-col gap-3 border-accent/40 bg-accent-soft sm:flex-row sm:items-center sm:justify-between">
@@ -151,7 +150,7 @@ export default async function HomePage() {
       {gapRows.length > 0 && (
         <section>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-2xl">Close the gap</h2>
+            <h2 className="font-display text-2xl font-bold tracking-tight">Close the gap</h2>
             <p className="text-sm text-muted">
               {best ? (
                 <>
@@ -204,7 +203,7 @@ export default async function HomePage() {
       {openTasks.length > 0 && (
         <section>
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-display text-2xl">Up next</h2>
+            <h2 className="font-display text-2xl font-bold tracking-tight">Up next</h2>
             <Link href="/plan" className="text-sm font-medium text-brand hover:underline">
               Full game plan →
             </Link>
@@ -220,7 +219,7 @@ export default async function HomePage() {
       )}
 
       <section>
-        <h2 className="mb-4 font-display text-2xl">The road to May 1</h2>
+        <h2 className="mb-4 font-display text-2xl font-bold tracking-tight">The road to May 1</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {steps.map((s) => {
             const body = (

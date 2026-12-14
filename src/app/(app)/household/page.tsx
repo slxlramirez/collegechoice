@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
 import { cancelInvite } from "./actions";
 import { InviteForm, ResendButton } from "./invite-forms";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Family · College Choice" };
 
@@ -19,10 +20,7 @@ export default async function HouseholdPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl">{household?.name}</h1>
-        <p className="mt-1 text-muted">Everyone in your family workspace.</p>
-      </div>
+      <PageHeader eyebrow="Family" title={household?.name ?? "Your family"} lede="Everyone in your family workspace, and who can see what." />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="rounded-2xl border border-line bg-surface">
@@ -65,7 +63,7 @@ export default async function HouseholdPage() {
 
         {isParent ? (
           <Card>
-            <h2 className="font-semibold">Invite someone</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Invite someone</h2>
             <p className="mb-4 mt-1 text-sm text-muted">
               They get an email with a sign-in link. Students never see finances.
             </p>
@@ -73,7 +71,7 @@ export default async function HouseholdPage() {
           </Card>
         ) : (
           <Card>
-            <h2 className="font-semibold">Who can see what</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Who can see what</h2>
             <p className="mt-1 text-sm text-muted">
               You and your parents share your profile, schools, aid checklists and fit scores. Family finances are
               parent-only.

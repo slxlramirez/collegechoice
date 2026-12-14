@@ -3,8 +3,9 @@
 import { Fragment, useMemo, useState, useTransition } from "react";
 import type { Scholarship } from "@/db/schema";
 import type { ScholarshipStatus } from "@/db/enums";
-import { daysFromToday, money, shortDate } from "@/lib/format";
+import { daysFromToday, money } from "@/lib/format";
 import { recheckMatches, saveScholarshipNotes, setScholarshipStatus } from "./actions";
+import { DueChip } from "@/components/brand";
 
 type Row = Pick<
   Scholarship,
@@ -154,7 +155,6 @@ export function ScholarshipList({ rows, meritDefault, aiOn }: { rows: Row[]; mer
           </thead>
           <tbody className="divide-y divide-line">
             {shown.map((r) => {
-              const d = r.deadline ? daysFromToday(r.deadline) : null;
               return (
                 <Fragment key={r.id}>
                   <tr className="cursor-pointer hover:bg-paper/60" onClick={() => setOpen(open === r.id ? null : r.id)}>
@@ -173,7 +173,7 @@ export function ScholarshipList({ rows, meritDefault, aiOn }: { rows: Row[]; mer
                     <td className="px-3 py-2 text-right">{r.amountText || "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       {r.deadline ? (
-                        <span className={d! < 0 ? "text-muted line-through" : d! <= 21 ? "font-semibold text-accent" : ""}>{shortDate(r.deadline)}</span>
+                        <DueChip date={r.deadline} />
                       ) : (
                         <span className="text-xs text-muted">{r.deadlineNote ? "see notes" : "—"}</span>
                       )}

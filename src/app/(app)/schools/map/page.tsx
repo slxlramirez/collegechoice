@@ -6,6 +6,7 @@ import { SCHOOL_STATUSES } from "@/db/enums";
 import { Card } from "@/components/ui";
 import { SchoolsTabs } from "../tabs";
 import { STATUS_COLOR, UsMap } from "./us-map";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Schools map · College Choice" };
 
@@ -17,13 +18,7 @@ export default async function SchoolsMapPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl">Schools</h1>
-          <p className="mt-1 text-muted">Where everything is. Click a school to open it.</p>
-        </div>
-        <SchoolsTabs active="map" />
-      </div>
+      <PageHeader eyebrow="The list" title="Schools" lede="Where everything is. Click a school to open it." aside={<SchoolsTabs active="map" />} />
 
       <Card padded={false} className="p-2 sm:p-4">
         <UsMap rows={rows} />

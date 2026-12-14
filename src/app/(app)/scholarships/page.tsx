@@ -6,6 +6,7 @@ import { getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/pro
 import { profileAiEnabled } from "@/lib/profile-ai";
 import { Card } from "@/components/ui";
 import { ScholarshipList } from "./scholarship-list";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Scholarships · College Choice" };
 
@@ -22,8 +23,8 @@ export default async function ScholarshipsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl">Scholarships</h1>
-        <p className="mt-1 max-w-2xl text-muted">
+        <PageHeader eyebrow="Money that travels with you" title="Scholarships" />
+        <p className="mt-3 max-w-2xl text-muted">
           Outside money that goes with {student?.name.split(" ")[0] ?? "the student"} to any school: local (San Antonio, Bexar
           County), Texas and national. Ranked against the profile. Mark one <strong>Applying</strong> and it lands on the game
           plan with its deadline; mark it <strong>Won</strong> and it closes the gap at every school.

@@ -10,7 +10,7 @@ export function FocusCard({ focus, next, streak }: { focus: Focus; next: FocusCa
     return (
       <div className="rounded-2xl border border-line bg-surface p-6">
         <p className="text-xs font-semibold uppercase tracking-widest text-good">Today</p>
-        <p className="mt-1 font-display text-2xl">Nothing urgent. Enjoy the day. 🌤️</p>
+        <p className="mt-1 font-display text-2xl font-bold tracking-tight">Nothing urgent. Enjoy the day. 🌤️</p>
       </div>
     );
   }
@@ -28,7 +28,7 @@ export function FocusCard({ focus, next, streak }: { focus: Focus; next: FocusCa
           </span>
         )}
       </div>
-      <p className={`relative mt-2 font-display text-2xl leading-snug sm:text-3xl ${done ? "text-muted line-through decoration-good/60" : ""}`}>{focus.title}</p>
+      <p className={`relative mt-2 font-display text-2xl font-bold leading-snug tracking-tight sm:text-3xl ${done ? "text-muted line-through decoration-good/60" : ""}`}>{focus.title}</p>
       <p className="relative mt-2 max-w-2xl text-sm text-muted">{done ? "Nice. That's the most valuable thing you could have done today." : focus.why}</p>
       {!done ? (
         <div className="relative mt-5 flex flex-wrap items-center gap-3">

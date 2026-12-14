@@ -8,6 +8,7 @@ import { Card } from "@/components/ui";
 import { dismissIntake, removeLesson } from "./actions";
 import { PasteForm } from "./paste-form";
 import { TeachForm } from "./teach-form";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Inbox · College Choice" };
 
@@ -48,8 +49,8 @@ export default async function InboxPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl">Inbox</h1>
-        <p className="mt-1 max-w-2xl text-muted">
+        <PageHeader eyebrow="Forward it, we'll file it" title="Inbox" />
+        <p className="mt-3 max-w-2xl text-muted">
           Forward anything from a school (admission decisions, award letters, portal notices, deadline reminders) to{" "}
           <a href={`mailto:${INTAKE_ADDRESS}`} className="font-medium text-brand">
             {INTAKE_ADDRESS}

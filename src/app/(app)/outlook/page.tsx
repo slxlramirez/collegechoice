@@ -6,7 +6,8 @@ import { requireParent } from "@/lib/auth";
 import { daysFromToday, money, shortDate } from "@/lib/format";
 import { loadSchoolRows, type SchoolRow } from "@/lib/school-data";
 import { Card } from "@/components/ui";
-import { DueChip } from "@/components/brand";
+import { DueChip, DueText, PageHeader } from "@/components/brand";
+import { URGENCY_STYLE, urgencyOf } from "@/lib/urgency";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import { SchoolMark } from "../schools/tabs";
 import { SchoolDrawer } from "./school-drawer";
@@ -90,7 +91,7 @@ export default async function OutlookPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <HeadlineCard to={lowest?.row.id}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Best realistic gap</p>
-          <p className="mt-1 font-display text-3xl tabular-nums">{k(lowest?.s.estimatedGapLow ?? lowest?.row.gap)}<span className="text-base text-muted">/yr</span></p>
+          <p className="mt-1 font-display text-4xl font-bold tabular-nums">{k(lowest?.s.estimatedGapLow ?? lowest?.row.gap)}<span className="text-base text-muted">/yr</span></p>
           <p className="mt-1 truncate text-sm text-muted">
             {lowest?.row.name}
             {lowest?.s.estimatedGapLow != null && lowest.row.gap != null && lowest.row.gap !== lowest.s.estimatedGapLow && (
@@ -100,7 +101,7 @@ export default async function OutlookPage() {
         </HeadlineCard>
         <HeadlineCard to={lever?.row.id}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Biggest lever</p>
-          <p className="mt-1 font-display text-3xl tabular-nums">
+          <p className="mt-1 font-display text-4xl font-bold tabular-nums">
             −{k((lever?.s.estimatedGapHigh ?? 0) - (lever?.s.estimatedGapLow ?? 0))}<span className="text-base text-muted">/yr</span>
           </p>
           <p className="mt-1 truncate text-sm text-muted">{lever?.row.name}: {lever?.s.actions[0]}</p>
@@ -109,8 +110,10 @@ export default async function OutlookPage() {
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Next scholarship deadline</p>
           {nextDeadline ? (
             <>
-              <p className="mt-1 font-display text-3xl">{shortDate(nextDeadline.deadline)}</p>
-              <p className="mt-1 truncate text-sm text-muted">{nextDeadline.name}</p>
+              <p className={`mt-1 font-display text-4xl font-bold ${URGENCY_STYLE[urgencyOf(nextDeadline.deadline)].text}`}>{shortDate(nextDeadline.deadline)}</p>
+              <p className="mt-1 truncate text-sm text-muted">
+                <DueText date={nextDeadline.deadline} /> · {nextDeadline.name}
+              </p>
             </>
           ) : (
             <p className="mt-1 text-muted">None dated</p>
@@ -129,7 +132,7 @@ export default async function OutlookPage() {
       {/* comparison: every school on one scale */}
       <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-display text-2xl">The gap, school by school</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight">The gap, school by school</h2>
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-good" />Aid in hand</span>
             {rows[0]?.savings ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />529</span> : null}
@@ -173,7 +176,7 @@ export default async function OutlookPage() {
 
       <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div>
-          <h2 className="mb-3 font-display text-2xl">Best scholarship bets</h2>
+          <h2 className="mb-3 font-display text-2xl font-bold tracking-tight">Best scholarship bets</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {o.topScholarships.map((t, i) => (
               <Card key={i} className="!p-4">
@@ -188,7 +191,7 @@ export default async function OutlookPage() {
           <Link href="/scholarships" className="mt-3 inline-block text-sm font-medium text-brand hover:underline">All scholarships →</Link>
         </div>
         <div>
-          <h2 className="mb-3 font-display text-2xl">Watch out for</h2>
+          <h2 className="mb-3 font-display text-2xl font-bold tracking-tight">Watch out for</h2>
           <Card className="!p-4">
             <ul className="space-y-3">
               {o.watchOuts.map((w, i) => (
@@ -232,7 +235,7 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
       <div className="flex items-center gap-4">
         <SchoolMark id={row.id} name={row.name} image={row.image} size={48} />
         <div className="min-w-0">
-          <h2 className="font-display text-2xl leading-tight">{row.name}</h2>
+          <h2 className="font-display text-2xl font-bold leading-tight tracking-tight">{row.name}</h2>
           <Link href={`/schools/${row.id}`} className="text-sm font-medium text-brand hover:underline">
             School page →
           </Link>
@@ -288,13 +291,15 @@ function SchoolDetail({ s, row, scale }: { s: SchoolOutlook; row: SchoolRow; sca
 
 function Header({ written }: { written?: string }) {
   return (
-    <div>
-      <p className="text-sm font-medium uppercase tracking-widest text-accent">Parents only</p>
-      <h1 className="mt-1 font-display text-3xl">Aid outlook</h1>
-      <p className="mt-1 max-w-2xl text-muted">
-        What each school will likely end up costing, what&apos;s still possible, and the moves that close the gap fastest.
-        {written && <> Updated {written}.</>}
-      </p>
-    </div>
+    <PageHeader
+      eyebrow="Parents only"
+      title="Aid outlook"
+      lede={
+        <>
+          What each school will likely end up costing, what&apos;s still possible, and the moves that close the gap fastest.
+          {written && <> Updated {written}.</>}
+        </>
+      }
+    />
   );
 }

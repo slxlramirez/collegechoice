@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import { SCHOOL_STATUSES, type SchoolStatus } from "@/db/enums";
 import type { SchoolRow } from "@/lib/school-data";
 import { STATUS_LABELS } from "@/lib/schools";
-import { money, shortDate } from "@/lib/format";
+import { money } from "@/lib/format";
 import { SchoolMark } from "./tabs";
+import { DueChip } from "@/components/brand";
 
 type SortKey = "name" | "state" | "status" | "merit" | "needAid" | "cost" | "gap" | "deadline";
 
@@ -189,8 +190,8 @@ export function SchoolsTable({ rows }: { rows: SchoolRow[] }) {
                 <td className="px-3 py-2">
                   {r.nextDeadline ? (
                     <span title={r.nextDeadline.title}>
-                      <span className="font-medium">{shortDate(r.nextDeadline.date)}</span>{" "}
-                      <span className="line-clamp-1 text-xs text-muted">{r.nextDeadline.title}</span>
+                      <DueChip date={r.nextDeadline.date} />
+                      <span className="mt-1 line-clamp-1 block text-xs text-muted">{r.nextDeadline.title}</span>
                     </span>
                   ) : (
                     <span className="text-muted">—</span>

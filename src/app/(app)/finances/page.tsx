@@ -5,6 +5,7 @@ import { getFamilyProfile, householdStudent } from "@/lib/profile";
 import { loadSchoolRows, savingsFor } from "@/lib/school-data";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { Card } from "@/components/ui";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Finances · College Choice" };
 
@@ -45,19 +46,16 @@ export default async function FinancesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-widest text-accent">Parents only</p>
-          <h1 className="mt-1 font-display text-3xl">Family finances</h1>
-          <p className="mt-1 max-w-2xl text-muted">
-            What each school leaves for the family to pay, after aid, outside scholarships and the 529, against what you plan to pay.
-            Students can&apos;t open this page.
-          </p>
-        </div>
-        <Link href="/profile" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
-          Edit in your parent profile →
-        </Link>
-      </div>
+      <PageHeader
+        eyebrow="Parents only"
+        title="Family finances"
+        lede="What each school leaves for the family to pay, after aid, outside scholarships and the 529, against what you plan to pay. Students can't open this page."
+        aside={
+          <Link href="/profile" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
+            Edit in your parent profile →
+          </Link>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         {tiles.map((t) => (
