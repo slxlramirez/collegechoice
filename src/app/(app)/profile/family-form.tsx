@@ -5,7 +5,8 @@ import type { FamilyProfileData } from "@/lib/profile-schema";
 import { Button, Input, Label, Select } from "@/components/ui";
 import { ParentPlusExplainer } from "@/components/parent-plus-explainer";
 import { LOAN_RULES } from "@/lib/loan-rules";
-import { afterFee, parentPlusByYear } from "@/lib/loans";
+import { afterFee, parentPlusByYear, payback } from "@/lib/loans";
+import { BeforeYouBorrow, LoanCostLine, NotAdvice } from "@/components/loan-cost";
 import { saveFamily, type FamilyState } from "./family-actions";
 
 const area =
@@ -23,7 +24,9 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
   const [plusOn, setPlusOn] = useState(initial.parentPlus === true);
   const [plusPerYear, setPlusPerYear] = useState(initial.parentPlusPerYear != null ? String(initial.parentPlusPerYear) : "");
   const yearly = perYear.trim() ? dollars(perYear) : Math.round(dollars(balance) / 4);
-  const plusFirst = parentPlusByYear(plusOn, dollars(plusPerYear))[0];
+  const plusPlan = parentPlusByYear(plusOn, dollars(plusPerYear));
+  const plusFirst = plusPlan[0];
+  const plusPb = payback(plusPlan, LOAN_RULES.parentPlus.rate, LOAN_RULES.parentPlus.fee);
   const plusNet = afterFee(plusFirst, LOAN_RULES.parentPlus.fee);
   const total = yearly + dollars(budget) + plusNet;
   const parts = [
@@ -147,7 +150,7 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" name="parentPlus" checked={plusOn} onChange={(e) => setPlusOn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
             <span>
-              <span className="font-medium">Borrow a Parent PLUS loan</span>
+              <span className="font-medium">Borrow a Parent PLUS loan</span> <span className="text-xs font-semibold uppercase text-danger">last resort</span>
               <span className="block text-muted">
                 A federal loan in your name, up to {usd(LOAN_RULES.parentPlus.annualCap)} a year and {usd(LOAN_RULES.parentPlus.aggregateCap)} in
                 total.
@@ -163,7 +166,10 @@ export function FamilyForm({ initial, studentName }: { initial: FamilyProfileDat
               )}
             </div>
           )}
+          {plusOn && <LoanCostLine pb={plusPb} plus who="Parent PLUS" />}
           <ParentPlusExplainer studentFirst={who} />
+          <BeforeYouBorrow />
+          <NotAdvice />
         </div>
         <p className="text-sm">
           {total > 0 ? (

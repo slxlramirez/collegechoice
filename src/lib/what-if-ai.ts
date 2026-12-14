@@ -8,6 +8,9 @@ import { getDb, schema } from "@/db";
 import type { User } from "@/db/schema";
 import { LOAN_RULES } from "./loan-rules";
 import { outcomeFor, type Assumptions } from "./scenario";
+import type { Payback } from "./loans";
+
+const perDollar = (pb: Payback) => (pb.received ? Math.round((pb.totalPaid / pb.received) * 100) / 100 : 0);
 import { loadWhatIf } from "./what-if-data";
 
 // "Ask AI" on the What-if page: one answer per person per week (the gate that keeps cost in
@@ -33,11 +36,11 @@ export const AdviceSchema = z.object({
   recommendations: z
     .array(
       z.object({
-        title: z.string().describe("Short imperative, e.g. 'Borrow $2,000 less at Tulsa'"),
+        title: z.string().describe("Short idea to consider, e.g. 'Consider borrowing $2,000 less at Tulsa'"),
         detail: z.string().describe("Two or three sentences, with the numbers from the scenario that back it up"),
       }),
     )
-    .describe("Three to five recommendations, most valuable first"),
+    .describe("Three to five ideas to consider, most useful first (educational, not advice)"),
   cautions: z.array(z.string()).describe("Assumptions this depends on most, or what would change the answer"),
 });
 export type Advice = z.infer<typeof AdviceSchema>;
@@ -62,9 +65,12 @@ export async function whatIfAiStatus(me: User): Promise<AiStatus> {
 
 const SYSTEM = `You help a family compare colleges on money, honestly. You get a scenario: each school's locked facts (cost of attendance, aid in hand, outside scholarships), the slider assumptions the reader set (loans, family help, extra merit, the program, pay, raises, loan rate), and the outcomes our own math computed (gap left, borrowing, payments, pay, total cost).
 
+This is educational information, not financial, legal or tax advice, and the family is told so next to your answer. Offer ideas to consider and questions to ask, not instructions: write "consider", "it may be worth", "ask the school", never "you should" or "you must". Don't recommend specific lenders, products or investments.
+
 Rules:
 - Use only the numbers given; don't invent costs, aid, salaries or rates. Quote the scenario's numbers.
-- Be concrete and practical: which school, how much to borrow or not, what to ask a school for, what to check.
+- Be concrete and practical: which school's numbers stand out, where borrowing could be smaller or avoided, what to ask a school's aid office, what to check.
+- Treat borrowing as the last resort. When the scenario borrows, say what it costs to repay per dollar that reaches the school (totalRepaid compared with the amount borrowed less the fee), and point to the cheaper alternatives first: aid appeals, scholarships, payment plans, a school whose gap closes without loans.
 - Compare schools with each other. Never claim college "pays off" against not going, and don't cite outside ROI rankings; there's no baseline here.
 - Say plainly when an outcome rests on an assumption (pay, raises, extra merit).
 - Student loans first, Parent PLUS last: it costs more and can't use the income-based plan.
@@ -108,8 +114,10 @@ export async function askWhatIf(me: User, assumptions: Assumptions): Promise<Ask
       locked: { costPerYear: o.perYear.cost, aidInHandPerYear: o.perYear.aid, outsideScholarshipsPerYear: o.perYear.outside },
       perYear: { extraMeritAssumed: o.perYear.moreMerit, family: o.perYear.family, studentLoanYear1: o.perYear.studentLoan, ...(data.viewer.isParent ? { parentPlusYear1: o.perYear.plus } : {}), gapLeftYear1: o.perYear.gapLeft },
       fourYears: { studentBorrowed: o.fourYear.studentBorrowed, ...(data.viewer.isParent ? { parentPlusBorrowed: o.fourYear.plusBorrowed } : {}), gapLeft: o.fourYear.gapLeft },
-      studentLoan: { owedAtRepayment: o.student.balance, monthly: o.student.monthly, years: o.student.years, totalRepaid: o.student.totalPaid },
-      ...(data.viewer.isParent && o.plus.borrowed ? { parentPlus: { owedAtRepayment: o.plus.balance, monthly: o.plus.monthly, years: o.plus.years, totalRepaid: o.plus.totalPaid } } : {}),
+      studentLoan: { reachesSchool: o.student.received, owedAtRepayment: o.student.balance, monthly: o.student.monthly, years: o.student.years, totalRepaid: o.student.totalPaid, repaidPerDollarReceived: perDollar(o.student) },
+      ...(data.viewer.isParent && o.plus.borrowed
+        ? { parentPlus: { reachesSchool: o.plus.received, owedAtRepayment: o.plus.balance, monthly: o.plus.monthly, years: o.plus.years, totalRepaid: o.plus.totalPaid, repaidPerDollarReceived: perDollar(o.plus) } }
+        : {}),
       pay: o.program
         ? { program: o.program.field, scorecardMedian: o.program.medianEarnings, measuredYearsAfter: o.program.yearsAfter, firstYearPay: o.pay1, paymentShareOfPay: o.paymentShare, incomeBasedMonthly: o.rapMonthly, tenYearPayAfterStudentLoan: o.tenYearAfterLoan }
         : "no pay data for this program here",

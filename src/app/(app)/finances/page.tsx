@@ -7,6 +7,7 @@ import { LOAN_RULES, loanRulesStale } from "@/lib/loan-rules";
 import { outsideAidPerYear } from "@/lib/scholarships";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
+import { NotAdvice } from "@/components/loan-cost";
 
 export const metadata = { title: "Finances · Keep Your Kidneys" };
 
@@ -142,6 +143,7 @@ export default async function FinancesPage() {
         reaches the school after the fee ({LOAN_RULES.awardYear} rules); loans listed in award letters aren&apos;t added on top. What paying them back looks
         like is on <Link href="/payback" className="text-brand underline">Payback</Link>.
       </p>
+      <NotAdvice />
     </div>
   );
 }

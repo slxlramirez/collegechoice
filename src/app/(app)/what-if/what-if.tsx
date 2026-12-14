@@ -8,6 +8,8 @@ import { outcomeFor, type Assumptions, type Outcome } from "@/lib/scenario";
 import type { WhatIfData } from "@/lib/what-if-data";
 import type { Advice, AiStatus } from "@/lib/what-if-ai";
 import { askAi } from "./actions";
+import { BeforeYouBorrow, LoanCostLine, NotAdvice, perDollar } from "@/components/loan-cost";
+import { parentPlusByYear, payback, studentLoanByYear } from "@/lib/loans";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const k = (n: number) => (Math.abs(n) >= 1000 ? `$${Math.round(n / 100) / 10}k` : usd(n));
@@ -96,6 +98,7 @@ export function WhatIf({
           onChange={(v) => set("studentLoanPerYear", v)}
           note={`Federal limit: ${LOAN_RULES.student.annual.map(k).join(" → ")}. Borrowed only as needed.`}
         />
+        <LoanCostLine who="If all of it is borrowed" pb={payback(studentLoanByYear("custom", a.studentLoanPerYear), a.rate, LOAN_RULES.student.fee)} />
         <Slider
           label={familyLabel}
           tag={familyTag}
@@ -123,8 +126,11 @@ export function WhatIf({
             max={LOAN_RULES.parentPlus.annualCap}
             step={500}
             onChange={(v) => set("plusPerYear", v)}
-            note={`${pct(LOAN_RULES.parentPlus.rate, 2)}, capped at ${k(LOAN_RULES.parentPlus.aggregateCap)} in total. Used last.`}
+            note={`${pct(LOAN_RULES.parentPlus.rate, 2)} plus a ${pct(LOAN_RULES.parentPlus.fee, 3)} fee, capped at ${k(LOAN_RULES.parentPlus.aggregateCap)} in total. Last resort: used only after everything else.`}
           />
+        )}
+        {viewer.isParent && a.plusPerYear > 0 && (
+          <LoanCostLine plus who="If all of it is borrowed" pb={payback(parentPlusByYear(true, a.plusPerYear), LOAN_RULES.parentPlus.rate, LOAN_RULES.parentPlus.fee)} />
         )}
         {anyMerit && (
           <Slider
@@ -197,6 +203,8 @@ export function WhatIf({
           plus every loan dollar repaid, plus any gap still unfunded (someone still has to pay it). Schools are compared with each other: there&apos;s no honest &ldquo;versus not going&rdquo; number,
           so we don&apos;t show one.
         </p>
+        <BeforeYouBorrow />
+        <NotAdvice />
         <AskAi a={a} ai={ai} info={aiInfo} viewer={viewer} />
       </div>
     </div>
@@ -234,10 +242,10 @@ function SchoolResult({ o, rank, isParent, first }: { o: Outcome; rank: number; 
         {stat(
           isParent ? `${first} borrows` : "You borrow",
           o.fourYear.studentBorrowed ? k(o.fourYear.studentBorrowed) : "Nothing",
-          o.student.monthly ? `${usd(o.student.monthly)}/mo for ${o.student.years} yrs` : undefined,
+          o.student.monthly ? `${usd(o.student.monthly)}/mo for ${o.student.years} yrs · repay $${perDollar(o.student).toFixed(2)} per $1` : undefined,
         )}
         {isParent
-          ? stat("Parent PLUS", o.fourYear.plusBorrowed ? k(o.fourYear.plusBorrowed) : "Nothing", o.plus.monthly ? `${usd(o.plus.monthly)}/mo for ${o.plus.years} yrs` : undefined)
+          ? stat("Parent PLUS", o.fourYear.plusBorrowed ? k(o.fourYear.plusBorrowed) : "Nothing", o.plus.monthly ? `${usd(o.plus.monthly)}/mo for ${o.plus.years} yrs · repay $${perDollar(o.plus).toFixed(2)} per $1` : undefined, o.plus.borrowed ? "text-danger" : "")
           : stat("Payment vs pay", o.program ? (o.student.monthly ? pct(share, 1) : "—") : "No pay data", o.rapMonthly ? `Income-based: ${usd(o.rapMonthly)}/mo` : undefined, share > 0.1 ? "text-warn" : "")}
         {stat("Total cost", k(o.totalCost), o.costInYearsOfPay ? `${o.costInYearsOfPay.toFixed(1)} years of first-year pay` : "Cash, loans repaid, and any gap")}
       </div>
@@ -272,7 +280,7 @@ function AskAi({ a, ai, info, viewer }: { a: Assumptions; ai: AiStatus; info: { 
   return (
     <Card className="space-y-4 border-brand/30">
       <div>
-        <h2 className="font-display text-xl font-bold">Ask AI for recommendations</h2>
+        <h2 className="font-display text-xl font-bold">Ask AI what to look at</h2>
         <p className="mt-1 text-sm text-muted">
           One answer per person per week, for the sliders exactly as they are now. Not a chat (yet).
         </p>
@@ -295,7 +303,10 @@ function AskAi({ a, ai, info, viewer }: { a: Assumptions; ai: AiStatus; info: { 
             <strong className="text-ink">It costs the app about {info.typicalCents}¢</strong> per answer, which is why it&apos;s limited to{" "}
             {info.weekly} a week each. The exact cost is shown with the answer and logged.
           </li>
-          <li>It&apos;s advice from the numbers on this page, not a guarantee. Check anything important with the school&apos;s aid office.</li>
+          <li>
+            <strong className="text-ink">It isn&apos;t financial advice.</strong> It&apos;s ideas to consider, drawn from the numbers on this
+            page, and it can be wrong. Check anything important with the school&apos;s aid office or a licensed advisor.
+          </li>
         </ul>
       </div>
 
@@ -318,6 +329,7 @@ function AskAi({ a, ai, info, viewer }: { a: Assumptions; ai: AiStatus; info: { 
             Answer from {when(answer.at)} · cost about {answer.costCents}¢ · based on the sliders as they were then
           </p>
           <p className="font-display text-lg font-bold leading-snug">{answer.advice.headline}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Ideas to consider</p>
           <ol className="space-y-2.5">
             {answer.advice.recommendations.map((r, i) => (
               <li key={i} className="flex gap-2.5 text-sm">
@@ -339,6 +351,7 @@ function AskAi({ a, ai, info, viewer }: { a: Assumptions; ai: AiStatus; info: { 
               </ul>
             </div>
           )}
+          <NotAdvice />
         </div>
       )}
     </Card>

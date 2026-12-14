@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui";
+import { BeforeYouBorrow, LoanCostLine, NotAdvice } from "@/components/loan-cost";
 import { LOAN_RULES } from "@/lib/loan-rules";
 import { afterFee, payback, studentLoanByYear, type StudentLoanMode } from "@/lib/loans";
 
@@ -60,16 +61,21 @@ export function StudentLoanFields({
         </div>
       )}
       {total > 0 && (
-        <p className="text-sm">
-          First year: <strong className="tabular-nums text-good">{usd(afterFee(byYear[0], student.fee))}</strong> reaches the school after the{" "}
-          {pct(student.fee)} fee. Over four years {usd(total)} borrowed; paid back at about{" "}
-          <strong className="tabular-nums">{usd(pb.monthly)}/mo for {pb.years} years</strong>, starting six months after graduation.
-        </p>
+        <>
+          <LoanCostLine pb={pb} />
+          <p className="text-sm">
+            First year: <strong className="tabular-nums text-good">{usd(afterFee(byYear[0], student.fee))}</strong> reaches the school after
+            the {pct(student.fee)} fee. Payments of about <strong className="tabular-nums">{usd(pb.monthly)}/mo for {pb.years} years</strong>{" "}
+            start six months after graduation, and interest builds from the day each loan is made.
+          </p>
+        </>
       )}
       <p className="text-xs text-muted">
-        A federal Direct Loan in {whose} name: {pct(student.rate)} fixed for loans made in {LOAN_RULES.awardYear}, no credit check, no
-        cosigner. The rate is set each July for that year&apos;s loan.
+        A federal Direct Loan in {whose} name: {pct(student.rate)} interest fixed for loans made in {LOAN_RULES.awardYear}, plus a{" "}
+        {pct(student.fee)} fee taken out of each loan. No credit check, no cosigner. The rate is set each July for that year&apos;s loan.
       </p>
+      <BeforeYouBorrow />
+      <NotAdvice />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { daysFromToday, money, shortDate } from "@/lib/format";
 import { familySupportFor, loadSchoolRows, type SchoolRow } from "@/lib/school-data";
 import { Card } from "@/components/ui";
 import { DueChip, DueText, PageHeader } from "@/components/brand";
+import { NotAdvice } from "@/components/loan-cost";
 import { URGENCY_STYLE, urgencyOf } from "@/lib/urgency";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import { SchoolMark } from "../schools/tabs";
@@ -231,6 +232,7 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
           </Card>
         </div>
       </section>
+      <NotAdvice />
     </div>
   );
 }

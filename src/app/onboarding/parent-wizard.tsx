@@ -7,6 +7,8 @@ import { DOC_TYPES, type AppealAnswers, type DocType, type IncomeYear } from "@/
 import { Button, Input, Label, Select } from "@/components/ui";
 import { ParentPlusExplainer } from "@/components/parent-plus-explainer";
 import { LOAN_RULES } from "@/lib/loan-rules";
+import { parentPlusByYear, payback } from "@/lib/loans";
+import { BeforeYouBorrow, LoanCostLine, NotAdvice } from "@/components/loan-cost";
 import { removeAppealFile, requestAppealAnalysis, uploadAppealFiles, type AppealState } from "../(app)/finances/appeal/actions";
 import { saveParentStep } from "./parent-actions";
 
@@ -320,7 +322,7 @@ export function ParentWizard({
               <label className="flex items-start gap-3 text-sm">
                 <input type="checkbox" checked={data.parentPlus === true} onChange={(e) => set("parentPlus", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
                 <span>
-                  <span className="font-medium">Borrow a Parent PLUS loan</span>
+                  <span className="font-medium">Borrow a Parent PLUS loan</span> <span className="text-xs font-semibold uppercase text-danger">last resort</span>
                   <span className="block text-muted">
                     In your name, up to ${LOAN_RULES.parentPlus.annualCap.toLocaleString("en-US")} a year. {kid} can set their own, cheaper loan
                     in their walkthrough.
@@ -332,7 +334,20 @@ export function ParentWizard({
                   <Input {...txt("parentPlusPerYear")} inputMode="numeric" placeholder="10000" />
                 </Field>
               )}
+              {data.parentPlus === true && (
+                <LoanCostLine
+                  plus
+                  who="Parent PLUS"
+                  pb={payback(
+                    parentPlusByYear(true, Number(String(data.parentPlusPerYear ?? "").replace(/[$,\s]/g, "")) || 0),
+                    LOAN_RULES.parentPlus.rate,
+                    LOAN_RULES.parentPlus.fee,
+                  )}
+                />
+              )}
               <ParentPlusExplainer studentFirst={kid} />
+              <BeforeYouBorrow />
+              <NotAdvice />
             </div>
           </div>
         )}

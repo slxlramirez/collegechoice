@@ -10,6 +10,7 @@ import { familySupportFor, loadSchoolRows, studentLoanFor } from "@/lib/school-d
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 import { SchoolMark } from "../schools/tabs";
+import { BeforeYouBorrow, NotAdvice, perDollar } from "@/components/loan-cost";
 
 export const metadata = { title: "Payback · Keep Your Kidneys" };
 
@@ -93,8 +94,12 @@ export default async function PaybackPage() {
               note={`${rate(pRules.rate)} fixed, ${rate(pRules.fee)} fee, Tiered Standard only. Assumes payments wait until ${first} graduates; interest builds meanwhile.`}
               pb={plusPb}
               empty={<>No Parent PLUS planned. Set it in your parent profile, if at all.</>}
+              plus
             />
           )}
+          <div className="lg:col-span-2">
+            <BeforeYouBorrow />
+          </div>
         </div>
       )}
 
@@ -192,6 +197,7 @@ export default async function PaybackPage() {
         </section>
       )}
 
+      <NotAdvice />
       <p className="text-xs text-muted">
         Estimates, not quotes. Assumes four years with the same plan each year; each year&apos;s loan arrives at the start of that year;
         interest builds from then until six months after graduation and is added to the balance; repayment on the Tiered Standard plan
@@ -211,7 +217,7 @@ export default async function PaybackPage() {
   );
 }
 
-function LoanCard({ title, note, pb, empty }: { title: string; note: string; pb: Payback; empty: React.ReactNode }) {
+function LoanCard({ title, note, pb, empty, plus = false }: { title: string; note: string; pb: Payback; empty: React.ReactNode; plus?: boolean }) {
   return (
     <Card>
       <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>
@@ -222,6 +228,9 @@ function LoanCard({ title, note, pb, empty }: { title: string; note: string; pb:
           <p className="mt-1 font-display text-4xl font-bold tabular-nums">
             {money(pb.monthly)}
             <span className="text-base text-muted">/mo for {pb.years} years</span>
+          </p>
+          <p className={`mt-2 rounded-lg px-3 py-2 text-sm font-semibold ${plus ? "bg-danger/10 text-danger" : "bg-warn-soft"}`}>
+            ${perDollar(pb).toFixed(2)} repaid for every $1 that reaches the school
           </p>
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted">Borrowed over four years</dt>
