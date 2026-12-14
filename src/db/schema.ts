@@ -552,3 +552,22 @@ export const agreements = pgTable(
   },
   (t) => [index("agreements_user_idx").on(t.userId, t.acceptedAt)],
 );
+
+// Named slider settings on Outlook ("Load model: More cash"), up to three per person
+// (outlook/model-actions.ts). Data is ModelInputs (lib/gap-model.ts).
+export const savedModels = pgTable(
+  "saved_models",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    data: jsonb("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("saved_models_user_idx").on(t.userId)],
+);

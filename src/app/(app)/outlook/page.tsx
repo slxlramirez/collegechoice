@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -8,7 +7,10 @@ import { OUTLOOK_OPEN_TO_STUDENTS } from "@/lib/outlook-access";
 import { outlookForStudent, outlookMoneyIssues } from "@/lib/outlook-privacy";
 import { householdStudent } from "@/lib/profile";
 import { daysFromToday, money, shortDate } from "@/lib/format";
-import { familySupportFor, loadSchoolRows, type SchoolRow } from "@/lib/school-data";
+import { familySupportFor, loadSchoolRows, studentLoanFor, type SchoolRow } from "@/lib/school-data";
+import { outsideAidPerYear } from "@/lib/scholarships";
+import { loadGapModel } from "@/lib/gap-model-data";
+import { GapBoard } from "./gap-board";
 import { Card } from "@/components/ui";
 import { DueChip, DueText, PageHeader } from "@/components/brand";
 import { NotAdvice } from "@/components/loan-cost";
@@ -68,11 +70,13 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
   const viewer = preview ? { ...me, role: "student" as const } : me;
   const isParent = viewer.role === "parent"; // whose view this page renders
   const db = await getDb();
-  const [latest, rows, support, student] = await Promise.all([
+  const [latest, rows, support, student, loan, outside] = await Promise.all([
     db.query.recommendations.findFirst({ where: eq(schema.recommendations.householdId, me.householdId), orderBy: [desc(schema.recommendations.createdAt)] }),
     loadSchoolRows(me.householdId, viewer),
     familySupportFor(me.householdId, viewer),
     me.role === "parent" ? householdStudent(me.householdId) : null,
+    studentLoanFor(me.householdId),
+    outsideAidPerYear(me.householdId),
   ]);
   const who = { isParent, preview, studentFirst: student?.name.split(" ")[0] || "the student", shared: support.shared };
 
@@ -101,98 +105,49 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
     .map(({ s, row }) => ({ row, s: { ...s, estimatedGapLow: less(s.estimatedGapLow, row.support + row.studentLoan), estimatedGapHigh: less(s.estimatedGapHigh, row.support + row.studentLoan) } }))
     .sort((a, b) => (a.s.estimatedGapLow ?? a.row.gap ?? 1e9) - (b.s.estimatedGapLow ?? b.row.gap ?? 1e9));
   const scale = Math.max(...schools.map((x) => x.row.costOfAttendance ?? 0), 1);
-  const lowest = schools[0];
-  const lever = [...schools].sort((a, b) => ((b.s.estimatedGapHigh ?? 0) - (b.s.estimatedGapLow ?? 0)) - ((a.s.estimatedGapHigh ?? 0) - (a.s.estimatedGapLow ?? 0)))[0];
   const nextDeadline = o.topScholarships.filter((t) => t.deadline && daysFromToday(t.deadline) >= 0).sort((a, b) => a.deadline!.localeCompare(b.deadline!))[0];
+  const model = await loadGapModel(viewer, rows, latest.data, support, loan, outside);
   const written = latest.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
 
   return (
     <div className="space-y-8">
       <Header written={written} who={who} hiddenFromStudent={hiddenFromStudent} />
 
-      {/* the three numbers that matter */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <HeadlineCard to={lowest?.row.id}>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Best realistic gap</p>
-          <p className="mt-1 font-display text-4xl font-bold tabular-nums">{k(lowest?.s.estimatedGapLow ?? lowest?.row.gap)}<span className="text-base text-muted">/yr</span></p>
-          <p className="mt-1 truncate text-sm text-muted">
-            {lowest?.row.name}
-            {lowest?.s.estimatedGapLow != null && lowest.row.gap != null && lowest.row.gap !== lowest.s.estimatedGapLow && (
-              <> · {k(lowest.row.gap)} today</>
+      <GapBoard
+        model={model}
+        itemized={support.itemized}
+        canPlay={isParent && !preview}
+        studentFirst={who.studentFirst}
+        actions={Object.fromEntries(schools.map(({ s, row }) => [row.id, s.actions[0] ?? ""]))}
+        drawerIds={schools.map(({ row }) => row.id)}
+        deadlineCard={
+          <Card>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted">Next scholarship deadline</p>
+            {nextDeadline ? (
+              <>
+                <p className={`mt-1 font-display text-4xl font-bold ${URGENCY_STYLE[urgencyOf(nextDeadline.deadline)].text}`}>{shortDate(nextDeadline.deadline)}</p>
+                <p className="mt-1 truncate text-sm text-muted">
+                  <DueText date={nextDeadline.deadline} /> · {nextDeadline.name}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-muted">None dated</p>
             )}
-          </p>
-        </HeadlineCard>
-        <HeadlineCard to={lever?.row.id}>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Biggest lever</p>
-          <p className="mt-1 font-display text-4xl font-bold tabular-nums">
-            −{k((lever?.s.estimatedGapHigh ?? 0) - (lever?.s.estimatedGapLow ?? 0))}<span className="text-base text-muted">/yr</span>
-          </p>
-          <p className="mt-1 truncate text-sm text-muted">{lever?.row.name}{lever?.s.actions[0] ? `: ${lever.s.actions[0]}` : ""}</p>
-        </HeadlineCard>
-        <Card>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Next scholarship deadline</p>
-          {nextDeadline ? (
-            <>
-              <p className={`mt-1 font-display text-4xl font-bold ${URGENCY_STYLE[urgencyOf(nextDeadline.deadline)].text}`}>{shortDate(nextDeadline.deadline)}</p>
-              <p className="mt-1 truncate text-sm text-muted">
-                <DueText date={nextDeadline.deadline} /> · {nextDeadline.name}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1 text-muted">None dated</p>
-          )}
-        </Card>
-      </div>
-
-      {/* written with family income in mind: parents only */}
-      {isParent && (
-        <details className="group rounded-2xl border border-line bg-surface px-6 py-4">
-          <summary className="cursor-pointer list-none text-sm">
-            <span className="font-semibold">The short version</span>
-            <span className="ml-2 text-muted group-open:hidden">{o.summary.split(". ")[0]}.</span>
-            <span className="ml-2 text-xs text-muted">· Parents only</span>
-          </summary>
-          <p className="mt-2 leading-relaxed text-muted">{o.summary}</p>
-        </details>
-      )}
-
-      {/* comparison: every school on one scale */}
-      <section>
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-display text-2xl font-bold tracking-tight">The gap, school by school</h2>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-good" />Aid in hand</span>
-            {rows[0]?.support ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brand/60" />Family support</span> : null}
-            {rows[0]?.studentLoan ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-warn/45" />Student loan</span> : null}
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-sm border border-good/60" style={{ background: "repeating-linear-gradient(135deg, var(--good-soft) 0 3px, transparent 3px 6px)" }} />
-              Still possible
-            </span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-ink/25" />Gap left</span>
-          </div>
-        </div>
-        <Card padded={false} className="divide-y divide-line">
-          {schools.map(({ s, row }) => (
-            <a key={row.id} href={`#s-${row.id}`} aria-label={`${row.name}: open the outlook`} className="group grid items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-paper/60 sm:grid-cols-[14rem_1fr_9.5rem_1rem]">
-              <span className="flex min-w-0 items-center gap-3">
-                <SchoolMark id={row.id} name={row.name} image={row.image} size={28} />
-                <span className="truncate text-sm font-medium">{row.name.replace(/^The /, "").replace(/ \(UTSA\)$/, "")}</span>
-              </span>
-              <GapBar row={row} low={s.estimatedGapLow} high={s.estimatedGapHigh} scale={scale} />
-              <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">
-                {s.estimatedGapLow != null && s.estimatedGapHigh != null && s.estimatedGapLow !== s.estimatedGapHigh
-                  ? `${k(s.estimatedGapLow)}–${k(s.estimatedGapHigh)}`
-                  : k(s.estimatedGapLow ?? s.estimatedGapHigh ?? row.gap)}
-                <span className="font-normal text-muted">/yr</span>
-              </span>
-              <span aria-hidden className="hidden text-muted transition group-hover:translate-x-0.5 group-hover:text-brand sm:block">›</span>
-            </a>
-          ))}
-        </Card>
-        <p className="mt-2 text-xs text-muted">
-          Bars share one scale: the whole bar is the yearly cost of attendance. Click a school for why, and what to do next.
-        </p>
-      </section>
+          </Card>
+        }
+      >
+        {/* written with family income in mind: parents only */}
+        {isParent && (
+          <details className="group rounded-2xl border border-line bg-surface px-6 py-4">
+            <summary className="cursor-pointer list-none text-sm">
+              <span className="font-semibold">The short version</span>
+              <span className="ml-2 text-muted group-open:hidden">{o.summary.split(". ")[0]}.</span>
+              <span className="ml-2 text-xs text-muted">· Parents only</span>
+            </summary>
+            <p className="mt-2 leading-relaxed text-muted">{o.summary}</p>
+          </details>
+        )}
+      </GapBoard>
 
       <SchoolDrawer
         schools={schools.map(({ s, row }) => ({
@@ -234,16 +189,6 @@ export default async function OutlookPage({ searchParams }: PageProps<"/outlook"
       </section>
       <NotAdvice />
     </div>
-  );
-}
-
-/** A headline number that opens its school's drawer. */
-function HeadlineCard({ to, children }: { to: string | undefined; children: ReactNode }) {
-  if (!to) return <Card>{children}</Card>;
-  return (
-    <a href={`#s-${to}`} className="group block rounded-2xl border border-line bg-surface p-6 transition hover:border-brand/40 hover:shadow-sm">
-      {children}
-    </a>
   );
 }
 

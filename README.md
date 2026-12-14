@@ -140,17 +140,18 @@ npx tsx scripts/earnings-to-sql.ts <household-id> earnings.json | ssh do02 'cd /
 
 The JSON follows `ProgramEarningsListSchema` (`src/lib/earnings-schema.ts`).
 
-### What if
+### Playing with the numbers (Outlook)
 
-**/what-if** (parents and the student) is the place to play with the numbers; Payback stays the real plan.
+Outlook's gap bars are drawn by `src/lib/gap-model.ts`. Money closes each school's gap in this order: aid in hand and outside scholarships (locked facts), extra merit the aid outlook thinks is possible (a guess), the 529, cash, the student's loan, and Parent PLUS last. Loans are borrowed only as the gap needs, at the yearly limits, and count after the fee.
 
-- 🔒 **Locked facts:** cost, aid in hand and scholarships won.
-- **Sliders:** loans, family help, Parent PLUS (parents only), extra merit (a share of what the aid outlook thinks is possible), the program, pay against the Scorecard median, raises, and the loan rate.
-- **Family help, by viewer:** a student whose parents don't share family support gets a family slider that starts at $0, labeled as their own guess.
-- **How the money flows:** family help goes first, then the student's loan, then Parent PLUS, each borrowed only as needed.
-- **The comparison:** **total cost** is four years of family cash, plus every loan dollar repaid, plus any gap still unfunded. Schools are compared with each other, and there's no "versus not going" ROI. The math lives in `src/lib/scenario.ts`.
+Parents get **Play with the numbers** above the bars:
 
-**Ask AI** gives one answer per person per week. It sends the scenario (no names, emails, income or balances) to Claude Opus 5.5 with the server-side refusal fallback (`src/lib/what-if-ai.ts`), and needs `ANTHROPIC_API_KEY`. The server rebuilds the scenario from the database under the viewer's own visibility rules, and takes only slider values from the browser. Each answer is logged in `ai_requests` with its tokens and estimated cost (about 7¢); that log enforces the weekly limit and is where paid credits would hook in.
+- **The sliders:** the 529 per year (capped at the balance spread over four years), cash, more merit (a share), the student's loan and Parent PLUS. They start from the profiles, and the bars and headline numbers move as you slide.
+- **Loan costs:** when loans are on, it shows what they'd cost to repay, and a per-school table of what's borrowed and repaid.
+- **Saved models:** up to three named ones per person (`saved_models`), to load or delete.
+- **Make this our plan:** writes the changed values back to the profiles after a confirmation that lists them. That's the 529's yearly amount, what you pay and Parent PLUS on the parent profile, and the student's loan on theirs. The merit guess is never saved.
+
+The What-if page and its Ask AI were removed for now (in git at `347368c`). The `ai_requests` table stays for when AI comes back.
 
 ### Terms, privacy and agreement
 

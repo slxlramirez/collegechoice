@@ -51,6 +51,20 @@ export async function saveStudentProfile(user: User, input: unknown, step?: stri
   return { ok: true };
 }
 
+/** Sets the student's federal loan plan (the student's profile; a parent may set it too). */
+export async function setStudentLoanPlan(student: User, mode: "off" | "max" | "custom", perYear?: number): Promise<void> {
+  const db = await getDb();
+  const current = await getStudentProfile(student.id);
+  const data: StudentProfileData = { ...(current?.data ?? {}), studentLoan: mode };
+  if (mode === "custom" && perYear != null) data.studentLoanPerYear = perYear;
+  else delete data.studentLoanPerYear;
+  if (current) {
+    await db.update(schema.studentProfiles).set({ data, updatedAt: new Date() }).where(eq(schema.studentProfiles.userId, student.id));
+  } else {
+    await db.insert(schema.studentProfiles).values({ userId: student.id, householdId: student.householdId, data, stepsDone: [] });
+  }
+}
+
 export async function getFamilyProfile(householdId: string): Promise<FamilyProfileData> {
   const db = await getDb();
   const row = await db.query.familyProfiles.findFirst({ where: eq(schema.familyProfiles.householdId, householdId) });
