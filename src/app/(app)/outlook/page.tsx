@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { OUTLOOK_OPEN_TO_STUDENTS } from "@/lib/outlook-access";
+import { outlookForStudent, outlookMoneyIssues } from "@/lib/outlook-privacy";
 import { householdStudent } from "@/lib/profile";
 import { daysFromToday, money, shortDate } from "@/lib/format";
 import { familySupportFor, loadSchoolRows, type SchoolRow } from "@/lib/school-data";
@@ -55,20 +56,22 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
 
 // Parents and the student. The parts written about family income (the short version, need-based
 // aid) are parents only, and family support counts in the student's numbers only when a parent
-// shares it (see familySupportFor).
-export default async function OutlookPage() {
+// shares it (see familySupportFor). A parent can preview exactly what the student sees (?as=student).
+export default async function OutlookPage({ searchParams }: PageProps<"/outlook">) {
   const me = await requireUser();
-  const isParent = me.role === "parent";
   // students get a 404, not a hint, while the outlook is parents only
-  if (!isParent && !OUTLOOK_OPEN_TO_STUDENTS) notFound();
+  if (me.role !== "parent" && !OUTLOOK_OPEN_TO_STUDENTS) notFound();
+  const preview = me.role === "parent" && (await searchParams).as === "student";
+  const viewer = preview ? { ...me, role: "student" as const } : me;
+  const isParent = viewer.role === "parent"; // whose view this page renders
   const db = await getDb();
   const [latest, rows, support, student] = await Promise.all([
     db.query.recommendations.findFirst({ where: eq(schema.recommendations.householdId, me.householdId), orderBy: [desc(schema.recommendations.createdAt)] }),
-    loadSchoolRows(me.householdId, me),
-    familySupportFor(me.householdId, me),
-    isParent ? householdStudent(me.householdId) : null,
+    loadSchoolRows(me.householdId, viewer),
+    familySupportFor(me.householdId, viewer),
+    me.role === "parent" ? householdStudent(me.householdId) : null,
   ]);
-  const who = { isParent, studentFirst: student?.name.split(" ")[0] || "the student", shared: support.shared };
+  const who = { isParent, preview, studentFirst: student?.name.split(" ")[0] || "the student", shared: support.shared };
 
   if (!latest) {
     return (
@@ -83,7 +86,9 @@ export default async function OutlookPage() {
     );
   }
 
-  const o = latest.data;
+  // the student gets the outlook with family-money lines (and the parents-only parts) taken out
+  const o = isParent ? latest.data : outlookForStudent(latest.data);
+  const hiddenFromStudent = isParent ? outlookMoneyIssues(latest.data).length : 0;
   const byName = new Map(rows.map((r) => [r.name.toLowerCase(), r]));
   // The outlook's estimates count aid only; take family support off them too, like every other gap.
   const less = (n: number | null, by: number) => (n == null ? null : Math.max(0, n - by));
@@ -100,7 +105,7 @@ export default async function OutlookPage() {
 
   return (
     <div className="space-y-8">
-      <Header written={written} who={who} />
+      <Header written={written} who={who} hiddenFromStudent={hiddenFromStudent} />
 
       {/* the three numbers that matter */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -119,7 +124,7 @@ export default async function OutlookPage() {
           <p className="mt-1 font-display text-4xl font-bold tabular-nums">
             −{k((lever?.s.estimatedGapHigh ?? 0) - (lever?.s.estimatedGapLow ?? 0))}<span className="text-base text-muted">/yr</span>
           </p>
-          <p className="mt-1 truncate text-sm text-muted">{lever?.row.name}: {lever?.s.actions[0]}</p>
+          <p className="mt-1 truncate text-sm text-muted">{lever?.row.name}{lever?.s.actions[0] ? `: ${lever.s.actions[0]}` : ""}</p>
         </HeadlineCard>
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Next scholarship deadline</p>
@@ -277,14 +282,16 @@ function SchoolDetail({ s, row, scale, isParent }: { s: SchoolOutlook; row: Scho
 
       <section>
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">The outlook</h3>
-        <p className="mt-1.5 leading-relaxed">{s.outlook}</p>
+        <p className="mt-1.5 leading-relaxed">{s.outlook || "More once the next award letters are in."}</p>
       </section>
 
       <div className={`grid gap-2 ${isParent ? "sm:grid-cols-2" : ""}`}>
-        <div className="rounded-xl bg-good-soft/60 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-good">More merit</p>
-          <p className="mt-1 text-sm">{s.likelyMoreMerit}</p>
-        </div>
+        {s.likelyMoreMerit && (
+          <div className="rounded-xl bg-good-soft/60 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-good">More merit</p>
+            <p className="mt-1 text-sm">{s.likelyMoreMerit}</p>
+          </div>
+        )}
         {/* reasons from the family's income band: parents only */}
         {isParent && (
           <div className="rounded-xl bg-paper p-3">
@@ -311,12 +318,34 @@ function SchoolDetail({ s, row, scale, isParent }: { s: SchoolOutlook; row: Scho
   );
 }
 
-type Who = { isParent: boolean; studentFirst: string; shared: boolean };
+type Who = { isParent: boolean; preview: boolean; studentFirst: string; shared: boolean };
 
-function Header({ written, who }: { written?: string; who: Who }) {
+function Header({ written, who, hiddenFromStudent = 0 }: { written?: string; who: Who; hiddenFromStudent?: number }) {
+  const hidden = hiddenFromStudent
+    ? ` ${hiddenFromStudent} line${hiddenFromStudent === 1 ? "" : "s"} below mention${hiddenFromStudent === 1 ? "s" : ""} family money, so ${who.studentFirst}'s view ${OUTLOOK_OPEN_TO_STUDENTS ? "leaves" : "will leave"} ${hiddenFromStudent === 1 ? "it" : "them"} out.`
+    : "";
   return (
     <PageHeader
-      eyebrow={who.isParent ? (OUTLOOK_OPEN_TO_STUDENTS ? `Shared with ${who.studentFirst}` : "Parents only") : "Paying for college"}
+      eyebrow={
+        who.preview
+          ? `Preview: what ${who.studentFirst} sees`
+          : who.isParent
+            ? OUTLOOK_OPEN_TO_STUDENTS
+              ? `Shared with ${who.studentFirst}`
+              : "Parents only"
+            : "Paying for college"
+      }
+      aside={
+        who.preview ? (
+          <Link href="/outlook" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
+            ← Back to your view
+          </Link>
+        ) : who.isParent ? (
+          <Link href="/outlook?as=student" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
+            Preview {who.studentFirst}&apos;s view
+          </Link>
+        ) : undefined
+      }
       title="Aid outlook"
       lede={
         <>
@@ -327,6 +356,14 @@ function Header({ written, who }: { written?: string; who: Who }) {
               {" "}
               {who.studentFirst} sees this page too, without the parts marked parents only
               {who.shared ? " and with family support as one combined number." : " and without family support (share it from your profile)."}
+              {hidden}
+            </>
+          )}
+          {who.isParent && !OUTLOOK_OPEN_TO_STUDENTS && hidden && <> {who.studentFirst} can&apos;t open this page yet.{hidden}</>}
+          {who.preview && (
+            <>
+              {" "}
+              This is exactly what {who.studentFirst} {OUTLOOK_OPEN_TO_STUDENTS ? "sees" : "would see once the outlook is opened to students"}.
             </>
           )}
         </>

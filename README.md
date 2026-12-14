@@ -99,7 +99,7 @@ A student's first visit goes to **/onboarding**, a 7-step walkthrough. The steps
 
 **/profile** shows the profile and the read to the student and parents.
 
-**Family profile (parents only, /finances).** Records merit vs need preference, income band, yearly budget, 529 savings, parents' employers and affiliations. It drives the scholarship fit check (employer and affiliation awards, and need-based awards marked unlikely for merit-first families) and the aid outlook. It also shows each school's gap against the budget.
+**Family profile (parents only, /finances).** Records merit vs need preference, income band, yearly budget, 529 savings, parents' employers and affiliations. It drives the scholarship fit check (employer and affiliation awards, and need-based awards marked unlikely for merit-first families) and the aid outlook. **Family support** (the 529's yearly amount plus what the parents plan to pay) comes off the gap at every school. The student doesn't see it unless a parent ticks "Share family support", and then only as one combined yearly number.
 
 ### Scholarships
 
@@ -112,13 +112,15 @@ A student's first visit goes to **/onboarding**, a 7-step walkthrough. The steps
 
 The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished and from the **Re-check fits** button. Statuses go from new to interested to applying (which adds an "Apply: …" to-do with the deadline) to submitted to won (yearly amount and years). **Won scholarships reduce the gap at every school**, since they go with him.
 
-### Aid outlook (parents only)
+### Aid outlook (parents only for now)
 
 **/outlook** shows the latest `recommendations` row. It gives each school's likely final aid, the merit still possible, a realistic need-aid view for the family's income, an estimated gap range and next moves. It also lists the best scholarship bets and things to watch out for. It's written in a Claude Code session from the profiles, awards, costs and scholarship list, then stored with:
 
 ```bash
 npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
 ```
+
+Students can't open it until `OUTLOOK_OPEN_TO_STUDENTS` (`src/lib/outlook-access.ts`) is turned on. When it's on, the student's view has no summary and no need-based notes. It also drops any sentence or item that mentions family money: income, the budget, the 529, savings, taxes or hardship (`src/lib/outlook-privacy.ts`). The loading script lists those lines. While the outlook is open to students, the script refuses to load them unless you pass `--hide-from-student`. `RecommendationsSchema` tells the writer which fields the student reads.
 
 ### Special circumstances (parents only)
 

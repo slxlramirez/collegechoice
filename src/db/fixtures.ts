@@ -1,6 +1,9 @@
 import "server-only";
 import { getDb, schema } from "@/db";
 import type { Role } from "@/db/schema";
+import type { FamilyProfileData } from "@/lib/profile-schema";
+import type { Recommendations } from "@/lib/recommendations-schema";
+import type { SchoolProfile } from "@/lib/research-schema";
 
 // Test data for local development. Uses the reserved `.test` domain so
 // nothing here can ever be a real address. As features land (student
@@ -38,11 +41,84 @@ export const FIXTURE_USERS: FixtureUser[] = [
   },
 ];
 
+/** A complete research profile with example numbers (not researched), so school pages render. */
+function exampleProfile(name: string, costOfAttendance: number, tuition: number, merit: { name: string; amount: string }): SchoolProfile {
+  return {
+    summary: `${name}: example research for local development, not real figures.`,
+    facts: {
+      setting: null,
+      undergradEnrollment: null,
+      acceptanceRatePercent: null,
+      costOfAttendance,
+      costOfAttendanceNote: "Example figure",
+      tuition,
+      averageNetPrice: null,
+      testPolicy: null,
+    },
+    applicationDeadlines: [{ round: "Regular Decision", date: "2027-01-15", decisionBy: "2027-04-01", notes: "" }],
+    financialAid: { formsRequired: ["FAFSA", "CSS Profile"], priorityDeadline: "2027-02-01", notes: "", aidUrl: null, netPriceCalculatorUrl: null },
+    scholarships: [{ name: merit.name, kind: "merit", amount: merit.amount, deadline: null, automatic: true, howToApply: "Considered with admission.", url: null }],
+    programNotes: "",
+    tasks: [],
+    sources: [],
+  };
+}
+
 export const FIXTURE_SCHOOLS = [
-  { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student" },
-  { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent" },
-  { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student" },
-];
+  { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student", profile: exampleProfile("Rice University", 82000, 62000, { name: "Trustee Distinction Scholarship", amount: "Up to $20,000/yr" }) },
+  { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent", profile: exampleProfile("Purdue University", 49000, 31000, { name: "Presidential Scholarship", amount: "$4,000–$12,000/yr" }) },
+  { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Baylor University", 76000, 56000, { name: "Regents Gold Scholarship", amount: "Up to $26,000/yr" }) },
+].map((s) => ({ ...s, researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
+
+/** Parents' family profile: a 529 ($15k/yr) and a planned $30k/yr, not shared with the student. */
+export const FIXTURE_FAMILY: FamilyProfileData = {
+  aidPreference: "both",
+  incomeBand: "100_150k",
+  annualBudget: 30000,
+  savings529: 60000,
+  plan529Name: "Texas College Savings Plan",
+  kidsInCollege: 1,
+};
+
+/**
+ * An aid outlook. Gap estimates count aid only (the page takes family support off). Two lines
+ * mention family money on purpose (Rice's outlook and an action), so the student view's
+ * redaction (lib/outlook-privacy.ts) has something to hide.
+ */
+export const FIXTURE_OUTLOOK: Recommendations = {
+  summary: "Rice is already the closest to affordable thanks to two big awards. With your $30k a year and the 529, Rice leaves very little to find.",
+  schools: [
+    {
+      school: "Rice University",
+      outlook: "Rice has met most of the cost already with merit and a grant. A small increase is possible on appeal if family income has changed.",
+      likelyMoreMerit: "None expected; Rice rarely adds merit after the first offer.",
+      needAidOutlook: "At a $100k–$150k income, the grant is likely near its ceiling.",
+      estimatedGapLow: 45500,
+      estimatedGapHigh: 49500,
+      actions: ["Confirm the Trustee scholarship's 3.0 GPA renewal", "File an aid appeal with the 2026 tax return"],
+    },
+    {
+      school: "Purdue University",
+      outlook: "Purdue's merit decisions come in March; engineering admits with Sam's scores often get the Presidential award.",
+      likelyMoreMerit: "Presidential Scholarship, $4,000–$12,000/yr, automatic with admission.",
+      needAidOutlook: "Little need-based aid for out-of-state families.",
+      estimatedGapLow: 39000,
+      estimatedGapHigh: 49000,
+      actions: ["Send the final transcript in January"],
+    },
+    {
+      school: "Baylor University",
+      outlook: "Baylor's merit tiers move with test scores, so the new SAT could change the offer a lot.",
+      likelyMoreMerit: "Regents Gold, up to $26,000/yr, if the new SAT lands in the top tier.",
+      needAidOutlook: "Some Baylor grant is possible; the CSS Profile decides it.",
+      estimatedGapLow: 50000,
+      estimatedGapHigh: 76000,
+      actions: ["Send the updated SAT score", "Apply by the Jan 15 scholarship deadline"],
+    },
+  ],
+  topScholarships: [{ name: "Engineering Honors Award", why: "Large and likely given the profile", deadline: "2027-01-15" }],
+  watchOuts: ["Rice's Trustee scholarship needs a 3.0 every year."],
+};
 
 export const FIXTURE_AWARDS = [
   { id: "fixture-award-1", schoolId: "fixture-school-1", kind: "merit" as const, name: "Trustee Distinction Scholarship", annualAmount: 20000, years: 4, notes: "Keep a 3.0 GPA" },
@@ -90,6 +166,11 @@ export async function seedFixtures(): Promise<void> {
   await db
     .insert(schema.tasks)
     .values(FIXTURE_TASKS().map((t) => ({ ...t, householdId: FIXTURE_HOUSEHOLD.id, createdById: "fixture-parent" })))
+    .onConflictDoNothing();
+  await db.insert(schema.familyProfiles).values({ householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_FAMILY, updatedById: "fixture-parent" }).onConflictDoNothing();
+  await db
+    .insert(schema.recommendations)
+    .values({ id: "fixture-outlook", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_OUTLOOK, createdAt: new Date("2026-12-13T12:00:00Z") })
     .onConflictDoNothing();
 }
 
