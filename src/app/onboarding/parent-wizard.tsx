@@ -220,7 +220,7 @@ export function ParentWizard({
 
       <div>
         <p className="text-4xl">{step.emoji}</p>
-        <h1 className="mt-2 font-display text-3xl">{i === 0 ? `Hi ${firstName}. ${step.title}` : step.title}</h1>
+        <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">{i === 0 ? `Hi ${firstName}. ${step.title}` : step.title}</h1>
         <p className="mt-1 text-muted">{step.blurb}</p>
       </div>
 

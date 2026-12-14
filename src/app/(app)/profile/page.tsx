@@ -5,6 +5,7 @@ import { MAX_READS, profileAiEnabled } from "@/lib/profile-ai";
 import { Card } from "@/components/ui";
 import { FamilyForm } from "./family-form";
 import { RefreshRead } from "./refresh-read";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Profile · College Choice" };
 
@@ -43,22 +44,19 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
     const family = await getFamilyProfile(user.householdId);
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium uppercase tracking-widest text-accent">Parents only</p>
-            <h1 className="mt-1 font-display text-3xl">Parent profile</h1>
-            <p className="mt-1 max-w-2xl text-muted">
-              Your family&apos;s answers: aid preference, income band, budget, employers and affiliations, and the 529. Students can&apos;t
-              open this, and nothing here shows in their view unless you share the 529 below.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink">
-              Walk me through it
-            </Link>
-            <ParentTabs on="family" studentFirst={studentFirst} />
-          </div>
-        </div>
+        <PageHeader
+          eyebrow="Parents only"
+          title="Parent profile"
+          lede="Your family's answers: aid preference, income band, budget, employers and affiliations, and the 529. Students can't open this, and nothing here shows in their view unless you share the 529 below."
+          aside={
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink">
+                Walk me through it
+              </Link>
+              <ParentTabs on="family" studentFirst={studentFirst} />
+            </div>
+          }
+        />
         <Card className="max-w-3xl">
           <FamilyForm initial={family} studentName={studentFirst} />
         </Card>
@@ -78,30 +76,28 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl">{isStudent ? "Your profile" : `${first}'s profile`}</h1>
-          <p className="mt-1 text-muted">
-            {done}/{ONBOARDING_STEPS.length} sections filled in
-            {row?.completedAt ? " · complete" : ""}. Scholarship matches and recommendations come from this.
-          </p>
-        </div>
-        {isStudent ? (
-          <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink">
-            {row?.completedAt ? "Edit in the walkthrough" : "Continue the walkthrough →"}
-          </Link>
-        ) : (
-          <ParentTabs on="student" studentFirst={studentFirst} />
-        )}
-      </div>
+      <PageHeader
+        eyebrow={`${done} of ${ONBOARDING_STEPS.length} sections${row?.completedAt ? " · complete" : ""}`}
+        title={isStudent ? "Your profile" : `${first}'s profile`}
+        lede="Scholarship matches and recommendations come from this."
+        aside={
+          isStudent ? (
+            <Link href="/onboarding" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink">
+              {row?.completedAt ? "Edit in the walkthrough" : "Continue the walkthrough →"}
+            </Link>
+          ) : (
+            <ParentTabs on="student" studentFirst={studentFirst} />
+          )
+        }
+      />
 
       {read ? (
         <Card className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-accent">Coach&apos;s read</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Coach&apos;s read</p>
             {profileAiEnabled() && (row?.coachReads ?? 0) < MAX_READS && <RefreshRead />}
           </div>
-          <p className="font-display text-xl">{read.headline}</p>
+          <p className="font-display text-2xl font-bold leading-snug tracking-tight">{read.headline}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {[
               ["💪 What stands out", read.strengths],
@@ -140,7 +136,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
-            <h2 className="font-semibold">Basics & numbers</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Basics & numbers</h2>
             <dl className="mt-2 divide-y divide-line">
               <Row label="High school" value={[p.highSchool, p.city, p.county && `${p.county} County`].filter(Boolean).join(", ")} />
               <Row label="Graduating" value={p.gradYear} />
@@ -153,7 +149,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </dl>
           </Card>
           <Card>
-            <h2 className="font-semibold">Where they&apos;re headed</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Where they&apos;re headed</h2>
             <dl className="mt-2 divide-y divide-line">
               <Row label="Majors" value={p.majors} />
               <Row label="Career goal" value={p.careerGoal} />
@@ -165,7 +161,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </dl>
           </Card>
           <Card>
-            <h2 className="font-semibold">Activities</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Activities</h2>
             <ul className="mt-2 divide-y divide-line">
               {(p.activities ?? []).map((a, i) => (
                 <li key={i} className="py-2 text-sm">
@@ -177,7 +173,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </ul>
           </Card>
           <Card>
-            <h2 className="font-semibold">Honors & unlockers</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight">Honors & unlockers</h2>
             <ul className="mt-2 divide-y divide-line">
               {(p.honors ?? []).map((h, i) => (
                 <li key={i} className="py-2 text-sm">{h.name} <span className="text-muted">· {h.level}{h.year ? ` · ${h.year}` : ""}</span></li>

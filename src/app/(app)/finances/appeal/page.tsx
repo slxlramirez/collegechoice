@@ -8,6 +8,7 @@ import { Card } from "@/components/ui";
 import { SchoolMark } from "../../schools/tabs";
 import { decideFact, removeAppealFile } from "./actions";
 import { NotesForm, RequestButton, UploadForm } from "./forms";
+import { PageHeader } from "@/components/brand";
 
 export const metadata = { title: "Special circumstances · College Choice" };
 
@@ -62,20 +63,22 @@ export default async function AppealPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-widest text-accent">Parents only</p>
-          <h1 className="mt-1 font-display text-3xl">Special circumstances</h1>
-          <p className="mt-1 max-w-2xl text-muted">
+      <PageHeader
+        eyebrow="Parents only"
+        title="Special circumstances"
+        lede={
+          <>
             When an illness, disability, caregiving or a job change has limited what your family earns, a college&apos;s financial aid
             office can use <em>professional judgment</em> to reconsider your aid, and some need-based scholarships weigh the same story.
             Drop off your packet here; it&apos;s read against every school and scholarship on your list.
-          </p>
-        </div>
-        <Link href="/finances" className="text-sm font-medium text-muted hover:text-ink">
-          ← Finances
-        </Link>
-      </div>
+          </>
+        }
+        aside={
+          <Link href="/finances" className="text-sm font-medium text-muted hover:text-ink">
+            ← Finances
+          </Link>
+        }
+      />
 
       <Card className="border-brand/30 bg-brand-soft/40 text-sm">
         <strong>Private.</strong> Only parents can open this page. Students never see the packet or the plan, and it isn&apos;t in the

@@ -108,7 +108,7 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
 
       <div>
         <p className="text-4xl">{step.emoji}</p>
-        <h1 className="mt-2 font-display text-3xl">{i === 0 ? `Hey ${firstName}! ${step.title}` : step.title}</h1>
+        <h1 className="mt-2 font-display text-4xl font-bold leading-tight tracking-tight">{i === 0 ? `Hey ${firstName}! ${step.title}` : step.title}</h1>
         <p className="mt-1 text-muted">{step.blurb}</p>
       </div>
 
@@ -372,12 +372,12 @@ function Finished({ firstName, result, aiOn }: { firstName: string; result: { re
     <div className="space-y-6">
       <div className="text-center">
         <p className="text-5xl">🎉</p>
-        <h1 className="mt-3 font-display text-3xl">Nice work, {firstName}.</h1>
+        <h1 className="mt-3 font-display text-4xl font-bold leading-tight tracking-tight">Nice work, {firstName}.</h1>
         <p className="mt-1 text-muted">Your profile is in. Here&apos;s what it says about you.</p>
       </div>
       {r ? (
         <div className="space-y-4 rounded-2xl border border-line bg-surface p-6">
-          <p className="font-display text-xl">{r.headline}</p>
+          <p className="font-display text-2xl font-bold leading-snug tracking-tight">{r.headline}</p>
           <Block title="💪 What stands out" items={r.strengths} />
           <Block title="🧵 Your story" items={r.storyThemes} />
           <Block title="💰 Where to hunt for scholarships" items={r.scholarshipAngles} />
