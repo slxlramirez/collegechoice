@@ -67,7 +67,7 @@ export default async function InboxPage() {
             const st = STATUS[it.status];
             const att = files.filter((f) => f.itemId === it.id);
             return (
-              <Card key={it.id} className="!p-5">
+              <Card key={it.id} id={`item-${it.id}`} className="scroll-mt-24 !p-5 target:border-brand">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-medium">{it.subject || "(no subject)"}</p>

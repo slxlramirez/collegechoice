@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { devLoginEnabled } from "@/lib/dev";
 import { Wordmark } from "@/components/ui";
 import { signOut } from "../auth/verify/actions";
+import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -13,7 +14,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!user.name) redirect("/welcome");
 
   const db = await getDb();
-  const household = await db.query.households.findFirst({ where: eq(schema.households.id, user.householdId) });
+  const [household, [attention]] = await Promise.all([
+    db.query.households.findFirst({ where: eq(schema.households.id, user.householdId) }),
+    // Inbox now lives in the account menu, so flag the items that need a person.
+    db
+      .select({ n: count() })
+      .from(schema.intakeItems)
+      .where(and(eq(schema.intakeItems.householdId, user.householdId), inArray(schema.intakeItems.status, ["held", "failed"]))),
+  ]);
   const isParent = user.role === "parent";
 
   const links = [
@@ -21,9 +29,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     { href: "/schools", label: "Schools" },
     { href: "/scholarships", label: "Scholarships" },
     { href: "/plan", label: "Game plan" },
-    { href: "/inbox", label: "Inbox" },
-    { href: "/profile", label: "Profile" },
-    { href: "/household", label: "Family" },
+    { href: "/timeline", label: "Timeline" },
     ...(isParent
       ? [
           { href: "/outlook", label: "Outlook", locked: true },
@@ -48,15 +54,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Wordmark />
           </Link>
           <NavLinks links={links} />
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden text-muted sm:inline">
-              {household?.name} · <span className="text-ink">{user.name}</span>
-            </span>
-            <form action={signOut}>
-              <button className="text-muted hover:text-ink" type="submit">
-                Sign out
-              </button>
-            </form>
+          <div className="ml-auto flex items-center">
+            <AccountMenu name={user.name} role={user.role} household={household?.name ?? ""} inboxAttention={attention?.n ?? 0} signOut={signOut} />
           </div>
         </div>
       </header>
