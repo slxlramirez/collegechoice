@@ -41,6 +41,16 @@ export const FIXTURE_USERS: FixtureUser[] = [
   },
 ];
 
+/** n days ago at mid-morning Central, for history that reads like a real season. */
+function daysAgo(n: number, hour = 10): Date {
+  const d = new Date(Date.now() - n * 86_400_000);
+  d.setUTCHours(hour + 6, 0, 0, 0);
+  return d;
+}
+
+/** When each fixture school joined the list. */
+const ADDED_DAYS_AGO: Record<string, number> = { "fixture-school-1": 58, "fixture-school-2": 52, "fixture-school-3": 21 };
+
 /** A complete research profile with example numbers (not researched), so school pages render. */
 function exampleProfile(name: string, costOfAttendance: number, tuition: number, merit: { name: string; amount: string }): SchoolProfile {
   return {
@@ -55,7 +65,10 @@ function exampleProfile(name: string, costOfAttendance: number, tuition: number,
       averageNetPrice: null,
       testPolicy: null,
     },
-    applicationDeadlines: [{ round: "Regular Decision", date: "2027-01-15", decisionBy: "2027-04-01", notes: "" }],
+    applicationDeadlines: [
+      { round: "Early Action", date: "2026-11-01", decisionBy: "2026-12-15", notes: "" },
+      { round: "Regular Decision", date: "2027-01-15", decisionBy: "2027-04-01", notes: "" },
+    ],
     financialAid: { formsRequired: ["FAFSA", "CSS Profile"], priorityDeadline: "2027-02-01", notes: "", aidUrl: null, netPriceCalculatorUrl: null },
     scholarships: [{ name: merit.name, kind: "merit", amount: merit.amount, deadline: null, automatic: true, howToApply: "Considered with admission.", url: null }],
     programNotes: "",
@@ -68,7 +81,7 @@ export const FIXTURE_SCHOOLS = [
   { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student", profile: exampleProfile("Rice University", 82000, 62000, { name: "Trustee Distinction Scholarship", amount: "Up to $20,000/yr" }) },
   { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent", profile: exampleProfile("Purdue University", 49000, 31000, { name: "Presidential Scholarship", amount: "$4,000–$12,000/yr" }) },
   { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Baylor University", 76000, 56000, { name: "Regents Gold Scholarship", amount: "Up to $26,000/yr" }) },
-].map((s) => ({ ...s, researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
+].map((s) => ({ ...s, createdAt: daysAgo(ADDED_DAYS_AGO[s.id]), researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
 
 /**
  * Parents' family profile: a 529 ($15k/yr), a planned $30k/yr and a $10k/yr Parent PLUS, not
@@ -157,7 +170,41 @@ export const FIXTURE_TASKS = () => [
   { id: "fixture-task-2", schoolId: "fixture-school-3", title: "Regular Decision application", detail: "Common App plus Baylor's short answers.", dueDate: inDays(9), category: "application" as const, owner: "student" as const, url: "", source: "manual" as const },
   { id: "fixture-task-3", schoolId: null, title: "Schedule spring campus visits", detail: "", dueDate: inDays(40), category: "visit" as const, owner: "both" as const, url: "", source: "manual" as const },
   { id: "fixture-task-4", schoolId: "fixture-school-1", title: "Accept or decline the admission offer", detail: "", dueDate: null, category: "enrollment" as const, owner: "both" as const, url: "", source: "manual" as const },
+  { id: "fixture-task-5", schoolId: null, title: "Ask two teachers for recommendation letters", detail: "", dueDate: inDays(-45), category: "application" as const, owner: "student" as const, url: "", source: "manual" as const, done: true, doneById: "fixture-student", doneAt: daysAgo(48) },
+  { id: "fixture-task-6", schoolId: "fixture-school-1", title: "Send SAT scores", detail: "", dueDate: inDays(-44), category: "testing" as const, owner: "student" as const, url: "", source: "manual" as const, done: true, doneById: "fixture-student", doneAt: daysAgo(46) },
 ];
+
+/**
+ * The season so far, as the change log would have recorded it: schools added and applied to, an
+ * admission with its award letter, to-dos checked off, scholarships won and started. The timeline
+ * reads its journey from here.
+ */
+export const FIXTURE_HISTORY = () => {
+  const h = FIXTURE_HOUSEHOLD.id;
+  const rice = { schoolId: "fixture-school-1", schoolName: "Rice University" };
+  const purdue = { schoolId: "fixture-school-2", schoolName: "Purdue University" };
+  const baylor = { schoolId: "fixture-school-3", schoolName: "Baylor University" };
+  const none = { schoolId: null, schoolName: "" };
+  const rows = [
+    { id: "fixture-log-1", ...rice, entity: "school" as const, entityId: rice.schoolId, summary: "Added to the list (Considering)", before: null, after: { name: rice.schoolName, status: "considering" }, userId: "fixture-student", createdAt: daysAgo(58) },
+    { id: "fixture-log-2", ...purdue, entity: "school" as const, entityId: purdue.schoolId, summary: "Added to the list (Considering)", before: null, after: { name: purdue.schoolName, status: "considering" }, userId: "fixture-parent", createdAt: daysAgo(52) },
+    { id: "fixture-log-3", ...rice, entity: "school" as const, entityId: rice.schoolId, summary: "Status Considering → Applying", before: { status: "considering" }, after: { status: "applying" }, userId: "fixture-student", createdAt: daysAgo(50) },
+    { id: "fixture-log-4", ...none, entity: "task" as const, entityId: "fixture-task-5", summary: "Checked off: Ask two teachers for recommendation letters", before: { done: false }, after: { done: true }, userId: "fixture-student", createdAt: daysAgo(48) },
+    { id: "fixture-log-5", ...purdue, entity: "school" as const, entityId: purdue.schoolId, summary: "Status Considering → Applying", before: { status: "considering" }, after: { status: "applying" }, userId: "fixture-student", createdAt: daysAgo(47) },
+    { id: "fixture-log-6", ...rice, entity: "task" as const, entityId: "fixture-task-6", summary: "Checked off: Send SAT scores", before: { done: false }, after: { done: true }, userId: "fixture-student", createdAt: daysAgo(46) },
+    { id: "fixture-log-7", ...none, entity: "scholarship" as const, entityId: "fixture-sch-6", summary: "Scholarship Example Credit Union Scholarship: Applying → Submitted", before: { status: "applying" }, after: { status: "submitted" }, userId: "fixture-parent", createdAt: daysAgo(45) },
+    { id: "fixture-log-8", ...rice, entity: "school" as const, entityId: rice.schoolId, summary: "Status Applying → Applied", before: { status: "applying" }, after: { status: "applied" }, userId: "fixture-student", createdAt: daysAgo(44, 21) },
+    { id: "fixture-log-9", ...purdue, entity: "school" as const, entityId: purdue.schoolId, summary: "Status Applying → Applied", before: { status: "applying" }, after: { status: "applied" }, userId: "fixture-student", createdAt: daysAgo(43, 22) },
+    { id: "fixture-log-10", ...none, entity: "scholarship" as const, entityId: "fixture-sch-6", summary: "Scholarship won: Example Credit Union Scholarship, $1,000/yr for 1 yr", before: { status: "submitted" }, after: { status: "won", wonAnnualAmount: 1000, wonYears: 1 }, userId: "fixture-parent", createdAt: daysAgo(30) },
+    { id: "fixture-log-11", ...baylor, entity: "school" as const, entityId: baylor.schoolId, summary: "Added to the list (Considering)", before: null, after: { name: baylor.schoolName, status: "considering" }, userId: "fixture-parent", createdAt: daysAgo(21) },
+    { id: "fixture-log-12", ...none, entity: "scholarship" as const, entityId: "fixture-sch-5", summary: "Scholarship Example Robotics League Scholarship: Applying → Submitted", before: { status: "applying" }, after: { status: "submitted" }, userId: "fixture-student", createdAt: daysAgo(12) },
+    { id: "fixture-log-13", ...rice, entity: "school" as const, entityId: rice.schoolId, summary: "Status Applied → Admitted", before: { status: "applied" }, after: { status: "admitted" }, userId: null, source: "email", createdAt: daysAgo(6, 17) },
+    { id: "fixture-log-14", ...rice, entity: "award" as const, entityId: "fixture-award-1", summary: "Award added: Trustee Distinction Scholarship, $20,000/yr for 4 yr (merit)", before: null, after: { name: "Trustee Distinction Scholarship", kind: "merit", annualAmount: 20000, years: 4 }, userId: null, source: "email", createdAt: daysAgo(6, 17) },
+    { id: "fixture-log-15", ...rice, entity: "award" as const, entityId: "fixture-award-2", summary: "Award added: Rice Investment grant, $12,500/yr for 4 yr (need)", before: null, after: { name: "Rice Investment grant", kind: "need", annualAmount: 12500, years: 4 }, userId: null, source: "email", createdAt: daysAgo(6, 17) },
+    { id: "fixture-log-16", ...none, entity: "scholarship" as const, entityId: "fixture-sch-1", summary: "Scholarship Example Area Foundation Scholarship: Not tracked → Applying", before: { status: "new" }, after: { status: "applying" }, userId: "fixture-student", createdAt: daysAgo(3) },
+  ];
+  return rows.map((r) => ({ source: "manual", ...r, householdId: h }));
+};
 
 /**
  * Example outside scholarships (made-up names): mostly untracked, one being applied for (with its
@@ -220,6 +267,7 @@ export async function seedFixtures(): Promise<void> {
     .insert(schema.scholarships)
     .values(sch.map((x) => ({ ...x, householdId: FIXTURE_HOUSEHOLD.id })))
     .onConflictDoNothing();
+  await db.insert(schema.changeLog).values(FIXTURE_HISTORY()).onConflictDoNothing();
   await db.insert(schema.familyProfiles).values({ householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_FAMILY, updatedById: "fixture-parent" }).onConflictDoNothing();
   await db
     .insert(schema.studentProfiles)

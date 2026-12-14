@@ -243,6 +243,7 @@ export async function toggleTask(formData: FormData): Promise<void> {
   revalidatePath("/plan");
   revalidatePath("/schools", "layout");
   revalidatePath("/scholarships");
+  revalidatePath("/timeline");
   revalidatePath("/");
 }
 
