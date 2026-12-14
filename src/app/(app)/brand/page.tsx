@@ -214,7 +214,7 @@ export default async function BrandPage() {
       <Block id="themes" eyebrow="03 · Themes" title="Two looks, light and dark, one brand">
         <p className="mb-4 max-w-3xl text-muted">
           <strong className="text-ink">Kidney</strong> is warm and playful: oat, plum and kidney pink. <strong className="text-ink">Stone</strong> is the
-          same brand with harder edges: limestone, graphite and cobalt (yes, as in kidney stone). Each comes in light and dark. Everyone picks their own on{" "}
+          same brand with harder edges: limestone, graphite and cobalt (yes, as in kidney stone). Each comes in light and dark. Everyone picks their own when they first sign in, and any time after on{" "}
           <strong className="text-ink">Profile → Appearance</strong>, and &ldquo;Match my device&rdquo; follows the phone or computer. Layout, type,
           words and the meaning colors are identical, so a parent on Stone and a student on Kidney are looking at the same app.
         </p>

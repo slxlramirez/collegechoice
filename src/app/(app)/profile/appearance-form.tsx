@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { COLOR_MODES, MODE_LABEL, THEMES, THEME_INFO, type ColorMode, type Theme } from "@/lib/appearance";
-import { Wordmark } from "@/components/ui";
+import { ThemePreview, applyAppearance } from "@/components/theme-preview";
 import { saveAppearance } from "./appearance-actions";
 
 /**
@@ -19,8 +19,7 @@ export function AppearanceForm({ theme: initialTheme, colorMode: initialMode }: 
     const m = next.mode ?? mode;
     setTheme(t);
     setMode(m);
-    document.documentElement.setAttribute("data-theme", t);
-    document.documentElement.setAttribute("data-mode", m);
+    applyAppearance(t, m);
     const data = new FormData();
     data.set("theme", t);
     data.set("colorMode", m);
@@ -35,27 +34,7 @@ export function AppearanceForm({ theme: initialTheme, colorMode: initialMode }: 
           {THEMES.map((t) => (
             <label key={t} className="cursor-pointer">
               <input type="radio" name="theme" value={t} checked={theme === t} onChange={() => choose({ theme: t })} className="peer sr-only" />
-              <div
-                data-theme={t}
-                data-mode={mode}
-                className="overflow-hidden rounded-2xl border-2 border-line bg-paper text-ink transition peer-checked:border-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2"
-              >
-                <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
-                  <Wordmark className="text-base" />
-                  <span className="rounded-md bg-brand px-2.5 py-1 text-xs font-semibold text-brand-ink">Go do it →</span>
-                </div>
-                <div className="flex items-end justify-between gap-3 px-4 py-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">{THEME_INFO[t].name}</p>
-                    <p className="font-display text-2xl font-bold tabular-nums text-danger">$26,840</p>
-                  </div>
-                  <div className="flex gap-1" aria-hidden>
-                    {["bg-due-overdue", "bg-due-week", "bg-due-month", "bg-due-later", "bg-good"].map((c) => (
-                      <span key={c} className={`h-5 w-2.5 rounded-sm ${c}`} />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <ThemePreview theme={t} mode={mode} caption={THEME_INFO[t].name} />
               <p className="mt-1.5 text-sm">
                 <span className="font-semibold">{THEME_INFO[t].name}</span> <span className="text-muted">· {THEME_INFO[t].blurb}</span>
               </p>

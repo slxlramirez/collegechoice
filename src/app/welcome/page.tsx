@@ -1,29 +1,35 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { Card, Wordmark } from "@/components/ui";
+import { asColorMode, asTheme } from "@/lib/appearance";
+import { Wordmark } from "@/components/ui";
 import { WelcomeForm } from "./welcome-form";
 
 export const metadata = { title: "Welcome · Keep Your Kidneys" };
 
+// First sign-in (no name yet): theme, light or dark, name, then the walkthrough now or later.
 export default async function WelcomePage() {
   const user = await requireUser();
   const db = await getDb();
   const household = await db.query.households.findFirst({ where: eq(schema.households.id, user.householdId) });
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm text-center">
-        <Wordmark className="text-3xl" />
-        <h1 className="mt-6 font-display text-2xl">Welcome</h1>
-        <p className="mt-1 text-muted">
-          {user.role === "parent"
-            ? "Let's set up your family's workspace."
-            : "Your family set up a space to choose your college together."}
-        </p>
-        <Card className="mt-6">
-          <WelcomeForm isParent={user.role === "parent"} householdName={household?.name ?? ""} />
-        </Card>
+    <main className="flex flex-1 items-center justify-center px-4 py-12">
+      <div className="w-full max-w-3xl text-center">
+        <Wordmark className="text-2xl" />
+        <div className="mt-10">
+          <WelcomeForm
+            isParent={user.role === "parent"}
+            householdName={household?.name ?? ""}
+            intro={
+              user.role === "parent"
+                ? "Welcome. Let's set up your family's workspace, starting with how it looks to you."
+                : "Welcome. Your family set up a space to choose your college together. First, how should it look?"
+            }
+            initialTheme={asTheme(user.theme)}
+            initialMode={asColorMode(user.colorMode)}
+          />
+        </div>
       </div>
     </main>
   );

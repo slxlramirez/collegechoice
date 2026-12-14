@@ -8,7 +8,6 @@ import { loadSchoolBadges, loadSchoolRows } from "@/lib/school-data";
 import { money } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
-import { redirect } from "next/navigation";
 import { FocusCard } from "@/components/focus-card";
 import { todaysFocus } from "@/lib/focus";
 import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
@@ -77,8 +76,6 @@ export default async function HomePage() {
   const schoolOf = await loadSchoolBadges(user.householdId);
   const student = user.role === "student" ? user : await householdStudent(user.householdId);
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
-  // a student's first visit goes straight to the walkthrough
-  if (user.role === "student" && !studentProfile) redirect("/onboarding");
   const [rows, today] = await Promise.all([loadSchoolRows(user.householdId, user), todaysFocus(user)]);
   const inHand = (st: string) => st === "admitted" || st === "committed";
   const gapRows = rows
