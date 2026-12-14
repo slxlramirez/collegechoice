@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { SchoolProfileSchema, type SchoolProfile } from "./research-schema";
+import { ResearchOutputSchema, fromResearchOutput, type SchoolProfile } from "./research-schema";
 
 // Two steps:
 //   1. Claude researches the school on the web (web_search + web_fetch, server-side tools) and
@@ -93,12 +93,12 @@ export async function researchSchool(input: ResearchInput): Promise<SchoolProfil
   const parsed = await client.messages.parse({
     model: MODEL,
     max_tokens: 16000,
-    output_config: { effort: "low", format: zodOutputFormat(SchoolProfileSchema) },
+    output_config: { effort: "low", format: zodOutputFormat(ResearchOutputSchema) },
     system:
-      "Convert research notes about a college into the given JSON structure. Use only what the notes say; use null where the notes don't give a value. Dates must be YYYY-MM-DD. Keep every URL the notes cite in sources. Order tasks by due date, undated ones last.",
+      "Convert research notes about a college into the given JSON structure. Use only what the notes say; use an empty string where the notes don't give a value. Dates must be YYYY-MM-DD. Keep every URL the notes cite in sources. Order tasks by due date, undated ones last.",
     messages: [{ role: "user", content: `School: ${input.name}${input.program ? ` (${input.program})` : ""}\nToday: ${input.today}\n\nResearch notes:\n\n${notes}` }],
   });
   if (parsed.stop_reason === "refusal") throw new Error("Structuring the research was declined.");
   if (!parsed.parsed_output) throw new Error("The research couldn't be structured.");
-  return parsed.parsed_output;
+  return fromResearchOutput(parsed.parsed_output);
 }
