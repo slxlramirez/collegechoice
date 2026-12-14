@@ -27,6 +27,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <LoginForm />
         </Card>
         <p className="mt-6 text-center text-xs text-muted">Private family workspace. Access is by invitation.</p>
+        <p className="mt-2 text-center text-xs text-muted">
+          <Link href="/terms" className="underline">
+            Terms of Use
+          </Link>{" "}
+          ·{" "}
+          <Link href="/privacy" className="underline">
+            Privacy Policy
+          </Link>
+        </p>
         {devLoginEnabled() && (
           <p className="mt-4 text-center text-sm">
             <Link href="/dev" className="font-semibold text-accent underline">

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { requireAgreed } from "@/lib/agreements";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import { Wordmark } from "@/components/ui";
 import { WelcomeForm } from "./welcome-form";
@@ -10,6 +11,7 @@ export const metadata = { title: "Welcome · Keep Your Kidneys" };
 // First sign-in (no name yet): theme, light or dark, name, then the walkthrough now or later.
 export default async function WelcomePage() {
   const user = await requireUser();
+  await requireAgreed(user);
   const db = await getDb();
   const household = await db.query.households.findFirst({ where: eq(schema.households.id, user.householdId) });
 

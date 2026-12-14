@@ -530,3 +530,25 @@ export const aiRequests = pgTable(
   },
   (t) => [index("ai_requests_user_idx").on(t.userId, t.feature, t.createdAt)],
 );
+
+// Proof that someone agreed to the Terms and Privacy Policy: which versions, when, and from
+// where. A new row each time the documents change and they agree again (lib/agreements.ts).
+export const agreements = pgTable(
+  "agreements",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    termsVersion: text("terms_version").notNull(),
+    privacyVersion: text("privacy_version").notNull(),
+    statement: text("statement").notNull(), // the exact words they agreed to
+    ip: text("ip").notNull().default(""),
+    userAgent: text("user_agent").notNull().default(""),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("agreements_user_idx").on(t.userId, t.acceptedAt)],
+);

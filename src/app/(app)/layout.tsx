@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { requireAgreed } from "@/lib/agreements";
 import { OUTLOOK_OPEN_TO_STUDENTS } from "@/lib/outlook-access";
 import { devLoginEnabled } from "@/lib/dev";
 import { Wordmark } from "@/components/ui";
@@ -12,6 +13,7 @@ import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  await requireAgreed(user);
   if (!user.name) redirect("/welcome");
 
   const db = await getDb();
@@ -61,9 +63,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
       <footer className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pb-8 text-xs text-muted sm:px-6">
         <span>Keep Your Kidneys · close the gap, keep both</span>
-        <Link href="/brand" className="hover:text-ink">
-          Brand guide
-        </Link>
+        <span className="flex gap-4">
+          <Link href="/terms" className="hover:text-ink">
+            Terms
+          </Link>
+          <Link href="/privacy" className="hover:text-ink">
+            Privacy
+          </Link>
+          <Link href="/brand" className="hover:text-ink">
+            Brand guide
+          </Link>
+        </span>
       </footer>
     </div>
   );

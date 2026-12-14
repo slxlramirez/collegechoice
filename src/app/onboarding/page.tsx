@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { requireAgreed } from "@/lib/agreements";
 import { getAppeal } from "@/lib/appeal";
 import { getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { profileAiEnabled } from "@/lib/profile-ai";
@@ -14,6 +15,7 @@ export const metadata = { title: "Your profile · Keep Your Kidneys" };
 // connections and, optionally, the special-circumstances story and documents).
 export default async function OnboardingPage() {
   const user = await requireUser();
+  await requireAgreed(user);
   if (!user.name) redirect("/welcome");
   if (user.role === "parent") return <ParentOnboarding userName={user.name} householdId={user.householdId} />;
   const profile = await getStudentProfile(user.id);

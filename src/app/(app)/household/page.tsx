@@ -1,6 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { familyAgreements } from "@/lib/agreements";
+import { legalReady } from "@/lib/legal";
 import { Badge, Card } from "@/components/ui";
 import { cancelInvite } from "./actions";
 import { InviteForm, ResendButton } from "./invite-forms";
@@ -17,6 +19,7 @@ export default async function HouseholdPage() {
     orderBy: [asc(schema.users.createdAt)],
   });
   const isParent = user.role === "parent";
+  const agreed = isParent ? await familyAgreements(user.householdId, members.map((m) => m.id)) : new Map();
 
   return (
     <div className="space-y-8">
@@ -54,6 +57,15 @@ export default async function HouseholdPage() {
                         </>
                       )}
                     </div>
+                    {isParent && legalReady() && !pending && (
+                      <p className="mt-1.5 text-xs text-muted">
+                        {agreed.get(m.id)
+                          ? `Agreed to Terms ${agreed.get(m.id)!.termsVersion} and Privacy ${agreed.get(m.id)!.privacyVersion} on ${agreed
+                              .get(m.id)!
+                              .acceptedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })}`
+                          : "Hasn't agreed to the Terms and Privacy Policy yet"}
+                      </p>
+                    )}
                   </div>
                 </li>
               );

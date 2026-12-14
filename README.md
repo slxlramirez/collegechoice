@@ -152,6 +152,20 @@ The JSON follows `ProgramEarningsListSchema` (`src/lib/earnings-schema.ts`).
 
 **Ask AI** gives one answer per person per week. It sends the scenario (no names, emails, income or balances) to Claude Opus 5.5 with the server-side refusal fallback (`src/lib/what-if-ai.ts`), and needs `ANTHROPIC_API_KEY`. The server rebuilds the scenario from the database under the viewer's own visibility rules, and takes only slider values from the browser. Each answer is logged in `ai_requests` with its tokens and estimated cost (about 7¢); that log enforces the weekly limit and is where paid credits would hook in.
 
+### Terms, privacy and agreement
+
+`/terms` and `/privacy` are public pages, written in plain language from what the app actually collects and which outside services handle it. Have a lawyer review them before relying on them.
+
+`src/lib/legal.ts` holds the operator's name, contact email, governing state and the version of each document.
+- **While any of the three is blank:** the pages show a draft banner and nobody is asked to agree.
+- **Once all three are filled in:** each person must tick an agreement at `/agree` before using the app. They're asked again whenever a version changes.
+- **What's recorded:** each agreement goes in `agreements` with the exact wording, the versions, the time, the IP address (nginx's `X-Real-IP`) and the browser. Parents see each member's latest agreement on the Family page.
+- **Testing locally:** `LEGAL_PREVIEW=1 npm run dev` runs the flow before the blanks are filled.
+
+Update the Privacy Policy, and bump its version, whenever a new kind of data or a new outside service is added.
+
+Loans, Payback, What if, Finances and Outlook carry an "educational estimates, not advice" notice (`NotAdvice` in `src/components/loan-cost.tsx`). Every loan amount shows what it costs to repay per dollar that reaches the school.
+
 ### Special circumstances (parents only)
 
 **/finances/appeal** is where parents drop off a packet for a financial aid review: a letter, a physician's letter, income history and notes (an illness, disability, caregiving or job change that limits income). The packet is read against every school and every need-based scholarship into a plan (`AppealPlanSchema` in `src/lib/appeal-schema.ts`). The plan covers how likely each school is to use professional judgment, what to ask for and how, which need-based scholarships to try with the story, what's missing from the packet, letter tips and timing. It's stored in `appeal_packets`, `appeal_files` and `appeal_plans`. Students can't open it, and it never goes in the change log or timeline.
