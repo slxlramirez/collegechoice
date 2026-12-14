@@ -7,7 +7,7 @@ import { devLoginEnabled } from "@/lib/dev";
 import { Badge, Button, Card, Wordmark } from "@/components/ui";
 import { devReset, devSignInAs } from "./actions";
 
-export const metadata = { title: "Dev sign-in · College Choice" };
+export const metadata = { title: "Dev sign-in · Keep Your Kidneys" };
 
 export default async function DevPage() {
   if (!devLoginEnabled()) notFound();

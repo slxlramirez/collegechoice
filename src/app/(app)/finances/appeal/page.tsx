@@ -10,7 +10,7 @@ import { decideFact, removeAppealFile } from "./actions";
 import { NotesForm, RequestButton, UploadForm } from "./forms";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Special circumstances · College Choice" };
+export const metadata = { title: "Special circumstances · Keep Your Kidneys" };
 
 const TZ = "America/Chicago";
 const when = (d: Date) => d.toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

@@ -8,7 +8,7 @@ import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 import { SchoolMark } from "../schools/tabs";
 
-export const metadata = { title: "Timeline · College Choice" };
+export const metadata = { title: "Timeline · Keep Your Kidneys" };
 
 const TZ = "America/Chicago";
 const LIMIT = 600;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button, Card, Wordmark } from "@/components/ui";
 import { completeSignIn } from "./actions";
 
-export const metadata = { title: "Sign in · College Choice" };
+export const metadata = { title: "Sign in · Keep Your Kidneys" };
 
 // The emailed link lands here and the user clicks once more to finish.
 // The token is only spent on that POST, so email scanners that pre-open
@@ -20,7 +20,7 @@ export default async function VerifyPage({ searchParams }: PageProps<"/auth/veri
               <input type="hidden" name="token" value={token} />
               <p className="text-muted">You&apos;re one click away.</p>
               <Button type="submit" className="w-full">
-                Continue to College Choice
+                Finish signing in
               </Button>
             </form>
           ) : (

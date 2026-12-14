@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { Card, Wordmark } from "@/components/ui";
 import { WelcomeForm } from "./welcome-form";
 
-export const metadata = { title: "Welcome · College Choice" };
+export const metadata = { title: "Welcome · Keep Your Kidneys" };
 
 export default async function WelcomePage() {
   const user = await requireUser();

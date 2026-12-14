@@ -5,7 +5,7 @@ import { devLoginEnabled } from "@/lib/dev";
 import { Card, Wordmark } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
-export const metadata = { title: "Sign in · College Choice" };
+export const metadata = { title: "Sign in · Keep Your Kidneys" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getCurrentUser()) redirect("/");
@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Wordmark className="text-3xl" />
-          <p className="mt-2 text-muted">Choosing a college, together.</p>
+          <p className="mt-3 font-display font-soft text-lg text-muted">College, paid for. Kidneys, intact.</p>
         </div>
         <Card>
           {error === "expired" && (

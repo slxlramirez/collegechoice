@@ -8,7 +8,7 @@ import { Card } from "@/components/ui";
 import { ScholarshipList } from "./scholarship-list";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Scholarships · College Choice" };
+export const metadata = { title: "Scholarships · Keep Your Kidneys" };
 
 export default async function ScholarshipsPage() {
   const user = await requireUser();

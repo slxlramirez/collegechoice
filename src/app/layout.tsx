@@ -4,11 +4,11 @@ import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"] });
 
 export const metadata: Metadata = {
-  title: "College Choice",
-  description: "Choosing a college together: fit, aid and closing the gap.",
+  title: "Keep Your Kidneys",
+  description: "Pay for college without selling a kidney. One number per school, one thing to do today.",
   robots: { index: false, follow: false },
 };
 

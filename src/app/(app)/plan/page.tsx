@@ -10,7 +10,7 @@ import { PageHeader, SectionTitle } from "@/components/brand";
 import { TaskItem } from "@/components/plan";
 import { AddTaskForm } from "@/components/plan-forms";
 
-export const metadata = { title: "Game plan · College Choice" };
+export const metadata = { title: "Game plan · Keep Your Kidneys" };
 
 const WHO = { all: "Everyone", student: "Student", parent: "Parent" } as const;
 

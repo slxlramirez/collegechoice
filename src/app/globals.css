@@ -1,62 +1,68 @@
 @import "tailwindcss";
 
 /*
- * College Choice brand tokens. The guide lives at /brand (src/app/(app)/brand/page.tsx) and
+ * Keep Your Kidneys brand tokens. The guide lives at /brand (src/app/(app)/brand/page.tsx) and
  * docs/BRAND.md. Change a value here and every page follows; never hard-code a hex in a component.
  */
 :root {
   /* Surfaces */
-  --paper: #f6f4ef; /* Ivory: the page */
+  --paper: #faf5ef; /* Oat: the page */
   --surface: #ffffff; /* Card */
-  --line: #e4dfd4; /* Rule */
+  --line: #ebe0d8; /* Rule */
 
   /* Ink */
-  --ink: #1c2430;
-  --muted: #5f6b7a; /* Slate */
+  --ink: #26182a; /* Aubergine ink */
+  --muted: #6b5c6b; /* Mauve: secondary text */
 
   /* Brand */
-  --brand: #1e3a5f; /* Collegiate Navy: actions, links, focus */
-  --brand-ink: #ffffff; /* text on navy */
-  --brand-soft: #e8eef6;
-  --accent: #b45309; /* Pennant Amber: the spark, and "this week" */
-  --accent-soft: #fef4e8;
+  --brand: #4a1d45; /* Plum: actions, links, focus */
+  --brand-ink: #ffffff; /* text on plum */
+  --brand-soft: #f4eaf2;
+  --accent: #b4326c; /* Kidney Pink: the spark (wordmark, eyebrows, streaks) */
+  --accent-soft: #fcebf1;
+  --logo-cap: #4a1d45; /* the mortarboard: Plum on light, Cream on dark */
 
   /* Meaning (fixed; never decorative) */
-  --good: #15803d; /* Quad Green: money in hand, admitted, done */
-  --good-soft: #edf7f0;
+  --good: #15803d; /* Healthy Green: money in hand, admitted, done */
+  --good-soft: #eaf6ee;
   --danger: #b42318; /* Signal Red: the gap, overdue */
   --danger-soft: #fdecea;
+  --warn: #b45309; /* Deadline Amber: this week */
+  --warn-soft: #fef3e6;
 
   /* Dates: overdue → this week → this month → later */
   --due-overdue: var(--danger);
   --due-overdue-soft: var(--danger-soft);
-  --due-week: var(--accent);
-  --due-week-soft: var(--accent-soft);
+  --due-week: var(--warn);
+  --due-week-soft: var(--warn-soft);
   --due-month: var(--brand);
   --due-month-soft: var(--brand-soft);
   --due-later: var(--muted);
-  --due-later-soft: #eef0f3;
+  --due-later-soft: #f1ecef;
   --on-due: #ffffff; /* text on a filled date strip */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #12161c;
-    --surface: #1a2029;
-    --line: #2b3440;
-    --ink: #e8eaee;
-    --muted: #9aa4b2;
-    --brand: #8fb4e3;
-    --brand-ink: #0f1722;
-    --brand-soft: #17212e;
-    --accent: #f0a457;
-    --accent-soft: #2e2318;
+    --paper: #17111a;
+    --surface: #211924;
+    --line: #382c3a;
+    --ink: #f2eaf0;
+    --muted: #b2a2b0;
+    --brand: #dfaad6;
+    --brand-ink: #1c0f1b;
+    --brand-soft: #2c1c2b;
+    --accent: #f59ab9;
+    --accent-soft: #351a27;
+    --logo-cap: #fff4e8;
     --good: #5fcf86;
-    --good-soft: #17281e;
-    --danger: #f2877d;
-    --danger-soft: #2e1a19;
-    --due-later-soft: #1f252e;
-    --on-due: #0f1722;
+    --good-soft: #16281d;
+    --danger: #f88a73;
+    --danger-soft: #331b17;
+    --warn: #f0a457;
+    --warn-soft: #2f2217;
+    --due-later-soft: #2a2129;
+    --on-due: #1c0f1b;
   }
 }
 
@@ -71,6 +77,8 @@
   --color-brand-soft: var(--brand-soft);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-danger: var(--danger);
@@ -92,4 +100,9 @@
 body {
   background: var(--paper);
   color: var(--ink);
+}
+
+/* Fraunces with its SOFT axis up: rounder serifs, like a bean. For the wordmark and big titles. */
+@utility font-soft {
+  font-variation-settings: "SOFT" 100;
 }

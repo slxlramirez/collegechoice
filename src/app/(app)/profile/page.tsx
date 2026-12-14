@@ -7,7 +7,7 @@ import { FamilyForm } from "./family-form";
 import { RefreshRead } from "./refresh-read";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Profile · College Choice" };
+export const metadata = { title: "Profile · Keep Your Kidneys" };
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) return null;

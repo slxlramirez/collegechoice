@@ -21,7 +21,7 @@ import { AddAwardForm } from "./award-form";
 import { People } from "./people";
 import { DueChip } from "@/components/brand";
 
-export const metadata = { title: "School · College Choice" };
+export const metadata = { title: "School · Keep Your Kidneys" };
 
 const SOURCE_LABEL: Record<string, string> = {
   email: "from a forwarded email",

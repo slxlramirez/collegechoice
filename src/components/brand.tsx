@@ -2,20 +2,62 @@ import type { ReactNode } from "react";
 import { shortDate } from "@/lib/format";
 import { URGENCY_LABEL, URGENCY_STYLE, relativeDue, urgencyOf, type Urgency } from "@/lib/urgency";
 
-/** Logo colors are fixed (they don't follow dark mode): Collegiate Navy, Ivory, and Pennant Gold for navy grounds. */
-export const LOGO = { navy: "#1E3A5F", ivory: "#F6F4EF", gold: "#F2A541" } as const;
+/**
+ * Logo colors. They're fixed except the cap, which is Plum on light grounds and Cream on dark ones.
+ * The same art is in src/app/icon.svg and public/brand/*.svg.
+ */
+export const LOGO = {
+  plum: "#4A1D45",
+  cream: "#FFF4E8",
+  kidney: "#DD5D83",
+  shine: "#F7A9C0",
+  tileKidney: "#F07FA2",
+  tileShine: "#FFC3D5",
+} as const;
+
+function KidneyArt({ cap, kidney, shine }: { cap: string; kidney: string; shine: string }) {
+  return (
+    <>
+      <g transform="rotate(-6 30 38)">
+        <path
+          d="M30 15C17.5 15 10 26 10 39C10 52 17.5 61 29.5 61C38.5 61 44.5 56 44.5 49C44.5 43.5 38.5 41.5 38.5 37.5C38.5 33.5 44.5 31.5 44.5 25.5C44.5 19 38.5 15 30 15Z"
+          fill={kidney}
+        />
+        <path d="M19.5 27C16.8 31 15.5 35.5 15.5 40C15.5 43.5 16.2 46.8 17.6 49.6C18.6 43.5 20.2 36.5 23.6 30.2C22.6 28.6 21.2 27.5 19.5 27Z" fill={shine} />
+      </g>
+      <g transform="rotate(-12 31 14)">
+        <path d="M22.5 15.5V20.5C22.5 23.3 39.5 23.3 39.5 20.5V15.5Z" fill={cap} />
+        <path d="M12 14 31 7.5 50 14 31 20.5Z" fill={cap} stroke={cap} strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M31 14H47.5V23.5" fill="none" stroke={cap} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="45.6" y="22.5" width="3.8" height="6" rx="1.4" fill={cap} />
+      </g>
+    </>
+  );
+}
 
 /**
- * The mark: a C that opens into a rising check. The choice gets made, and things go up from there.
- * Keep the tile; don't recolor it, rotate it, or set it on a busy photo.
+ * The mark: a kidney in a mortarboard. It made it to graduation, and it's still yours.
+ * The cap follows the ground (Plum on light, Cream on dark; `onDark` forces Cream).
+ * Don't recolor the kidney, take off the cap, add a face, or rotate or stretch it.
  */
-export function LogoMark({ className = "h-8 w-8", title }: { className?: string; title?: string }) {
+export function LogoMark({ className = "h-8 w-8", title, onDark = false }: { className?: string; title?: string; onDark?: boolean }) {
   return (
     <svg viewBox="0 0 64 64" className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
       {title && <title>{title}</title>}
-      <rect width="64" height="64" rx="15" fill={LOGO.navy} />
-      <path d="M41.2 43.2 A16 16 0 1 1 41.2 20.8" fill="none" stroke={LOGO.ivory} strokeWidth="7" strokeLinecap="round" />
-      <path d="M25 32.5 L32 39.5 L50 18" fill="none" stroke={LOGO.gold} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <KidneyArt cap={onDark ? LOGO.cream : "var(--logo-cap)"} kidney={LOGO.kidney} shine={LOGO.shine} />
+    </svg>
+  );
+}
+
+/** The app icon: the mark on a Plum tile. Use where the mark needs its own ground (favicon, home screen, avatars). */
+export function LogoTile({ className = "h-8 w-8", title }: { className?: string; title?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
+      {title && <title>{title}</title>}
+      <rect width="64" height="64" rx="15" fill={LOGO.plum} />
+      <g transform="translate(32 34) scale(.86) translate(-30 -36)">
+        <KidneyArt cap={LOGO.cream} kidney={LOGO.tileKidney} shine={LOGO.tileShine} />
+      </g>
     </svg>
   );
 }
@@ -31,7 +73,7 @@ export function PageHeader({ eyebrow, title, lede, aside }: { eyebrow?: ReactNod
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1 className="mt-1 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">{title}</h1>
+        <h1 className="mt-1 font-display font-soft text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">{title}</h1>
         {lede && <p className="mt-3 max-w-2xl text-base text-muted">{lede}</p>}
       </div>
       {aside}

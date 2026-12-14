@@ -8,7 +8,7 @@ import { SchoolsTabs } from "../tabs";
 import { STATUS_COLOR, UsMap } from "./us-map";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Schools map · College Choice" };
+export const metadata = { title: "Schools map · Keep Your Kidneys" };
 
 export default async function SchoolsMapPage() {
   const user = await requireUser();

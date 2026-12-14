@@ -21,33 +21,33 @@ export async function sendMail(mail: Mail, link: string): Promise<SendResult> {
   }
   const transport = nodemailer.createTransport(smtp);
   await transport.sendMail({
-    from: process.env.EMAIL_FROM ?? "College Choice <no-reply@orangepulley.com>",
+    from: process.env.EMAIL_FROM ?? "Keep Your Kidneys <no-reply@orangepulley.com>",
     ...mail,
   });
   return {};
 }
 
 function layout(heading: string, body: string, link: string, cta: string, footer: string): string {
-  return `<!doctype html><html><body style="margin:0;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1f2937">
-<div style="max-width:480px;margin:40px auto;background:#fff;border-radius:12px;padding:32px;border:1px solid #e7e2d8">
-<p style="margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b45309">College Choice</p>
+  return `<!doctype html><html><body style="margin:0;background:#faf5ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#26182a">
+<div style="max-width:480px;margin:40px auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #ebe0d8">
+<p style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#26182a">keep your <span style="color:#b4326c">kidneys</span></p>
 <h1 style="margin:0 0 16px;font-size:22px">${heading}</h1>
 <p style="margin:0 0 24px;line-height:1.5">${body}</p>
-<a href="${link}" style="display:inline-block;background:#1e3a5f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${cta}</a>
-<p style="margin:24px 0 0;font-size:13px;color:#6b7280;line-height:1.5">${footer}</p>
+<a href="${link}" style="display:inline-block;background:#4a1d45;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${cta}</a>
+<p style="margin:24px 0 0;font-size:13px;color:#6b5c6b;line-height:1.5">${footer}</p>
 </div></body></html>`;
 }
 
 export function signInEmail(to: string, link: string, minutes: number): Mail {
   return {
     to,
-    subject: "Your College Choice sign-in link",
-    text: `Sign in to College Choice:\n\n${link}\n\nThis link works once and expires in ${minutes} minutes. If you didn't ask for it, ignore this email.`,
+    subject: "Your Keep Your Kidneys sign-in link",
+    text: `Sign in to Keep Your Kidneys:\n\n${link}\n\nThis link works once and expires in ${minutes} minutes. If you didn't ask for it, ignore this email.`,
     html: layout(
       "Sign in",
       "Tap the button to sign in. No password needed.",
       link,
-      "Sign in to College Choice",
+      "Sign in",
       `This link works once and expires in ${minutes} minutes. If you didn't ask for it, you can ignore this email.`,
     ),
   };
@@ -56,11 +56,11 @@ export function signInEmail(to: string, link: string, minutes: number): Mail {
 export function inviteEmail(to: string, inviterName: string, householdName: string, link: string, days: number): Mail {
   return {
     to,
-    subject: `${inviterName} invited you to College Choice`,
-    text: `${inviterName} invited you to join "${householdName}" on College Choice, where your family is comparing colleges, aid and fit.\n\nAccept the invite:\n\n${link}\n\nThis link expires in ${days} days.`,
+    subject: `${inviterName} invited you to Keep Your Kidneys`,
+    text: `${inviterName} invited you to join "${householdName}" on Keep Your Kidneys, where your family is choosing a college and working out how to pay for it.\n\nAccept the invite:\n\n${link}\n\nThis link expires in ${days} days.`,
     html: layout(
       "You're invited",
-      `${escapeHtml(inviterName)} invited you to join <strong>${escapeHtml(householdName)}</strong> on College Choice, where your family is comparing colleges, aid and fit.`,
+      `${escapeHtml(inviterName)} invited you to join <strong>${escapeHtml(householdName)}</strong> on Keep Your Kidneys, where your family is choosing a college and working out how to pay for it.`,
       link,
       "Accept invite",
       `This link works once and expires in ${days} days. After that you can sign in any time with your email.`,
@@ -77,8 +77,8 @@ export function intakeNoticeEmail(to: string, aboutSubject: string, problems: st
   const list = problems.map((p) => `- ${p}`).join("\n");
   return {
     to,
-    subject: `College Choice: a problem with "${aboutSubject || "your email"}"`,
-    text: `About the email you sent to College Choice ("${aboutSubject || "no subject"}"):\n\n${list}\n\nYou can see it, paste it again or attach the PDF on the Inbox page:\n${inboxLink}`,
+    subject: `Keep Your Kidneys: a problem with "${aboutSubject || "your email"}"`,
+    text: `About the email you sent to Keep Your Kidneys ("${aboutSubject || "no subject"}"):\n\n${list}\n\nYou can see it, paste it again or attach the PDF on the Inbox page:\n${inboxLink}`,
     html: layout(
       "Something didn't work",
       `About the email you sent ("${escapeHtml(aboutSubject || "no subject")}"):<ul style="margin:12px 0 0;padding-left:20px">${problems.map((p) => `<li style="margin:4px 0">${escapeHtml(p)}</li>`).join("")}</ul>`,

@@ -6,7 +6,7 @@ import { cancelInvite } from "./actions";
 import { InviteForm, ResendButton } from "./invite-forms";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Family · College Choice" };
+export const metadata = { title: "Family · Keep Your Kidneys" };
 
 export default async function HouseholdPage() {
   const user = await requireUser();

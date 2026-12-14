@@ -121,7 +121,7 @@ export const KIND_STYLE: Record<TimelineKind, { glyph: string; chip: string; lab
   done: { glyph: "✓", chip: "bg-good text-white", label: "Checked off" },
   applied: { glyph: "↗", chip: "bg-brand text-brand-ink", label: "Applied" },
   admitted: { glyph: "🎉", chip: "bg-good-soft", label: "Admitted" },
-  waitlisted: { glyph: "…", chip: "bg-accent-soft text-accent", label: "Waitlisted" },
+  waitlisted: { glyph: "…", chip: "bg-warn-soft text-warn", label: "Waitlisted" },
   denied: { glyph: "–", chip: "bg-paper text-muted border border-line", label: "Decision" },
   started: { glyph: "→", chip: "bg-brand-soft text-brand", label: "Started" },
   aid: { glyph: "$", chip: "bg-good-soft text-good", label: "Aid" },

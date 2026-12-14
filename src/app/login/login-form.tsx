@@ -18,8 +18,8 @@ export function LoginForm() {
           </p>
         </div>
         {state.devLink && (
-          <div className="rounded-xl border border-dashed border-accent bg-accent-soft p-4 text-sm">
-            <p className="font-semibold text-accent">Development mode: email isn&apos;t configured</p>
+          <div className="rounded-xl border border-dashed border-warn bg-warn-soft p-4 text-sm">
+            <p className="font-semibold text-warn">Development mode: email isn&apos;t configured</p>
             <a className="mt-1 block break-all text-brand underline" href={state.devLink}>
               Open the sign-in link
             </a>

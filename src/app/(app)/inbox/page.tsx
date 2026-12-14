@@ -10,7 +10,7 @@ import { PasteForm } from "./paste-form";
 import { TeachForm } from "./teach-form";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Inbox · College Choice" };
+export const metadata = { title: "Inbox · Keep Your Kidneys" };
 
 const STATUS: Record<IntakeStatus, { label: string; cls: string }> = {
   pending: { label: "Waiting to be read", cls: "bg-accent-soft text-accent" },
@@ -91,7 +91,7 @@ export default async function InboxPage() {
                 )}
                 {it.reason && <p className="mt-2 text-sm text-muted">{it.reason}</p>}
                 {it.notices.map((n, i) => (
-                  <p key={i} className="mt-2 rounded-lg bg-accent-soft px-3 py-1.5 text-sm text-accent">
+                  <p key={i} className="mt-2 rounded-lg bg-warn-soft px-3 py-1.5 text-sm text-warn">
                     {n}
                   </p>
                 ))}

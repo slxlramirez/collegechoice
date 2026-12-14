@@ -9,7 +9,7 @@ import { SchoolsTable } from "./schools-table";
 import { SchoolsTabs } from "./tabs";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Schools · College Choice" };
+export const metadata = { title: "Schools · Keep Your Kidneys" };
 
 export default async function SchoolsPage() {
   const user = await requireUser();

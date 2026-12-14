@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { OUTLOOK_OPEN_TO_STUDENTS } from "@/lib/outlook-access";
 import { householdStudent } from "@/lib/profile";
 import { daysFromToday, money, shortDate } from "@/lib/format";
 import { familySupportFor, loadSchoolRows, type SchoolRow } from "@/lib/school-data";
@@ -15,7 +17,7 @@ import { SchoolDrawer } from "./school-drawer";
 
 type SchoolOutlook = Recommendations["schools"][number];
 
-export const metadata = { title: "Aid outlook · College Choice" };
+export const metadata = { title: "Aid outlook · Keep Your Kidneys" };
 
 const k = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n / 100) / 10}k`);
 
@@ -57,6 +59,8 @@ function GapBar({ row, low, high, scale }: { row: SchoolRow; low: number | null;
 export default async function OutlookPage() {
   const me = await requireUser();
   const isParent = me.role === "parent";
+  // students get a 404, not a hint, while the outlook is parents only
+  if (!isParent && !OUTLOOK_OPEN_TO_STUDENTS) notFound();
   const db = await getDb();
   const [latest, rows, support, student] = await Promise.all([
     db.query.recommendations.findFirst({ where: eq(schema.recommendations.householdId, me.householdId), orderBy: [desc(schema.recommendations.createdAt)] }),
@@ -312,13 +316,13 @@ type Who = { isParent: boolean; studentFirst: string; shared: boolean };
 function Header({ written, who }: { written?: string; who: Who }) {
   return (
     <PageHeader
-      eyebrow={who.isParent ? `Shared with ${who.studentFirst}` : "Paying for college"}
+      eyebrow={who.isParent ? (OUTLOOK_OPEN_TO_STUDENTS ? `Shared with ${who.studentFirst}` : "Parents only") : "Paying for college"}
       title="Aid outlook"
       lede={
         <>
           What each school will likely end up costing, what&apos;s still possible, and the moves that close the gap fastest.
           {written && <> Updated {written}.</>}
-          {who.isParent && (
+          {who.isParent && OUTLOOK_OPEN_TO_STUDENTS && (
             <>
               {" "}
               {who.studentFirst} sees this page too, without the parts marked parents only

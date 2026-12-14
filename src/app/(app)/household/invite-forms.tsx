@@ -7,8 +7,8 @@ import { Button, Input, Label, Select } from "@/components/ui";
 function DevLink({ href }: { href?: string }) {
   if (!href) return null;
   return (
-    <p className="mt-2 rounded-lg border border-dashed border-accent bg-accent-soft p-2 text-xs">
-      <span className="font-semibold text-accent">Dev mode, no email sent:</span>{" "}
+    <p className="mt-2 rounded-lg border border-dashed border-warn bg-warn-soft p-2 text-xs">
+      <span className="font-semibold text-warn">Dev mode, no email sent:</span>{" "}
       <a href={href} className="break-all text-brand underline">
         invite link
       </a>

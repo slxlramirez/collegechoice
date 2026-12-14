@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { OUTLOOK_OPEN_TO_STUDENTS } from "@/lib/outlook-access";
 import { devLoginEnabled } from "@/lib/dev";
 import { Wordmark } from "@/components/ui";
 import { signOut } from "../auth/verify/actions";
@@ -30,7 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     { href: "/scholarships", label: "Scholarships" },
     { href: "/plan", label: "Game plan" },
     { href: "/timeline", label: "Timeline" },
-    { href: "/outlook", label: "Outlook" },
+    ...(isParent || OUTLOOK_OPEN_TO_STUDENTS ? [{ href: "/outlook", label: "Outlook", locked: !OUTLOOK_OPEN_TO_STUDENTS }] : []),
     ...(isParent ? [{ href: "/finances", label: "Finances", locked: true }] : []),
   ];
 
@@ -57,7 +58,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
       <footer className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pb-8 text-xs text-muted sm:px-6">
-        <span>College Choice · close the gap, together</span>
+        <span>Keep Your Kidneys · close the gap, keep both</span>
         <Link href="/brand" className="hover:text-ink">
           Brand guide
         </Link>

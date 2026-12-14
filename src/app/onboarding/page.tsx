@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/ui";
 import { ParentWizard } from "./parent-wizard";
 import { Wizard } from "./wizard";
 
-export const metadata = { title: "Your profile · College Choice" };
+export const metadata = { title: "Your profile · Keep Your Kidneys" };
 
 // The walkthrough: the student's profile, or for parents the family intake (money, savings,
 // connections and, optionally, the special-circumstances story and documents).

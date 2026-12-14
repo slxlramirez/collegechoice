@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { LogoMark } from "./brand";
+import { LOGO, LogoMark } from "./brand";
 
 export function Card({ className = "", padded = true, ...props }: ComponentProps<"div"> & { padded?: boolean }) {
   return <div className={`rounded-2xl border border-line bg-surface ${padded ? "p-6" : ""} ${className}`} {...props} />;
@@ -60,12 +60,19 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "acce
   );
 }
 
-export function Wordmark({ className = "" }: { className?: string }) {
+/**
+ * The wordmark: the mark, then "keep your kidneys" in soft Fraunces, always lowercase, with "kidneys" in Kidney Pink.
+ * Size it with a text-* class (default text-xl); `onDark` is for Plum or other dark grounds.
+ */
+export function Wordmark({ className = "text-xl", onDark = false }: { className?: string; onDark?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-[0.4em] font-display text-xl font-bold tracking-tight text-ink ${className}`}>
-      <LogoMark className="h-[1.25em] w-[1.25em]" />
-      <span>
-        College <span className="text-accent">Choice</span>
+    <span
+      className={`inline-flex items-center gap-[0.3em] font-display font-soft font-bold tracking-tight ${onDark ? "" : "text-ink"} ${className}`}
+      style={onDark ? { color: LOGO.cream } : undefined}
+    >
+      <LogoMark className="-my-[0.2em] h-[1.45em] w-[1.45em]" onDark={onDark} />
+      <span className="whitespace-nowrap">
+        keep your <span className={onDark ? "" : "text-accent"} style={onDark ? { color: LOGO.shine } : undefined}>kidneys</span>
       </span>
     </span>
   );

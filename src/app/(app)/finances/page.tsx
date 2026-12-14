@@ -7,7 +7,7 @@ import { outsideAidPerYear } from "@/lib/scholarships";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 
-export const metadata = { title: "Finances · College Choice" };
+export const metadata = { title: "Finances · Keep Your Kidneys" };
 
 export default async function FinancesPage() {
   const me = await requireParent();
