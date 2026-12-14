@@ -37,10 +37,13 @@ function ParentTabs({ on, studentFirst }: { on: "family" | "student"; studentFir
   );
 }
 
+/** Profile has no sidebar, so every view sits in one centered column (same width, so the parent/student tabs don't jump). */
+const COLUMN = "mx-auto w-full max-w-4xl space-y-6";
+
 /** Appearance is per person, so it shows on your own profile page only. */
 function AppearanceCard({ theme, colorMode }: { theme: string; colorMode: string }) {
   return (
-    <Card className="max-w-3xl">
+    <Card>
       <h2 className="font-display text-xl font-bold tracking-tight">Appearance</h2>
       <p className="mb-4 mt-1 text-sm text-muted">Pick a theme, and light or dark.</p>
       <AppearanceForm theme={asTheme(theme)} colorMode={asColorMode(colorMode)} />
@@ -57,7 +60,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   if (user.role === "parent" && sp.view !== "student") {
     const family = await getFamilyProfile(user.householdId);
     return (
-      <div className="space-y-6">
+      <div className={COLUMN}>
         <PageHeader
           eyebrow="Parents only"
           title="Parent profile"
@@ -71,7 +74,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </div>
           }
         />
-        <Card className="max-w-3xl">
+        <Card>
           <FamilyForm initial={family} studentName={studentFirst} />
         </Card>
         <AppearanceCard theme={user.theme} colorMode={user.colorMode} />
@@ -80,7 +83,11 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   }
 
   if (!student) {
-    return <Card className="text-muted">No student in the family yet. Invite one from the Family page.</Card>;
+    return (
+      <div className={COLUMN}>
+        <Card className="text-muted">No student in the family yet. Invite one from the Family page.</Card>
+      </div>
+    );
   }
   const row = await getStudentProfile(student.id);
   const p = row?.data ?? {};
@@ -90,7 +97,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   const read = row?.coachRead;
 
   return (
-    <div className="space-y-6">
+    <div className={COLUMN}>
       <PageHeader
         eyebrow={`${done} of ${ONBOARDING_STEPS.length} sections${row?.completedAt ? " · complete" : ""}`}
         title={isStudent ? "Your profile" : `${first}'s profile`}
@@ -149,7 +156,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           )}
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <h2 className="font-display text-xl font-bold tracking-tight">Basics & numbers</h2>
             <dl className="mt-2 divide-y divide-line">
@@ -206,7 +213,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
       )}
-      <Card className="max-w-3xl">
+      <Card>
         <h2 className="font-display text-xl font-bold tracking-tight">Student loan</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           {isStudent ? "Your" : `${first}'s`} own federal loan. It comes off the gap at every school, and both {isStudent ? "you and your parents" : `you and ${first}`} can
