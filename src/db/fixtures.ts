@@ -3,6 +3,8 @@ import { getDb, schema } from "@/db";
 import type { Role } from "@/db/schema";
 import type { FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
+import type { AppealCase, InterviewAnswer } from "@/lib/appeal-case-schema";
+import type { AppealAnswers, FactProposal } from "@/lib/appeal-schema";
 import type { SchoolProfile } from "@/lib/research-schema";
 
 // Test data for local development. Uses the reserved `.test` domain so
@@ -52,7 +54,7 @@ function daysAgo(n: number, hour = 10): Date {
 const ADDED_DAYS_AGO: Record<string, number> = { "fixture-school-1": 58, "fixture-school-2": 52, "fixture-school-3": 21 };
 
 /** A complete research profile with example numbers (not researched), so school pages render. */
-function exampleProfile(name: string, costOfAttendance: number, tuition: number, merit: { name: string; amount: string }): SchoolProfile {
+function exampleProfile(name: string, costOfAttendance: number, tuition: number, merit: { name: string; amount: string }, forms = ["FAFSA", "CSS Profile"]): SchoolProfile {
   return {
     summary: `${name}: example research for local development, not real figures.`,
     facts: {
@@ -69,7 +71,7 @@ function exampleProfile(name: string, costOfAttendance: number, tuition: number,
       { round: "Early Action", date: "2026-11-01", decisionBy: "2026-12-15", notes: "" },
       { round: "Regular Decision", date: "2027-01-15", decisionBy: "2027-04-01", notes: "" },
     ],
-    financialAid: { formsRequired: ["FAFSA", "CSS Profile"], priorityDeadline: "2027-02-01", notes: "", aidUrl: null, netPriceCalculatorUrl: null },
+    financialAid: { formsRequired: forms, priorityDeadline: "2027-02-01", notes: "", aidUrl: null, netPriceCalculatorUrl: null },
     scholarships: [{ name: merit.name, kind: "merit", amount: merit.amount, deadline: null, automatic: true, howToApply: "Considered with admission.", url: null }],
     programNotes: "",
     tasks: [],
@@ -79,7 +81,7 @@ function exampleProfile(name: string, costOfAttendance: number, tuition: number,
 
 export const FIXTURE_SCHOOLS = [
   { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student", profile: exampleProfile("Rice University", 82000, 62000, { name: "Trustee Distinction Scholarship", amount: "Up to $20,000/yr" }) },
-  { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent", profile: exampleProfile("Purdue University", 49000, 31000, { name: "Presidential Scholarship", amount: "$4,000–$12,000/yr" }) },
+  { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent", profile: exampleProfile("Purdue University", 49000, 31000, { name: "Presidential Scholarship", amount: "$4,000–$12,000/yr" }, ["FAFSA"]) },
   { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Baylor University", 76000, 56000, { name: "Regents Gold Scholarship", amount: "Up to $26,000/yr" }) },
 ].map((s) => ({ ...s, createdAt: daysAgo(ADDED_DAYS_AGO[s.id]), researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
 
@@ -160,6 +162,96 @@ export const FIXTURE_AWARDS = [
   { id: "fixture-award-2", schoolId: "fixture-school-1", kind: "need" as const, name: "Rice Investment grant", annualAmount: 12500, years: 4, notes: "" },
   { id: "fixture-award-3", schoolId: "fixture-school-1", kind: "loan" as const, name: "Federal Direct Loan", annualAmount: 5500, years: 1, notes: "" },
 ];
+
+/**
+ * A special-circumstances packet for the Example family (all made up): the story in a parent's
+ * words, the walkthrough answers, one interview answer and a fact waiting to be accepted.
+ */
+export const FIXTURE_APPEAL_ANSWERS: AppealAnswers = {
+  healthLimitsWork: "yes",
+  whoAffected: "Jordan",
+  since: "2016",
+  workImpact: "part_time",
+  medicalCostsPerYear: 9400,
+  incomeByYear: [
+    { year: 2023, agi: 118000 },
+    { year: 2024, agi: 141000, note: "Jordan worked full-time January to April" },
+    { year: 2025, agi: 121000 },
+  ],
+};
+
+export const FIXTURE_APPEAL_STORY = `Jordan has had a chronic autoimmune condition since 2016. Most days you wouldn't know, but it takes a monthly infusion and Jordan can only work part-time. In 2024 Jordan tried a full-time office job, the flares came back within weeks and the doctor said to stop, so that lasted four months. I'm the only earner in the house and I also do bookkeeping for two small businesses on weekends.
+
+We hit our insurance out-of-pocket maximum every single year. We've lived in the same small house since 2009 and paid it off early so we could manage on my pay. We drive old cars. We've saved, but that money is what we'd live on if Jordan got worse or I lost my job, and with the market the way it is that worries me. We're not poor and we're grateful for what we have. Sam's 529 will all go to college.`;
+
+export const FIXTURE_APPEAL_INTERVIEW = (): InterviewAnswer[] => [
+  { id: "medical-total-2025", question: "What did you pay out of pocket for medical costs in 2025, including premiums?", why: "The medical request needs one yearly figure.", answer: "$9,400 out of pocket, plus $5,200 in premiums.", answeredAt: daysAgo(3).toISOString() },
+];
+
+export const FIXTURE_APPEAL_PROPOSALS: FactProposal[] = [
+  { id: "fixture-fact-1", field: "agi", year: "2022", value: "112500", source: "2022-return.pdf", quote: "Line 11: 112,500", status: "proposed" },
+];
+
+/** The case built from that packet: one argument, three claims, three requests, a conflict and two open questions. */
+export const FIXTURE_APPEAL_CASE: AppealCase = {
+  argument: "The second full-time salary is missing for a medical reason, and the family's savings and paid-off house stand in for it.",
+  formsRead: "A family that chose to live on one full-time income and saved the surplus.",
+  points: [
+    { point: "Jordan's four months of full-time work in 2024", verdict: "lead", why: "Recent, dated and on the tax return. It shows the second salary was tried and had to stop." },
+    { point: "Out-of-pocket maximum reached every year", verdict: "keep", why: "Unreimbursed medical cost is the adjustment aid offices grant most readily. State the yearly figure." },
+    { point: "Weekend bookkeeping", verdict: "keep", why: "It shows one person is already working two jobs, which answers why the family doesn't simply earn more." },
+    { point: "Same house since 2009, paid off early", verdict: "keep", why: "Reads as wealth on its own. Framed as housing one income can carry, it supports the home equity request." },
+    { point: "\"I'm the only earner\"", verdict: "reword", why: "Jordan works part-time, so say the only full-time earner. The forms will show Jordan's pay anyway." },
+    { point: "Old cars", verdict: "cut", why: "It moves no number." },
+    { point: "Worry about the market", verdict: "cut", why: "Every family could say it, and aid offices don't adjust for risk." },
+  ],
+  claims: [
+    {
+      id: "second-salary",
+      kind: "health_limits_work",
+      statement: "Jordan's condition limits work to part-time: a return to full-time work in 2024 ended after four months on a doctor's advice.",
+      strength: "moderate",
+      proofs: [
+        { key: "physician_letter", mustSay: "The condition since 2016, the monthly infusion, the flares during full-time work in 2024, and the advice on how much Jordan can work." },
+        { key: "work_attempt", mustSay: "Jordan's 2024 W-2 and the January start and April end dates." },
+        { key: "tax_return", mustSay: "2023 through 2025, showing income rise in 2024 and fall back." },
+      ],
+    },
+    {
+      id: "medical-costs",
+      kind: "medical_costs",
+      statement: "The family reaches its health plan's out-of-pocket maximum every year: $9,400 in 2025, plus $5,200 in premiums.",
+      strength: "strong",
+      proofs: [
+        { key: "medical_costs", mustSay: "The out-of-pocket maximum met in 2023, 2024 and 2025." },
+        { key: "plan_summary", mustSay: "The plan's out-of-pocket maximum." },
+        { key: "premium_records", mustSay: "$5,200 in premiums for 2025, on its own line." },
+      ],
+    },
+    {
+      id: "one-income",
+      kind: "single_income",
+      statement: "One full-time income carries the household, and the house was paid off so that it could.",
+      strength: "moderate",
+      proofs: [
+        { key: "property_record", mustSay: "The 2009 purchase." },
+        { key: "account_statements", mustSay: "Non-retirement savings, to back the reserve figure." },
+      ],
+    },
+  ],
+  requests: [
+    { key: "medical_expenses", claimIds: ["medical-costs"], basis: "The cost recurs every year and is documented by the insurer.", figure: "$14,600 a year: $9,400 out of pocket plus $5,200 in premiums." },
+    { key: "home_equity", claimIds: ["one-income", "second-salary"], basis: "The house is paid off so one income can carry the family. Borrowing against it would bring back the payment they removed.", figure: "Missing: the home's value." },
+    { key: "savings_reserve", claimIds: ["second-salary", "one-income"], basis: "No second salary would replace Pat's income, so part of the savings is the family's reserve.", figure: "Missing: a bounded figure, such as two years of household costs." },
+  ],
+  conflicts: [{ what: "\"I'm the only earner\" isn't true as written", sources: "Your story says only earner; your answers say Jordan works part-time.", fix: "Write \"the only full-time earner\", and say plainly that Jordan works part-time at the pace the condition allows." }],
+  questions: [
+    { id: "home-value", question: "About what is the house worth today?", why: "It sizes the home equity request, which may be the largest number at schools that use the CSS Profile.", decides: "request" },
+    { id: "reserve-basis", question: "What does the household spend in a year, not counting college?", why: "A savings request needs a bounded figure. Two years of household costs is a basis an office can accept.", decides: "request" },
+  ],
+  leaveOut: ["Jordan's full infusion records. The physician's letter states the treatment in one line."],
+  facts: [],
+};
 
 function inDays(n: number): string {
   return new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -280,6 +372,19 @@ export async function seedFixtures(): Promise<void> {
   await db
     .insert(schema.recommendations)
     .values({ id: "fixture-outlook", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_OUTLOOK, createdAt: new Date("2026-12-13T12:00:00Z") })
+    .onConflictDoNothing();
+  // Special circumstances: the packet first (so the case, written a day later, isn't out of date), then the case and each school's forms.
+  await db
+    .insert(schema.appealPackets)
+    .values({ householdId: FIXTURE_HOUSEHOLD.id, notes: FIXTURE_APPEAL_STORY, answers: FIXTURE_APPEAL_ANSWERS, interview: FIXTURE_APPEAL_INTERVIEW(), proposals: FIXTURE_APPEAL_PROPOSALS, proofStatus: { physician_letter: "requested" }, updatedById: "fixture-parent", updatedAt: daysAgo(3) })
+    .onConflictDoNothing();
+  await db.insert(schema.appealCases).values({ id: "fixture-case", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_APPEAL_CASE, source: "session", createdAt: daysAgo(2) }).onConflictDoNothing();
+  await db
+    .insert(schema.aidStatus)
+    .values([
+      { schoolId: "fixture-school-1", householdId: FIXTURE_HOUSEHOLD.id, fafsaFiledOn: inDays(-30), cssFiledOn: inDays(-28), needOfferOn: inDays(-6), officeAnswers: { timing: "After the first offer, through the portal." } },
+      { schoolId: "fixture-school-2", householdId: FIXTURE_HOUSEHOLD.id, fafsaFiledOn: inDays(-30) },
+    ])
     .onConflictDoNothing();
 }
 

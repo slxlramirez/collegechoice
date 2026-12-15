@@ -4,7 +4,7 @@ import { z } from "zod";
 // numbers (a parent's illness or disability, a job loss, caregiving) can ask each college's
 // financial aid office to use "professional judgment" and reconsider. Private colleges with
 // their own aid money (most that use the CSS Profile) have the most room; public ones can adjust
-// FAFSA figures. Parents drop off their packet on /finances/appeal; it's read (in a Claude Code
+// FAFSA figures. Parents drop off their packet on /aid/special-circumstances; it's read (in a Claude Code
 // session for now, or through the API with APPEAL_AUTO=1) into this plan. Parents only.
 //
 // Built for structured outputs: every field required, no nulls (the API caps optional and

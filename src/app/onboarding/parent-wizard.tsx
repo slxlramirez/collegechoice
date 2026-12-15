@@ -9,7 +9,7 @@ import { ParentPlusExplainer } from "@/components/parent-plus-explainer";
 import { LOAN_RULES } from "@/lib/loan-rules";
 import { parentPlusByYear, payback } from "@/lib/loans";
 import { BeforeYouBorrow, LoanCostLine, NotAdvice } from "@/components/loan-cost";
-import { removeAppealFile, requestAppealAnalysis, uploadAppealFiles, type AppealState } from "../(app)/finances/appeal/actions";
+import { removeAppealFile, requestAppealAnalysis, uploadAppealFiles, type AppealState } from "../(app)/aid/special-circumstances/actions";
 import { saveParentStep } from "./parent-actions";
 
 type StepKey = "family" | "money" | "savings" | "connections" | "story" | "review";
@@ -476,7 +476,7 @@ export function ParentWizard({
             </ul>
             {(files.length > 0 || story.healthLimitsWork === "yes" || story.caregiving === "yes" || story.incomeDrop === "yes" || years.length > 0) && <ReadButton />}
             <div className="flex flex-wrap gap-4 pt-2">
-              <Link href="/finances/appeal" className="font-semibold text-brand hover:underline">
+              <Link href="/aid/special-circumstances" className="font-semibold text-brand hover:underline">
                 Special circumstances →
               </Link>
               <Link href="/profile" className="font-semibold text-brand hover:underline">

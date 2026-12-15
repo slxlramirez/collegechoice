@@ -10,6 +10,7 @@ import {
   type AppealPlan,
   type FactProposal,
 } from "./appeal-schema";
+import { PROOF_KEYS } from "./aid-catalog";
 import { getFamilyProfile } from "./profile";
 import { gapOf } from "./school-data";
 
@@ -17,7 +18,7 @@ import { gapOf } from "./school-data";
 // Parents only (every caller checks); never logged to the change log or shown to students.
 
 export const APPEAL_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain"] as const;
-export const MAX_APPEAL_FILES = 12;
+export const MAX_APPEAL_FILES = 30; // the proof checklist runs to a couple of dozen items
 export const MAX_APPEAL_FILE_BYTES = 15 * 1024 * 1024;
 
 export async function getAppeal(householdId: string) {
@@ -43,13 +44,18 @@ export async function getAppeal(householdId: string) {
     answers: packet?.answers ?? {},
     proposals: packet?.proposals ?? [],
     requestedAt: packet?.requestedAt ?? null,
+    interview: packet?.interview ?? [],
+    proofStatus: packet?.proofStatus ?? {},
+    caseRequestedAt: packet?.caseRequestedAt ?? null,
+    updatedAt: packet?.updatedAt ?? null,
     files,
     plan: plan ?? null,
   };
 }
 
+/** A walkthrough document type or a proof from the checklist (aid-catalog.ts). */
 export function isDocType(v: string): boolean {
-  return (DOC_TYPE_KEYS as string[]).includes(v);
+  return (DOC_TYPE_KEYS as string[]).includes(v) || (PROOF_KEYS as string[]).includes(v);
 }
 
 /** Saves story answers from the walkthrough: only the sent fields change (blank clears). */
@@ -198,17 +204,27 @@ export async function saveAppealPlan(householdId: string, plan: unknown, source:
   const parsed = AppealPlanSchema.safeParse(plan);
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
   const db = await getDb();
+  const proposals = await offeredFacts(householdId, parsed.data.facts);
+  await db.insert(schema.appealPlans).values({ id: crypto.randomUUID(), householdId, data: parsed.data, source });
+  await db
+    .insert(schema.appealPackets)
+    .values({ householdId, requestedAt: null, proposals })
+    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { requestedAt: null, proposals } });
+  return { ok: true, plan: parsed.data };
+}
+
+/**
+ * The packet's fact proposals after a read: earlier undecided ones are replaced by the new ones,
+ * and ones the family already accepted aren't offered again.
+ */
+export async function offeredFacts(householdId: string, facts: AppealPlan["facts"]): Promise<FactProposal[]> {
+  const db = await getDb();
   const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) });
   const kept = (packet?.proposals ?? []).filter((p) => p.status !== "proposed");
   const same = (a: { field: string; year: string; value: string }, b: { field: string; year: string; value: string }) =>
     a.field === b.field && a.year === b.year && a.value.trim().toLowerCase() === b.value.trim().toLowerCase();
-  const fresh: FactProposal[] = parsed.data.facts
+  const fresh: FactProposal[] = facts
     .filter((f) => f.value.trim() && !kept.some((k) => k.status === "accepted" && same(k, f)))
     .map((f) => ({ ...f, id: crypto.randomUUID(), status: "proposed" as const }));
-  await db.insert(schema.appealPlans).values({ id: crypto.randomUUID(), householdId, data: parsed.data, source });
-  await db
-    .insert(schema.appealPackets)
-    .values({ householdId, requestedAt: null, proposals: [...kept, ...fresh] })
-    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { requestedAt: null, proposals: [...kept, ...fresh] } });
-  return { ok: true, plan: parsed.data };
+  return [...kept, ...fresh];
 }

@@ -173,19 +173,37 @@ Update the Privacy Policy, and bump its version, whenever a new kind of data or 
 
 Loans, Payback, What if, Finances and Outlook carry an "educational estimates, not advice" notice (`NotAdvice` in `src/components/loan-cost.tsx`). Every loan amount shows what it costs to repay per dollar that reaches the school.
 
+### Financial aid (parents only)
+
+**/aid** is where each school's aid stands: the forms it asks for and its priority date (from research), whether the FAFSA and CSS Profile are in, whether a need-based offer has come, and where the special-circumstances request is. Each school shows its one next step. Forms come first: a school can't reconsider a need calculation it hasn't made. Parents record dates under **Update**; they're stored in `aid_status` (`src/lib/aid-status.ts`) and never go in the change log.
+
 ### Special circumstances (parents only)
 
-**/finances/appeal** is where parents drop off a packet for a financial aid review: a letter, a physician's letter, income history and notes (an illness, disability, caregiving or job change that limits income). The packet is read against every school and every need-based scholarship into a plan (`AppealPlanSchema` in `src/lib/appeal-schema.ts`). The plan covers how likely each school is to use professional judgment, what to ask for and how, which need-based scholarships to try with the story, what's missing from the packet, letter tips and timing. It's stored in `appeal_packets`, `appeal_files` and `appeal_plans`. Students can't open it, and it never goes in the change log or timeline.
+**/aid/special-circumstances** walks a family through building a case for a financial aid review (an illness, disability, caregiving or job change that limits income). The old address, `/finances/appeal`, redirects there. A case is built as **claim → request → proof**: a claim is something true about the family, a request is the adjustment it supports, and a proof is the document that backs it. Requests and proofs come from a curated catalog (`src/lib/aid-catalog.ts`), so a read can pick an adjustment but never invent one. The catalog also says where each request works: the FAFSA ignores the family home, so a home equity request only applies at schools that use the CSS Profile.
 
-Parents fill it in through the **parent walkthrough** (`/onboarding` for a parent, `src/app/onboarding/parent-wizard.tsx`). The steps are family and residency, money, savings and the 529, connections (legacy colleges, scholarships won, groups), and an optional **story**. The story asks leading yes/no questions: health limiting work (who, since when, effect, medical costs), caregiving, an income drop, income by year from 1040s, and a document checklist that uploads each item into the packet with its type. Family answers merge into the family profile and story answers into `appeal_packets.answers`. A reading also returns `facts` it found in the documents (AGI per tax year, medical costs, dates). They wait under **Found in your documents** on the Special circumstances page until a parent accepts or dismisses each one, and accepted ones go into the answers.
+The five steps share one packet (`appeal_packets`, `appeal_files`):
 
-With `APPEAL_AUTO=1` (and the API key), **Read my packet** runs Claude Opus 5.5 on it right away (`src/lib/appeal-ai.ts`, a few tens of cents a read). Otherwise the request waits and is read in a Claude Code session:
+1. **Tell it.** The whole story in the parent's own words (`notes`), the walkthrough's answers, and any documents they already have. **Build my case** reads it all.
+2. **Interview.** What the case found that doesn't add up, facts found in the documents to accept or dismiss, and the questions still open. Answers are kept in `appeal_packets.interview` and go into the next read, so the case settles over two or three rounds.
+3. **The case.** The one-sentence argument, the claims, what to ask for and where it works, and a keep-or-cut verdict on everything the family raised.
+4. **Proof.** A checklist of the documents the claims need, each with what this family's copy has to show. Files uploaded here are filed under their item (`appeal_files.doc_type`); an item can also be marked requested or not needed (`appeal_packets.proof_status`).
+5. **Schools.** Which requests apply at each school given its forms, the questions to put to its aid office with a place to record the answers, and whether it's ready (forms in, need calculated).
+
+The case is `AppealCaseSchema` (`src/lib/appeal-case-schema.ts`), stored in `appeal_cases`; the latest row wins, and the pages flag it as out of date when the story, answers or files change after it was built. The school-by-school likelihood read from before (`AppealPlanSchema`, `appeal_plans`) is still there, on the Schools step. Students can't open any of it, and none of it goes in the change log or timeline.
+
+Parents can also start from the **parent walkthrough** (`/onboarding`, `src/app/onboarding/parent-wizard.tsx`), whose optional **story** step asks the leading yes/no questions (health limiting work, caregiving, an income drop, income by year) and takes documents by type. Those answers land in `appeal_packets.answers` and show on **Tell it**.
+
+With `APPEAL_AUTO=1` (and the API key), **Build my case** and **Read against my schools** run Claude Opus 5.5 right away (`src/lib/appeal-case-ai.ts`, `src/lib/appeal-ai.ts`). Case reads are capped at 12 a month per household and each one is recorded in `ai_requests` with its tokens and estimated cost. Otherwise the request waits and is read in a Claude Code session:
 
 ```bash
-./deploy/appeal.sh pending                          # waiting packets: notes, file list, colleges, scholarships, instructions
-./deploy/appeal.sh file <file-id> <out-file>        # download a file to read it (scratchpad; delete after)
-./deploy/appeal.sh apply <household-id> plan.json   # store the plan
+./deploy/appeal.sh case-pending                          # families waiting for a case: story, answers, files, colleges, the catalog, instructions
+./deploy/appeal.sh file <file-id> <out-file>             # download a file to read it (scratchpad; delete after)
+./deploy/appeal.sh case-apply <household-id> case.json   # store the case (rejected if a request names no claim)
+./deploy/appeal.sh pending                               # waiting school-by-school reads
+./deploy/appeal.sh apply <household-id> plan.json        # store that plan
 ```
+
+Still to build: the letter, the one-page financial snapshot and a generated packet per school.
 
 ### Legacy
 

@@ -17,6 +17,7 @@ import type { SchoolProfile } from "@/lib/research-schema";
 import type { IntakeActions } from "@/lib/intake-schema";
 import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
 import type { AppealAnswers, AppealPlan, FactProposal } from "@/lib/appeal-schema";
+import type { AppealCase, InterviewAnswer, ProofMark } from "@/lib/appeal-case-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
@@ -403,6 +404,9 @@ export const appealPackets = pgTable("appeal_packets", {
   answers: jsonb("answers").$type<AppealAnswers>().notNull().default({}), // the story, from the parent walkthrough
   proposals: jsonb("proposals").$type<FactProposal[]>().notNull().default([]), // facts found in the documents, for the family to accept
   requestedAt: timestamp("requested_at", { withTimezone: true }), // a parent asked for a (new) analysis
+  interview: jsonb("interview").$type<InterviewAnswer[]>().notNull().default([]), // answers to the case's questions
+  proofStatus: jsonb("proof_status").$type<Record<string, ProofMark>>().notNull().default({}), // checklist items settled without a file
+  caseRequestedAt: timestamp("case_requested_at", { withTimezone: true }), // a parent asked for the case to be (re)built
   updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -438,6 +442,43 @@ export const appealPlans = pgTable(
   },
   (t) => [index("appeal_plans_household_idx").on(t.householdId, t.createdAt)],
 );
+
+// The case built from the packet (src/lib/appeal-case-schema.ts): the argument, what to keep and
+// cut, claims, requests, proof, conflicts and open questions. A new row per read; the latest wins.
+// Parents only, like the rest of the packet.
+export const appealCases = pgTable(
+  "appeal_cases",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    data: jsonb("data").$type<AppealCase>().notNull(),
+    source: text("source", { enum: ["session", "ai"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appeal_cases_household_idx").on(t.householdId, t.createdAt)],
+);
+
+// Where each school's financial aid stands (/aid): which forms are in, whether a need-based offer
+// has come, where the special-circumstances request is, and what the aid office said when asked.
+// Parents only; not in the change log.
+export const aidStatus = pgTable("aid_status", {
+  schoolId: text("school_id")
+    .primaryKey()
+    .references(() => schools.id, { onDelete: "cascade" }),
+  householdId: text("household_id")
+    .notNull()
+    .references(() => households.id, { onDelete: "cascade" }),
+  fafsaFiledOn: date("fafsa_filed_on", { mode: "string" }),
+  cssFiledOn: date("css_filed_on", { mode: "string" }),
+  needOfferOn: date("need_offer_on", { mode: "string" }), // the school has calculated need: only then is there something to appeal
+  appealStatus: text("appeal_status", { enum: ["not_started", "sent", "decided"] }).notNull().default("not_started"),
+  appealSentOn: date("appeal_sent_on", { mode: "string" }),
+  officeAnswers: jsonb("office_answers").$type<Record<string, string>>().notNull().default({}), // what the aid office said, by question key
+  updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // The latest aid outlook and recommendations for a household (written after a review).
 export const recommendations = pgTable("recommendations", {
