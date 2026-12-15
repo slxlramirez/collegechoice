@@ -2,6 +2,15 @@
 // restart. Runs a few seconds after boot so it never delays the server becoming ready.
 export function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // To-do reminder emails, checked every 15 minutes, sent once a day (src/lib/reminders.ts).
+  setTimeout(async () => {
+    try {
+      const { startReminderTimer } = await import("@/lib/reminders");
+      startReminderTimer();
+    } catch (err) {
+      console.error("reminders: couldn't start", err);
+    }
+  }, 10_000);
   setTimeout(async () => {
     try {
       const { getDb, schema } = await import("@/db");

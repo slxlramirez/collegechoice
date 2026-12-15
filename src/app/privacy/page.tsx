@@ -76,7 +76,7 @@ export default function PrivacyPage() {
       <h2>How we use it</h2>
       <p>
         Only to run the app for your family: to show and calculate your numbers, match scholarships, read the emails and documents you send,
-        send you sign-in links, prepare estimates and plans you ask for, keep the app secure, and fix problems. We don&apos;t sell or rent it,
+        send you sign-in links and reminders about your to-dos, prepare estimates and plans you ask for, keep the app secure, and fix problems. We don&apos;t sell or rent it,
         and we don&apos;t use it for advertising.
       </p>
 

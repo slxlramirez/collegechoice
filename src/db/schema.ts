@@ -207,6 +207,24 @@ export const tasks = pgTable(
   (t) => [index("tasks_household_idx").on(t.householdId), index("tasks_school_idx").on(t.schoolId)],
 );
 
+// Reminder emails already sent (src/lib/reminders.ts): one row per to-do, due date, step and
+// person, so a step goes out once even across restarts. A new due date starts a fresh ladder.
+export const taskReminders = pgTable(
+  "task_reminders",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    step: text("step").notNull(), // ReminderStep: "d14" | "d7" | "d3" | "d1" | "d0" | "late1" | "late7"
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.dueDate, t.step, t.userId] })],
+);
+
 // Email intake: forwarded or pasted emails (award letters, admission decisions, portal notices)
 // that get read and turned into updates on the family's schools. See src/lib/intake.ts.
 export const intakeSourceEnum = pgEnum("intake_source", INTAKE_SOURCES);

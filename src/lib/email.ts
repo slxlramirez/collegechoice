@@ -88,3 +88,65 @@ export function intakeNoticeEmail(to: string, aboutSubject: string, problems: st
     ),
   };
 }
+
+export type ReminderLine = {
+  title: string;
+  school: string; // "" when the to-do isn't about one school
+  due: string; // "Sat, Feb 1"
+  when: string; // "due tomorrow", "3 days overdue"
+  days: number; // until the due date; negative when overdue
+  together: boolean; // owner "both": the student and the parents do it together
+};
+
+const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * One reminder email listing the to-dos that reached a step today (src/lib/reminders.ts). The student
+ * hears from two weeks out; parents from three days out, about the student's to-dos not checked off.
+ * `lines` come most urgent first.
+ */
+export function reminderEmail(o: {
+  to: string;
+  role: "student" | "parent";
+  name: string; // the recipient's first name, may be ""
+  studentName: string; // the student's first name; "" if unknown or more than one student
+  hasStudent: boolean;
+  planLink: string;
+  lines: ReminderLine[];
+}): Mail {
+  const first = o.lines[0];
+  const more = o.lines.length > 1 ? ` (+${o.lines.length - 1} more)` : "";
+  const forParent = o.role === "parent" && o.hasStudent;
+  const student = o.studentName || "your student";
+
+  const subject = forParent ? `${cap(student)}'s plan: ${first.when}, ${first.title}${more}` : `${cap(first.when)}: ${first.title}${more}`;
+  const heading = first.days < 0 ? "Overdue on the plan" : first.days <= 3 ? "Due soon" : "Coming up";
+  const intro = forParent
+    ? `These are on ${student}'s plan and not checked off yet. ${cap(student)} got a reminder too.`
+    : `${o.name ? `Hi ${o.name}, these` : "These"} are on your plan and not checked off yet.`;
+  const footer = forParent
+    ? `You hear about ${student}'s to-dos from three days before they're due until they're checked off, or two weeks past due. ${cap(student)} gets reminders from two weeks out. Replies to this email aren't read.`
+    : o.role === "student"
+      ? "Check a to-do off on your plan when it's done and its reminders stop. They come two weeks and one week before it's due, then three days, one day and the day itself, when your parents get them too. Replies to this email aren't read."
+      : "Check a to-do off on the plan when it's done and its reminders stop. Replies to this email aren't read.";
+  const meta = (l: ReminderLine) => [l.school, `${l.when} (${l.due})`, l.together ? "together" : ""].filter(Boolean).join(" · ");
+  const items = o.lines
+    .map(
+      (l) =>
+        `<li style="margin:8px 0"><strong>${escapeHtml(l.title)}</strong><br><span style="font-size:14px;color:${l.days < 0 ? "#b3261e" : "#6b5c6b"}">${escapeHtml(meta(l))}</span></li>`,
+    )
+    .join("");
+
+  return {
+    to: o.to,
+    subject,
+    text: `${intro}\n\n${o.lines.map((l) => `- ${l.title}\n  ${meta(l)}`).join("\n")}\n\nOpen the plan: ${o.planLink}\n\n${footer}`,
+    html: layout(
+      heading,
+      `${escapeHtml(intro)}<ul style="margin:12px 0 0;padding-left:20px">${items}</ul>`,
+      o.planLink,
+      forParent ? "See the plan" : "Open your plan",
+      escapeHtml(footer),
+    ),
+  };
+}

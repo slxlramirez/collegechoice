@@ -282,6 +282,26 @@ The same email or file sent twice is caught before it's read (`fingerprint`: one
 
 Fix the data for an email that was misread on the school page, then add a lesson so the next one is right.
 
+### Reminders
+
+The server emails reminders about the student's open to-dos that have a due date: owner **Student** or **Both** (FAFSA, tracked scholarships). Parents are brought in as the date gets close (`src/lib/reminders.ts`):
+
+| When | Who |
+| --- | --- |
+| 2 weeks and 1 week before | the student |
+| 3 days and 1 day before, and the day it's due | the student and the parents |
+| 1 day and 1 week overdue | the student and the parents; then it stops (the plan still shows it overdue) |
+
+- **One email per person per day**, listing every to-do that reached a step. Checking a to-do off stops its reminders; moving its date starts over. A household without a student account sends every step to the parents. Parent-only to-dos and to-dos with no date get no reminders.
+- **Sent once.** Each step for each person is recorded in `task_reminders` before its email goes out (released again if sending fails, to retry). A step that was missed, because the server was down or a to-do was added late, is caught up by sending the step the to-do is on now, never the earlier ones.
+- **When.** The server checks every 15 minutes from `REMINDER_HOUR` (Central, default 16) to 9:59 p.m. `REMINDERS=0` turns it off.
+
+```bash
+./deploy/reminders.sh preview               # who would get what today; sends nothing
+./deploy/reminders.sh preview 2027-01-29    # ... on another day
+./deploy/reminders.sh run                   # send today's now instead of waiting for the afternoon
+```
+
 ### Logs and checks
 
 ```bash
