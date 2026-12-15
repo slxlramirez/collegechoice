@@ -243,6 +243,7 @@ export const intakeItems = pgTable(
     subject: text("subject").notNull().default(""),
     body: text("body").notNull().default(""),
     note: text("note").notNull().default(""), // what the family member added when pasting
+    messageId: text("message_id").notNull().default(""), // the email's Message-ID, so the "what was done" reply threads under it
     status: intakeStatusEnum("status").notNull().default("pending"),
     reason: text("reason").notNull().default(""), // why it was held / ignored / failed
     notices: jsonb("notices").$type<string[]>().notNull().default([]), // e.g. an attachment that was skipped

@@ -1,7 +1,15 @@
 import "server-only";
 import nodemailer from "nodemailer";
 
-type Mail = { to: string; subject: string; text: string; html: string };
+type Mail = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** Message-ID of the email this answers, so mail apps show it in the same thread */
+  inReplyTo?: string;
+  references?: string;
+};
 
 export type SendResult = { devLink?: string };
 
@@ -28,11 +36,16 @@ export async function sendMail(mail: Mail, link: string): Promise<SendResult> {
 }
 
 function layout(heading: string, body: string, link: string, cta: string, footer: string): string {
+  return layoutBlocks(heading, `<p style="margin:0 0 24px;line-height:1.5">${body}</p>`, link, cta, footer);
+}
+
+/** layout() with a body of its own blocks (paragraphs, lists) instead of one paragraph. */
+function layoutBlocks(heading: string, blocks: string, link: string, cta: string, footer: string): string {
   return `<!doctype html><html><body style="margin:0;background:#faf5ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#26182a">
 <div style="max-width:480px;margin:40px auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #ebe0d8">
 <p style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#26182a">keep your <span style="color:#b4326c">kidneys</span></p>
 <h1 style="margin:0 0 16px;font-size:22px">${heading}</h1>
-<p style="margin:0 0 24px;line-height:1.5">${body}</p>
+${blocks}
 <a href="${link}" style="display:inline-block;background:#4a1d45;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${cta}</a>
 <p style="margin:24px 0 0;font-size:13px;color:#6b5c6b;line-height:1.5">${footer}</p>
 </div></body></html>`;
@@ -148,5 +161,62 @@ export function reminderEmail(o: {
       forParent ? "See the plan" : "Open your plan",
       escapeHtml(footer),
     ),
+  };
+}
+
+/**
+ * The reply to an emailed school email once it's been read: what changed, what was already on file
+ * and so not added again, and which new to-dos have no date (those get no reminders). Threads
+ * under the forwarded email when its Message-ID is known.
+ */
+export function intakeDoneEmail(o: {
+  to: string;
+  aboutSubject: string;
+  messageId: string;
+  summary: string;
+  applied: string[];
+  already: string[];
+  undated: number;
+  itemLink: string;
+}): Mail {
+  const n = o.applied.length;
+  const heading = n ? `Done: ${n} update${n > 1 ? "s" : ""}` : o.already.length ? "Already on file" : "Nothing to update";
+  const about = o.aboutSubject || "your email";
+  const subject = /^re:/i.test(about) ? about : `Re: ${about}`;
+  const undated = o.undated
+    ? `${o.undated === 1 ? "A new to-do has" : `${o.undated} new to-dos have`} no due date, so no reminders go out for ${o.undated === 1 ? "it" : "them"}. Add a date on the plan.`
+    : "";
+  const sections: { title: string; lines: string[] }[] = [
+    { title: "What changed", lines: o.applied },
+    { title: n ? "Already on file, not added again" : "", lines: o.already },
+  ].filter((x) => x.lines.length);
+  const footer = "Something wrong? Open it in the Inbox and use \u201cSomething off? Teach it\u201d, or fix it on the school page. Replies to this email aren't read.";
+
+  const html = [
+    o.summary ? `<p style="margin:0 0 16px;line-height:1.5">${escapeHtml(o.summary)}</p>` : "",
+    ...sections.map(
+      (x) =>
+        `${x.title ? `<p style="margin:16px 0 4px;font-weight:600">${escapeHtml(x.title)}</p>` : ""}<ul style="margin:0;padding-left:20px">${x.lines
+          .map((l) => `<li style="margin:6px 0;line-height:1.4">${escapeHtml(l)}</li>`)
+          .join("")}</ul>`,
+    ),
+    undated ? `<p style="margin:16px 0 0;line-height:1.5;color:#b3261e">${escapeHtml(undated)}</p>` : "",
+  ].join("");
+  const text = [
+    o.summary,
+    ...sections.map((x) => `${x.title ? `${x.title}:\n` : ""}${x.lines.map((l) => `- ${l}`).join("\n")}`),
+    undated,
+    `See it in the Inbox: ${o.itemLink}`,
+    footer,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return {
+    to: o.to,
+    subject,
+    text,
+    html: layoutBlocks(heading, `<div style="margin:0 0 24px">${html}</div>`, o.itemLink, "See it in the Inbox", escapeHtml(footer)),
+    ...(o.messageId ? { inReplyTo: o.messageId, references: o.messageId } : {}),
   };
 }

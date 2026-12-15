@@ -5,7 +5,8 @@ import { getDb, schema } from "@/db";
 import type { IntakeItem, User } from "@/db/schema";
 import { scheduleEnrichment } from "./enrich";
 import { appUrl } from "./auth";
-import { intakeNoticeEmail, sendMail } from "./email";
+import { intakeDoneEmail, intakeNoticeEmail, sendMail } from "./email";
+import { shortDate } from "./format";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
 import { matchAward } from "./awards";
 import { logChanges, type ChangeEntry } from "./history";
@@ -120,6 +121,33 @@ export async function notifySender(item: { id: string; fromAddress: string; subj
   }
 }
 
+/**
+ * Replies to an emailed item once it's been read: what changed, what was already on file, and
+ * new to-dos with no date (they get no reminders). Only for items that came by email; a paste is
+ * answered on the Inbox page. Never throws.
+ */
+export async function confirmIntake(
+  item: Pick<IntakeItem, "id" | "source" | "fromAddress" | "subject" | "messageId">,
+  r: { summary: string; applied: string[]; already: string[]; undated: number },
+): Promise<void> {
+  if (item.source !== "email" || !item.fromAddress) return;
+  const link = `${appUrl()}/inbox#item-${item.id}`;
+  try {
+    await sendMail(
+      intakeDoneEmail({ to: item.fromAddress, aboutSubject: item.subject, messageId: item.messageId, itemLink: link, ...r }),
+      link,
+    );
+  } catch (err) {
+    console.error(`[intake] couldn't email ${item.fromAddress} what was done with ${item.id}`, err);
+  }
+}
+
+/** The Message-ID header (e.g. "<CAF...@mail.gmail.com>") from Inbound Parse's raw headers, or "". */
+export function messageIdIn(headers: string | null | undefined): string {
+  const m = (headers ?? "").match(/^message-id:\s*(<[^<>\s]{3,250}>)/im);
+  return m ? m[1] : "";
+}
+
 async function store(
   values: Omit<typeof schema.intakeItems.$inferInsert, "id">,
   files: InboundFile[],
@@ -219,6 +247,7 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
     subject: (f.subject ?? "").slice(0, 300),
     body,
     authCheck,
+    messageId: messageIdIn(f.headers),
   };
 
   if (!dkimOk && !spfOk) {
@@ -327,6 +356,10 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   const applied: string[] = [];
   const duplicates: string[] = [];
   const created: string[] = [];
+  let undated = 0; // new to-dos without a due date: they get no reminders, so the reply says so
+  const students = await db.query.users.findMany({ where: and(eq(schema.users.householdId, hid), eq(schema.users.role, "student")) });
+  const studentName = students.length === 1 ? students[0].name.trim().split(/\s+/)[0] : "";
+  const forWhom = { student: `for ${studentName || "the student"}`, parent: "for parents", both: "for the family" } as const;
   const log: ChangeEntry[] = [];
   const addedNow = new Set<string>(); // awards created by this letter: never matched against each other
 
@@ -433,7 +466,8 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
             id: taskId, householdId: hid, schoolId: id, title, detail: a.detail.slice(0, 2000), dueDate,
             owner: a.owner, category: a.category, url: a.url && /^https?:\/\//.test(a.url) ? a.url : "", source: "email", createdById: actor,
           });
-          applied.push(`${id ? `${nameOf(id)}: ` : ""}new to-do "${title}"${dueDate ? ` due ${dueDate}` : ""}`);
+          if (!dueDate) undated++;
+          applied.push(`${id ? `${nameOf(id)}: ` : ""}new to-do ${forWhom[a.owner]}, "${title}" (${dueDate ? `due ${shortDate(dueDate)}` : "no due date yet"})`);
           entry(id, { entity: "task", entityId: taskId, summary: `To-do added: ${title}${dueDate ? ` (due ${dueDate})` : ""}`, after: { title, dueDate, owner: a.owner } });
           break;
         }
@@ -515,7 +549,9 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   });
 
   if (created.length) scheduleEnrichment(created);
-  if (duplicates.length) {
+  if (!opts.amend && item.source === "email") {
+    await confirmIntake(item, { summary, applied, already: duplicates, undated });
+  } else if (duplicates.length) {
     await notifySender(item, [
       ...duplicates,
       ...(applied.length ? [`Everything else in it was applied (${applied.length} change${applied.length > 1 ? "s" : ""}); see the Inbox.`] : []),

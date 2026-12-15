@@ -1,4 +1,6 @@
-import { applyIntake, ignoreIntake } from "@/lib/intake";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { applyIntake, confirmIntake, ignoreIntake } from "@/lib/intake";
 import { previewIntakeWithAI } from "@/lib/intake-ai";
 import { internalAllowed } from "@/lib/internal-auth";
 
@@ -21,7 +23,12 @@ export async function POST(req: Request, ctx: RouteContext<"/api/internal/intake
     return Response.json(res, { status: res.ok ? 200 : 400 });
   }
   if (body?.op === "ignore") {
-    const ok = await ignoreIntake(id, body.reason || "Nothing in it to update.");
+    const reason = body.reason || "Nothing in it to update.";
+    const ok = await ignoreIntake(id, reason);
+    if (ok) {
+      const item = await (await getDb()).query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, id) });
+      if (item) await confirmIntake(item, { summary: reason, applied: [], already: [], undated: 0 });
+    }
     return Response.json({ ok }, { status: ok ? 200 : 404 });
   }
   if (body?.op === "preview") {
