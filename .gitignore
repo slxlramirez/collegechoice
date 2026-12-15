@@ -46,3 +46,6 @@ next-env.d.ts
 
 # deploy build output (deploy/build.sh)
 /dist/
+
+# drop-off folder for files to import (not committed)
+/_inbox/
