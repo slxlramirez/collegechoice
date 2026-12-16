@@ -41,7 +41,9 @@ The brand guide is [docs/BRAND.md](docs/BRAND.md), with a live version in the ap
 
 - Email-only magic links, with no passwords. Links work once, expire in 30 minutes (invites: 7 days), and only a hash is stored.
 - The emailed link opens a "Continue" page, and the token is spent only when you click. This stops email scanners from using up the link.
-- The first parent signs in using an address listed in `BOOTSTRAP_PARENT_EMAILS`, which creates the household. Everyone else is invited from the **Family** page.
+- The first parent signs in using an address listed in `BOOTSTRAP_PARENT_EMAILS`, which creates the household. Everyone else is invited from the **Family** page (parents only): the invite makes their account and emails them a link that works for 7 days.
+- Only existing members can get a sign-in link. Any other address gets the same "check your email" screen, but nothing is sent and no account is made.
+- In production `BOOTSTRAP_PARENT_EMAILS` is off (commented out in the env file since 2026-12-16, once the family was set up), so nobody can start a new household. Turn it back on only to set up another family.
 - Roles are `parent` and `student`. `requireParent()` in `src/lib/auth.ts` protects parent-only pages, and students get a 404.
 
 ## Production: keepyourkidneys.com
