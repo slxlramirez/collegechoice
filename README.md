@@ -50,9 +50,7 @@ Live at https://keepyourkidneys.com (www.keepyourkidneys.com redirects there). C
 
 It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. Two SSH hosts in `~/.ssh/config` reach it. `collegechoice.deploy` logs in as the app's own `collegechoice` user only (key `~/.ssh/id_ed25519_collegechoice`): it owns the app folder and may restart the service and read its log, nothing else. `do02` is the admin user with sudo, for settings and server changes (root login is off).
 
-**The address before December 2026** was collegechoice.orangepulley.com. It redirects to the same page on keepyourkidneys.com, query included, so old bookmarks and links already emailed (sign-in links, invites) still work; sessions don't carry over, so everyone signs in once on the new address. Its intake address keeps working too. Server, database, user and service names still say `collegechoice` / `college-choice` on purpose: renaming them changes nothing anyone sees.
-
-*Moving (2026-12-16):* the new address serves the app, but until the switch, `APP_URL`, `EMAIL_FROM` and `INTAKE_ADDRESS` still point at the old address and the old address doesn't redirect yet. The switch: SendGrid Inbound Parse host `in.keepyourkidneys.com` (below), then `./deploy/set-env.sh` for those three settings, then the redirect on the old site.
+**The address before 2026-12-16** was collegechoice.orangepulley.com. It redirects to the same page on keepyourkidneys.com, query included, so old bookmarks and links already emailed (sign-in links, invites) still work; sessions don't carry over, so everyone signs in once on the new address. Its intake address keeps working too. Server, database, user and service names still say `collegechoice` / `college-choice` on purpose: renaming them changes nothing anyone sees.
 
 | What | Where on do02 |
 | --- | --- |
