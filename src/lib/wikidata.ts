@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 // official website (P856), coordinates (P625), IPEDS id (P1771), logo (P154) or seal (P158).
 // Wikimedia asks automated clients to identify themselves; we use the app's name and URL.
 
-const UA = "CollegeChoice/1.0 (https://collegechoice.orangepulley.com)";
+const UA = "KeepYourKidneys/1.0 (https://keepyourkidneys.com)";
 const MAX_IMAGE_BYTES = 1_000_000;
 const IMAGE_TYPES = new Set([
   "image/png",

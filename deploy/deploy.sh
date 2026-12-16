@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ship the committed app to collegechoice.orangepulley.com: push, build here, copy to do02, restart.
+# Ship the committed app to keepyourkidneys.com: push, build here, copy to do02, restart.
 #   ./deploy/deploy.sh
 # Runs as the collegechoice deploy user (ssh collegechoice.deploy), which owns the app folder and
 # may restart the service, nothing more. Builds locally (do02 has 1 CPU, 2 GB and other sites to

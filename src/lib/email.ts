@@ -29,7 +29,10 @@ export async function sendMail(mail: Mail, link: string): Promise<SendResult> {
   }
   const transport = nodemailer.createTransport(smtp);
   await transport.sendMail({
-    from: process.env.EMAIL_FROM ?? "Keep Your Kidneys <no-reply@orangepulley.com>",
+    from: process.env.EMAIL_FROM ?? "Keep Your Kidneys <no-reply@keepyourkidneys.com>",
+    // SendGrid reads this header and drops it. Click tracking would rewrite every link (sign-in
+    // links too) through SendGrid's own address, and open tracking adds a pixel: both off.
+    headers: { "X-SMTPAPI": JSON.stringify({ filters: { clicktrack: { settings: { enable: 0 } }, opentrack: { settings: { enable: 0 } } } }) },
     ...mail,
   });
   return {};

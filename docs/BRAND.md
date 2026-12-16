@@ -2,7 +2,7 @@
 
 The living version, with real swatches, type and components, is in the app at **/brand**. This file is the reference for anyone writing code or copy. Tokens live in `src/app/globals.css`. The shared pieces (logo, app icon, page header, date tile, date chip) are in `src/components/brand.tsx`, and the wordmark is in `src/components/ui.tsx`. Themes and light/dark live in `src/lib/appearance.ts`. Logo files for use outside the app are in `public/brand/`.
 
-*Formerly College Choice. Rebranded 2026-12-13. The domain move to keepyourkidneys.com is separate and hasn't happened yet: the app still runs at collegechoice.orangepulley.com, and server names, database names and email addresses still say `collegechoice`.*
+*Formerly College Choice. Rebranded 2026-12-13. Its address is keepyourkidneys.com, formerly collegechoice.orangepulley.com (moved December 2026; README → Production has the details). Server, database and service names still say `collegechoice` on purpose.*
 
 ## The idea
 

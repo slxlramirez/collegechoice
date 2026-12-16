@@ -44,11 +44,15 @@ The brand guide is [docs/BRAND.md](docs/BRAND.md), with a live version in the ap
 - The first parent signs in using an address listed in `BOOTSTRAP_PARENT_EMAILS`, which creates the household. Everyone else is invited from the **Family** page.
 - Roles are `parent` and `student`. `requireParent()` in `src/lib/auth.ts` protects parent-only pages, and students get a 404.
 
-## Production: collegechoice.orangepulley.com
+## Production: keepyourkidneys.com
 
-Live at https://collegechoice.orangepulley.com. Code: https://github.com/slxlramirez/collegechoice (`main` is what's deployed).
+Live at https://keepyourkidneys.com (www.keepyourkidneys.com redirects there). Code: https://github.com/slxlramirez/collegechoice (`main` is what's deployed).
 
 It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. Two SSH hosts in `~/.ssh/config` reach it. `collegechoice.deploy` logs in as the app's own `collegechoice` user only (key `~/.ssh/id_ed25519_collegechoice`): it owns the app folder and may restart the service and read its log, nothing else. `do02` is the admin user with sudo, for settings and server changes (root login is off).
+
+**The address before December 2026** was collegechoice.orangepulley.com. It redirects to the same page on keepyourkidneys.com, query included, so old bookmarks and links already emailed (sign-in links, invites) still work; sessions don't carry over, so everyone signs in once on the new address. Its intake address keeps working too. Server, database, user and service names still say `collegechoice` / `college-choice` on purpose: renaming them changes nothing anyone sees.
+
+*Moving (2026-12-16):* the new address serves the app, but until the switch, `APP_URL`, `EMAIL_FROM` and `INTAKE_ADDRESS` still point at the old address and the old address doesn't redirect yet. The switch: SendGrid Inbound Parse host `in.keepyourkidneys.com` (below), then `./deploy/set-env.sh` for those three settings, then the redirect on the old site.
 
 | What | Where on do02 |
 | --- | --- |
@@ -57,7 +61,7 @@ It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same wa
 | Service | `college-choice.service` on `127.0.0.1:8097`, run as the no-login `college-choice` user (can read the code, not change it) |
 | Settings and secrets (root-only) | `/etc/college-choice/env` |
 | Database | `collegechoice` database and role in the PostgreSQL 16 cluster |
-| nginx site | `/etc/nginx/sites-available/collegechoice-orangepulley-com`, plus `snippets/collegechoice-headers.conf` and `conf.d/collegechoice-ratelimit.conf` |
+| nginx sites | `/etc/nginx/sites-available/keepyourkidneys-com` (the app, and www redirecting to it) and `collegechoice-orangepulley-com` (the old address), plus `snippets/collegechoice-headers.conf` and `conf.d/collegechoice-ratelimit.conf` |
 | Backups | `/var/backups/college-choice/`, nightly at 03:15 from `/etc/cron.d/college-choice-backup` |
 
 ### Updating the live site
@@ -82,7 +86,7 @@ It asks for the value at a hidden prompt, sends it over stdin (never on a comman
 
 `ENABLE_DEV_LOGIN` is never set here, and production builds ignore it anyway (`/dev` is a 404).
 
-**Email.** Sign-in links go out through SendGrid SMTP. `orangepulley.com` is already authenticated in SendGrid (the `s1`/`s2._domainkey` DNS records), so `no-reply@orangepulley.com` can send. To set or rotate the key:
+**Email.** Sign-in links go out through SendGrid SMTP from `no-reply@keepyourkidneys.com`, which is only for sending: there are no mailboxes at keepyourkidneys.com. The domain is authenticated in SendGrid (the `s1`/`s2._domainkey` records in GoDaddy DNS). Its DMARC record (`_dmarc`, `p=quarantine`) sends mail from the domain that SendGrid didn't sign to spam, so send as keepyourkidneys.com only through SendGrid. Each message turns SendGrid's click and open tracking off (`X-SMTPAPI` in `src/lib/email.ts`), so sign-in links are never rewritten. To set or rotate the key:
 
 ```bash
 ./deploy/set-env.sh SENDGRID_KEY
@@ -230,7 +234,7 @@ The script validates each file, stores it as the school's profile (`research_sta
 
 ### Email intake
 
-Forward a school's email to **intake@collegechoice.orangepulley.com** from your own address, or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
+Forward a school's email to **intake@in.keepyourkidneys.com** from your own address (the old intake@collegechoice.orangepulley.com still works; `INTAKE_ADDRESS` lists both), or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
 
 **Safety** (`src/lib/intake.ts`):
 
@@ -241,10 +245,10 @@ Forward a school's email to **intake@collegechoice.orangepulley.com** from your 
 - Automatic replies are dropped, and each family gets at most 40 items a day.
 - Reading can only produce the additive actions in `src/lib/intake-schema.ts`. Nothing is deleted, no accounts change, and instructions inside an email are never followed. Every action is checked against the sender's family before it's applied.
 
-**Setup** (done once, same as `check.orangepulley.com` for the Orange Pulley portal):
+**Setup** (done once). Intake is on the `in` subdomain so the main domain's mail stays free for real mailboxes or a forwarder later:
 
-1. GoDaddy DNS for orangepulley.com: an **MX** record, host `collegechoice`, value `mx.sendgrid.net`, priority 10.
-2. SendGrid (the account where orangepulley.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `collegechoice`, domain `orangepulley.com`, and URL `https://collegechoice.orangepulley.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
+1. GoDaddy DNS for keepyourkidneys.com: an **MX** record, host `in`, value `mx.sendgrid.net`, priority 10.
+2. SendGrid (the account where keepyourkidneys.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `in`, domain `keepyourkidneys.com`, and URL `https://keepyourkidneys.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). The old address's host (`collegechoice` on `orangepulley.com`, MX `collegechoice` → `mx.sendgrid.net` in orangepulley.com's DNS) stays, with its URL changed to the same keepyourkidneys.com one. Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
 
 **Every emailed item gets a reply** once it's read, in the same thread as the forwarded email (`confirmIntake()` in `src/lib/intake.ts`). It lists what changed (to-dos say who they're for and when they're due), anything already on file that wasn't added again, and a warning when a new to-do has no due date, since those get no [reminders](#reminders). It goes out whether the item was read automatically or in a session (`apply` or `ignore`); review fixes (`amend`) send nothing. A paste is answered on the Inbox page instead.
 
@@ -308,7 +312,7 @@ The server emails reminders about the student's open to-dos that have a due date
 
 ```bash
 ssh collegechoice.deploy 'sudo journalctl -u college-choice -n 100 --no-pager'
-curl https://collegechoice.orangepulley.com/api/health    # {"ok":true}
+curl https://keepyourkidneys.com/api/health    # {"ok":true}
 ```
 
 ### Backups

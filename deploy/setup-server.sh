@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# One-time setup of collegechoice.orangepulley.com on do02. Safe to re-run: every step checks first.
+# One-time setup of keepyourkidneys.com on do02. Safe to re-run: every step checks first.
 #   ./deploy/setup-server.sh            node, user, database + secrets, systemd, nginx (HTTP), backups
-#   ./deploy/setup-server.sh --tls      then: certbot for collegechoice.orangepulley.com (needs DNS live)
+#   ./deploy/setup-server.sh --tls      then: certbot for keepyourkidneys.com and www (needs DNS live)
 # After this, ./deploy/deploy.sh ships the app. Re-run this (not deploy.sh) after changing
 # college-choice.service, backup.sh, the nginx files or the sudoers rule: those need admin (do02).
 #
@@ -13,20 +13,24 @@
 #   Postgres                       database + role "collegechoice" in the droplet's PostgreSQL 16 cluster
 #   systemd                        college-choice.service on 127.0.0.1:8097, as the college-choice system user
 #   ssh collegechoice.deploy       the collegechoice deploy user: owns app/, may restart the service
-#   nginx                          sites-available/collegechoice-orangepulley-com, TLS by certbot
+#   nginx                          sites-available/keepyourkidneys-com (the app, and www redirecting to it)
+#                                  and sites-available/collegechoice-orangepulley-com (the address before
+#                                  the move, 2026-12), TLS by certbot
 #   /var/backups/college-choice/   the nightly dumps (14 days)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=do02
 NODE_MAJOR=24
-DOMAIN=collegechoice.orangepulley.com
+DOMAIN=keepyourkidneys.com
 
 if [ "${1:-}" = "--tls" ]; then
-  # the A record must point at this box before Let's Encrypt can check it
-  ip=$(dig +short "$DOMAIN" A | tail -1)
+  # the A records must point at this box before Let's Encrypt can check them
   srv=$(ssh $HOST "hostname -I | cut -d' ' -f1")
-  [ "$ip" = "$srv" ] || { echo "$DOMAIN resolves to '${ip:-nothing}', not $srv. Fix DNS first." >&2; exit 1; }
-  ssh $HOST "sudo certbot --nginx -d $DOMAIN --non-interactive --redirect --keep-until-expiring && sudo nginx -t && sudo systemctl reload nginx"
+  for d in $DOMAIN www.$DOMAIN; do
+    ip=$(dig +short "$d" A | tail -1)
+    [ "$ip" = "$srv" ] || { echo "$d resolves to '${ip:-nothing}', not $srv. Fix DNS first." >&2; exit 1; }
+  done
+  ssh $HOST "sudo certbot --nginx -d $DOMAIN -d www.$DOMAIN --non-interactive --redirect --keep-until-expiring && sudo nginx -t && sudo systemctl reload nginx"
   curl -fsSI "https://$DOMAIN/login" | grep -iE '^(HTTP|strict-transport)' | cut -c1-90
   exit 0
 fi
@@ -93,7 +97,7 @@ else
   sudo -u postgres psql -Atqc "select 1 from pg_database where datname='collegechoice'" | grep -q 1 \
     || sudo -u postgres createdb -O collegechoice collegechoice
   printf '%s\n' \
-    "# College Choice production settings. Root-only; read by systemd (college-choice.service)." \
+    "# Keep Your Kidneys production settings. Root-only; read by systemd (college-choice.service)." \
     "# After editing: sudo systemctl restart college-choice" \
     "APP_URL=https://$DOMAIN" \
     "DATABASE_URL=postgres://collegechoice:$pw@127.0.0.1:5432/collegechoice" \
@@ -101,7 +105,7 @@ else
     "BOOTSTRAP_PARENT_EMAILS=" \
     "# Outgoing mail for sign-in links, e.g. smtps://resend:API_KEY@smtp.resend.com:465" \
     "SMTP_URL=" \
-    "EMAIL_FROM=\"College Choice <no-reply@orangepulley.com>\"" \
+    "EMAIL_FROM=\"Keep Your Kidneys <no-reply@$DOMAIN>\"" \
     | sudo install -m 600 -o root -g root /dev/stdin $ENV
   unset pw
   echo "env: written (database collegechoice, password generated)"
@@ -110,22 +114,24 @@ REMOTE
 
 # ---------- 3 · systemd, nginx, backups ----------
 scp -q deploy/college-choice.service deploy/collegechoice-ratelimit.conf deploy/snippets/collegechoice-headers.conf \
-  deploy/collegechoice-orangepulley-com.conf deploy/backup.sh $HOST:/tmp/
+  deploy/keepyourkidneys-com.conf deploy/collegechoice-orangepulley-com.conf deploy/backup.sh $HOST:/tmp/
 ssh $HOST 'set -e
   cd /tmp
   sudo install -m 644 college-choice.service /etc/systemd/system/
   sudo install -m 644 collegechoice-ratelimit.conf /etc/nginx/conf.d/
   sudo install -m 644 collegechoice-headers.conf /etc/nginx/snippets/
-  # never overwrite the live site file once certbot has added TLS to it
-  if ! sudo grep -q "managed by Certbot" /etc/nginx/sites-available/collegechoice-orangepulley-com 2>/dev/null; then
-    sudo install -m 644 collegechoice-orangepulley-com.conf /etc/nginx/sites-available/collegechoice-orangepulley-com
-  fi
-  sudo ln -sf /etc/nginx/sites-available/collegechoice-orangepulley-com /etc/nginx/sites-enabled/collegechoice-orangepulley-com
+  # never overwrite a live site file once certbot has added TLS to it
+  for site in keepyourkidneys-com collegechoice-orangepulley-com; do
+    if ! sudo grep -q "managed by Certbot" /etc/nginx/sites-available/$site 2>/dev/null; then
+      sudo install -m 644 $site.conf /etc/nginx/sites-available/$site
+    fi
+    sudo ln -sf /etc/nginx/sites-available/$site /etc/nginx/sites-enabled/$site
+  done
   sudo install -o root -g root -m 755 backup.sh /opt/college-choice/backup.sh
   printf "%s\n" "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     "15 3 * * * root /opt/college-choice/backup.sh >> /var/log/college-choice-backup.log 2>&1" \
     | sudo install -m 644 -o root -g root /dev/stdin /etc/cron.d/college-choice-backup
-  rm -f college-choice.service collegechoice-ratelimit.conf collegechoice-headers.conf collegechoice-orangepulley-com.conf backup.sh
+  rm -f college-choice.service collegechoice-ratelimit.conf collegechoice-headers.conf keepyourkidneys-com.conf collegechoice-orangepulley-com.conf backup.sh
   sudo systemctl daemon-reload
   sudo systemctl enable college-choice.service --quiet
   sudo nginx -t && sudo systemctl reload nginx'

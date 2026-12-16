@@ -13,7 +13,7 @@ import { logChanges, type ChangeEntry } from "./history";
 import type { ChangeSource } from "@/db/enums";
 
 // Email intake. Two ways in:
-//   - email to INTAKE_ADDRESS (SendGrid Inbound Parse posts it to /api/intake/<INTAKE_TOKEN>)
+//   - email to an INTAKE_ADDRESSES address (SendGrid Inbound Parse posts it to /api/intake/<INTAKE_TOKEN>)
 //   - paste on the Inbox page (signed in, so the sender is known)
 // Then it's read (by Claude via the API when ANTHROPIC_API_KEY is set, otherwise in a Claude Code
 // session through /api/internal/intake) into IntakeActions, which applyIntake() carries out.
@@ -28,7 +28,16 @@ import type { ChangeSource } from "@/db/enums";
 //   6. reading can only produce the small additive actions in intake-schema.ts, every one is
 //      checked against the sender's household here, and every change is listed on the item
 
-export const INTAKE_ADDRESS = (process.env.INTAKE_ADDRESS ?? "intake@collegechoice.orangepulley.com").toLowerCase();
+/**
+ * Every address intake takes mail for (INTAKE_ADDRESS, comma-separated). The first is the one the
+ * Inbox shows; the rest keep working, so the address from before the move to keepyourkidneys.com
+ * (intake@collegechoice.orangepulley.com) still reaches the app for anyone who saved it.
+ */
+export const INTAKE_ADDRESSES = (process.env.INTAKE_ADDRESS || "intake@in.keepyourkidneys.com,intake@collegechoice.orangepulley.com")
+  .split(",")
+  .map((a) => a.trim().toLowerCase())
+  .filter(Boolean);
+export const INTAKE_ADDRESS = INTAKE_ADDRESSES[0];
 const DAILY_LIMIT = 40;
 const MAX_BODY = 100_000;
 const MAX_FILE = 8 * 1024 * 1024;
@@ -224,7 +233,7 @@ export async function receiveEmail(f: InboundEmail, files: InboundFile[]): Promi
     // ignore
   }
   const recipients = [...(envelope.to ?? []).map((a) => a.toLowerCase()), ...addressesIn(f.to), ...addressesIn(f.cc)];
-  if (!recipients.includes(INTAKE_ADDRESS)) return { outcome: "not addressed to the intake address" };
+  if (!recipients.some((r) => INTAKE_ADDRESSES.includes(r))) return { outcome: "not addressed to the intake address" };
 
   const sender = addressesIn(f.from)[0] ?? "";
   const db = await getDb();

@@ -1,6 +1,6 @@
 # /etc/systemd/system/college-choice.service  (installed by deploy/setup-server.sh and deploy.sh)
 [Unit]
-Description=College Choice (collegechoice.orangepulley.com)
+Description=Keep Your Kidneys (keepyourkidneys.com)
 After=network.target postgresql.service
 Wants=postgresql.service
 

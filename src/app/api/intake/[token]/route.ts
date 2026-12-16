@@ -6,7 +6,7 @@ import { secretMatches } from "@/lib/internal-auth";
 export const dynamic = "force-dynamic";
 
 /**
- * SendGrid Inbound Parse posts every email to intake@collegechoice.orangepulley.com here
+ * SendGrid Inbound Parse posts every email to the intake addresses (INTAKE_ADDRESSES) here
  * (multipart: from, to, cc, subject, envelope, SPF, dkim, headers, text, html, attachment1..n).
  * The secret in the path is INTAKE_TOKEN. Answers 200 for any mail we don't want, so SendGrid
  * doesn't retry it; the checks themselves are in receiveEmail().
