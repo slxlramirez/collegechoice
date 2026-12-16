@@ -60,7 +60,7 @@ export function ScholarshipList({ rows, found, meritDefault, aiOn }: { rows: Row
         !res.ok
           ? (res.error ?? "")
           : status === "interested"
-            ? `${r.name} moved up to "Going for", and "Apply: ${r.name}" is on the game plan.`
+            ? `${r.name} moved up to "Going for", and "Apply: ${r.name}" is on the game plan.${res.notified ? ` ${res.notified} will get an email about it in a couple of minutes.` : ""}`
             : status === "skipped"
               ? `Skipped ${r.name}. Find it under "Skipped or closed".`
               : "",

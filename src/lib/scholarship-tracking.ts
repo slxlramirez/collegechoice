@@ -5,7 +5,7 @@ import { getDb, schema } from "@/db";
 import type { ScholarshipStatus } from "@/db/enums";
 import type { Scholarship, User } from "@/db/schema";
 import { logChanges } from "./history";
-import { DISMISSED, IN_PROGRESS, SCHOLARSHIP_LABEL } from "./scholarship-status";
+import { DISMISSED, IN_PROGRESS, SCHOLARSHIP_LABEL, isTracked } from "./scholarship-status";
 
 // Keeps a scholarship and its "Apply: …" to-do in step (see lib/scholarship-status.ts):
 //   tracked (planning / applying)      → the to-do exists and is open
@@ -29,6 +29,14 @@ export async function moveScholarship(
     wonAnnualAmount: status === "won" ? Math.round(opts.won!.annualAmount) : null,
     wonYears: status === "won" ? Math.round(opts.won!.years) : null,
   };
+
+  // Coming onto the board queues the family's email about it (lib/scholarship-notices.ts); going
+  // back off it before that email has gone out cancels it.
+  if (IN_PROGRESS.includes(status) && !isTracked(s.status)) {
+    Object.assign(patch, { trackedById: me.id, trackedAt: new Date(), trackedNoticeAt: null });
+  } else if (!isTracked(status)) {
+    Object.assign(patch, { trackedById: null, trackedAt: null, trackedNoticeAt: null });
+  }
 
   const task = s.taskId
     ? await db.query.tasks.findFirst({ where: and(eq(schema.tasks.id, s.taskId), eq(schema.tasks.householdId, me.householdId)) })

@@ -205,7 +205,8 @@ export const STEPS: Step[] = [
     today: [
       "“If you do nothing else today, do this”: one pick per person per day, ranked by how soon it's due and the dollars at stake.",
       "The reason, in plain words, and what comes after it.",
-      "A streak for the days you got it done.",
+      "A streak for the days you got it done. It counts once the thing is done, wherever you did it.",
+      "A scholarship to decide on: one button puts it on the board and emails the rest of the family.",
       "No AI here, so it's instant, free and easy to explain.",
     ],
     next: ["A short weekly note: what got done and what's next."],

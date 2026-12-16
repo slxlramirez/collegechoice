@@ -167,6 +167,73 @@ export function reminderEmail(o: {
   };
 }
 
+export type NoticeLine = {
+  name: string;
+  link: string; // the row on the board
+  meta: string; // "Up to $10,000 · due Dec 31, in 15 days · needs an essay"
+};
+
+/**
+ * Someone in the family put scholarships on the board (src/lib/scholarship-notices.ts). Goes to
+ * everyone else in the family who has scholarship emails on, worded for who they are: the student
+ * hears it as theirs to do, a parent hears who's going for it and when the reminders reach them.
+ */
+export function scholarshipNoticeEmail(o: {
+  to: string;
+  role: "student" | "parent";
+  name: string; // the recipient's first name, may be ""
+  actor: string; // who added them, first name ("" if unknown)
+  actorIsStudent: boolean;
+  studentName: string; // the student's first name; "" if unknown or more than one student
+  studentToo: boolean; // a parent's email: the student got one as well
+  boardLink: string;
+  lines: NoticeLine[];
+}): Mail {
+  const one = o.lines.length === 1;
+  const first = o.lines[0];
+  const actor = o.actor || "Someone in your family";
+  const student = o.studentName || "your student";
+  const what = one ? `the ${first.name}` : `${o.lines.length} scholarships`;
+
+  let subject: string;
+  let intro: string;
+  if (o.role === "student") {
+    subject = one ? `${actor} added a scholarship for you: ${first.name}` : `${actor} added ${o.lines.length} scholarships for you to go for`;
+    intro = `${o.name ? `Hi ${o.name}, ${actor}` : actor} put ${one ? "this one" : "these"} on your scholarship board.`;
+  } else if (o.actorIsStudent) {
+    subject = one ? `${actor} is going for the ${first.name}` : `${actor} is going for ${o.lines.length} new scholarships`;
+    intro = `${actor} put ${one ? "this one" : "these"} on the scholarship board.`;
+  } else {
+    subject = `${actor} added ${what} to ${o.studentName ? `${student}'s` : "the"} board`;
+    intro = `${actor} put ${one ? "this one" : "these"} on ${o.studentName ? `${student}'s` : "the"} scholarship board.${o.studentToo ? ` ${cap(student)} got an email about it too.` : ""}`;
+  }
+  const plan =
+    o.role === "student"
+      ? `${one ? "It's" : "Each one is"} on your game plan as an "Apply" to-do with its deadline. Reminders start two weeks before it's due, and your parents hear about it from three days out.`
+      : `${one ? "It's" : "Each one is"} on the game plan as an "Apply" to-do. ${cap(student)} gets reminders from two weeks before ${one ? "it's" : "each one's"} due; you hear about ${one ? "it" : "them"} from three days out if ${one ? "it isn't" : "they aren't"} checked off.`;
+  const footer = "You get this when someone in the family adds a scholarship to the board. Turn it off on your Profile page. Replies to this email aren't read.";
+  const items = o.lines
+    .map(
+      (l) =>
+        `<li style="margin:8px 0"><a href="${l.link}" style="color:#26182a;font-weight:600">${escapeHtml(l.name)}</a>${l.meta ? `<br><span style="font-size:14px;color:#6b5c6b">${escapeHtml(l.meta)}</span>` : ""}</li>`,
+    )
+    .join("");
+  const link = one ? first.link : o.boardLink;
+
+  return {
+    to: o.to,
+    subject,
+    text: `${intro}\n\n${o.lines.map((l) => `- ${l.name}${l.meta ? `\n  ${l.meta}` : ""}`).join("\n")}\n\n${plan}\n\nSee the board: ${link}\n\n${footer}`,
+    html: layoutBlocks(
+      one ? "New on the scholarship board" : `${o.lines.length} new on the scholarship board`,
+      `<p style="margin:0 0 12px;line-height:1.5">${escapeHtml(intro)}</p><ul style="margin:0 0 16px;padding-left:20px">${items}</ul><p style="margin:0 0 24px;line-height:1.5">${escapeHtml(plan)}</p>`,
+      link,
+      "See the board",
+      escapeHtml(footer),
+    ),
+  };
+}
+
 /**
  * The reply to an emailed school email once it's been read: what changed, what was already on file
  * and so not added again, and which new to-dos have no date (those get no reminders). Threads

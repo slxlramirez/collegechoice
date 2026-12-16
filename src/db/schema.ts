@@ -61,6 +61,8 @@ export const users = pgTable(
     // Appearance (src/lib/appearance.ts): "neutral" | "kidney" | "stone", and "system" | "light" | "dark".
     theme: text("theme").notNull().default("neutral"),
     colorMode: text("color_mode").notNull().default("system"),
+    // Email me when someone else in the family adds a scholarship to the board (src/lib/scholarship-notices.ts).
+    notifyScholarships: boolean("notify_scholarships").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },
@@ -378,6 +380,11 @@ export const scholarships = pgTable(
     wonYears: integer("won_years"),
     notes: text("notes").notNull().default(""),
     taskId: text("task_id"), // the game-plan to-do created when someone starts applying
+    // Who put it on the board and when; the family's email about it goes out once tracked_notice_at
+    // is set (src/lib/scholarship-notices.ts). Cleared again when it comes off the board.
+    trackedById: text("tracked_by_id"),
+    trackedAt: timestamp("tracked_at", { withTimezone: true }),
+    trackedNoticeAt: timestamp("tracked_notice_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

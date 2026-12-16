@@ -193,7 +193,7 @@ The parent profile asks which colleges the parents graduated from (`parentColleg
 
 ### Today's one thing
 
-Home opens with **"If you do nothing else today, do this"**: one pick per person per day (`daily_focus`, `src/lib/focus.ts`). Candidates are that person's own to-dos (student, parent or both), strong-fit scholarships with deadlines inside 45 days, and setup steps (the walkthrough, the family profile). They're scored by urgency (overdue, due today, this week…) × what's at stake (category weight and dollars). There's no AI: it's instant and free, and the reason line is written from the facts. **Done** checks off the to-do or marks the scholarship submitted (logged to history) and builds a 🔥 streak. Once it's done, the next two picks appear.
+Home opens with **"If you do nothing else today, do this"**: one pick per person per day (`daily_focus`, `src/lib/focus.ts`). Candidates are that person's own to-dos (student, parent or both), strong-fit scholarships with deadlines inside 45 days, and setup steps (the walkthrough, the family profile). They're scored by urgency (overdue, due today, this week…) × what's at stake (category weight and dollars). There's no AI: it's instant and free, and the reason line is written from the facts. There's no Done button: the card turns done (and builds a 🔥 streak) once the thing itself is done, wherever that happens: the to-do checked off on the plan or the scholarship board, the scholarship tracked or skipped, the walkthrough finished. If someone else in the family did it, that person gets the next pick instead. A scholarship to decide on gets **+ Add to scholarships**, which puts it on the board and the game plan and emails the rest of the family (see Scholarship emails below). Anything else gets **Go do it →**, a link to where it's done. Once it's done, the next two picks appear.
 
 ### People at each school
 
@@ -301,6 +301,13 @@ The server emails reminders about the student's open to-dos that have a due date
 - **One email per person per day**, listing every to-do that reached a step. Checking a to-do off stops its reminders; moving its date starts over. A household without a student account sends every step to the parents. Parent-only to-dos and to-dos with no date get no reminders.
 - **Sent once.** Each step for each person is recorded in `task_reminders` before its email goes out (released again if sending fails, to retry). A step that was missed, because the server was down or a to-do was added late, is caught up by sending the step the to-do is on now, never the earlier ones.
 - **When.** The server checks every 15 minutes from `REMINDER_HOUR` (Central, default 16) to 9:59 p.m. `REMINDERS=0` turns it off.
+
+### Scholarship emails
+
+When someone puts a scholarship on the board (**+ Track** on Scholarships, or **+ Add to scholarships** on Home), everyone else in the family who has joined gets an email about it: amount, deadline, what it needs, and that its "Apply" to-do is on the game plan, worded for the student ("Logan added a scholarship for you") or a parent ("Maya is going for…"). Each person can turn these off on Profile → **Emails** (`users.notify_scholarships`, on by default).
+
+- **One email per batch.** `src/lib/scholarship-notices.ts` waits until the person has gone two minutes without adding another, so tracking five in a row is one email, and untracking one before then sends nothing. `scholarships.tracked_by_id` / `tracked_at` record who added it; `tracked_notice_at` marks it sent (claimed before sending, released if every email fails). Adds that couldn't go out within a day are dropped.
+- **When.** The server checks every minute, any hour. `NOTICES=0` turns it off. In development without `SMTP_URL` the email is printed to the server console.
 
 ```bash
 ./deploy/reminders.sh preview               # who would get what today; sends nothing

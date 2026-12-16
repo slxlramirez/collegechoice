@@ -8,7 +8,8 @@ import { loadSchoolBadges, loadSchoolRows } from "@/lib/school-data";
 import { money } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
-import { FocusCard } from "@/components/focus-card";
+import { FocusCard, type ScholarshipPick } from "@/components/focus-card";
+import { noticeRecipientsOf } from "@/lib/scholarship-notices";
 import { todaysFocus } from "@/lib/focus";
 import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
 import { DueChip, PageHeader } from "@/components/brand";
@@ -93,6 +94,18 @@ export default async function HomePage() {
   const best = gapRows.find((r) => inHand(r.status) && r.gap != null);
   const isParent = user.role === "parent";
   const hasStudent = members.some((m) => m.role === "student");
+  // A "Decide on X" pick gets "Add to scholarships", which emails the rest of the family (if they have it on)
+  const pickId = today.focus?.key.startsWith("scholarship:") ? today.focus.key.slice("scholarship:".length) : null;
+  const pick = pickId
+    ? await db.query.scholarships.findFirst({ where: and(eq(schema.scholarships.id, pickId), eq(schema.scholarships.householdId, user.householdId)) })
+    : undefined;
+  const scholarshipPick: ScholarshipPick | null = pickId
+    ? {
+        notify: noticeRecipientsOf(members, user.id),
+        addedByMe: !!pick && pick.trackedById === user.id,
+        emailSent: !!pick?.trackedNoticeAt,
+      }
+    : null;
 
   const daysLeft = daysUntil(DECISION_DAY);
   const steps = STEPS.filter((s) => isParent || s.who !== "parent");
@@ -131,7 +144,7 @@ export default async function HomePage() {
         </Card>
       )}
 
-      <FocusCard focus={today.focus} next={today.next} streak={today.streak} />
+      <FocusCard focus={today.focus} next={today.next} streak={today.streak} scholarship={scholarshipPick} />
 
       {student && !studentProfile?.completedAt && (
         <Card className="flex flex-col gap-3 border-brand/40 sm:flex-row sm:items-center sm:justify-between">

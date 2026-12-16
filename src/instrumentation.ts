@@ -10,6 +10,13 @@ export function register() {
     } catch (err) {
       console.error("reminders: couldn't start", err);
     }
+    // "It's on the board" emails when someone tracks a scholarship (src/lib/scholarship-notices.ts).
+    try {
+      const { startNoticeTimer } = await import("@/lib/scholarship-notices");
+      startNoticeTimer();
+    } catch (err) {
+      console.error("scholarship notices: couldn't start", err);
+    }
   }, 10_000);
   setTimeout(async () => {
     try {

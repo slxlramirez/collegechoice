@@ -5,6 +5,7 @@ import { MAX_READS, profileAiEnabled } from "@/lib/profile-ai";
 import { Card } from "@/components/ui";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import { AppearanceForm } from "./appearance-form";
+import { NotifyForm } from "./notify-form";
 import { FamilyForm } from "./family-form";
 import { GenderPicker } from "./gender-form";
 import { StudentLoanForm } from "./loan-form";
@@ -52,6 +53,17 @@ function AppearanceCard({ theme, colorMode }: { theme: string; colorMode: string
   );
 }
 
+/** Which emails this person gets beyond the game plan's due-date reminders. Per person, like Appearance. */
+function EmailsCard({ notifyScholarships, isStudent }: { notifyScholarships: boolean; isStudent: boolean }) {
+  return (
+    <Card>
+      <h2 className="font-display text-xl font-bold tracking-tight">Emails</h2>
+      <p className="mb-4 mt-1 text-sm text-muted">What we email you about.</p>
+      <NotifyForm scholarships={notifyScholarships} isStudent={isStudent} />
+    </Card>
+  );
+}
+
 export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -78,6 +90,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         <Card>
           <FamilyForm initial={family} studentName={studentFirst} />
         </Card>
+        <EmailsCard notifyScholarships={user.notifyScholarships} isStudent={false} />
         <AppearanceCard theme={user.theme} colorMode={user.colorMode} />
       </div>
     );
@@ -226,6 +239,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         </p>
         <StudentLoanForm mode={p.studentLoan ?? "off"} perYear={p.studentLoanPerYear ?? null} whose={isStudent ? "your" : `${first}'s`} />
       </Card>
+      {isStudent && <EmailsCard notifyScholarships={user.notifyScholarships} isStudent />}
       {isStudent && <AppearanceCard theme={user.theme} colorMode={user.colorMode} />}
     </div>
   );

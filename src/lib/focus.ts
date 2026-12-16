@@ -85,7 +85,7 @@ export async function focusCandidates(user: User): Promise<FocusCandidate[]> {
         `A strong fit${s.fitReason ? `: ${s.fitReason.replace(/\.$/, "")}` : ""}.`,
         dueWords(days, s.deadline),
         dollars ? `Worth up to ${money(dollars)}.` : "",
-        "Track it to put it on the game plan, or skip it.",
+        "Add it to your scholarships to put it on the game plan, or skip it.",
       ]
         .filter(Boolean)
         .join(" "),
@@ -97,19 +97,67 @@ export async function focusCandidates(user: User): Promise<FocusCandidate[]> {
   return out.sort((a, b) => b.score - a.score);
 }
 
-/** Today's pick for this person, chosen once and kept all day. */
+/**
+ * Today's pick for this person, chosen once and kept all day. There's no "Done" on it: it's done
+ * when the thing itself is (checked off on the plan, tracked or skipped on Scholarships, the
+ * walkthrough finished). If someone else in the family did it, this person gets the next pick.
+ */
 export async function todaysFocus(user: User) {
   const db = await getDb();
   const day = todayIso();
-  const existing = await db.query.dailyFocus.findFirst({ where: and(eq(schema.dailyFocus.userId, user.id), eq(schema.dailyFocus.day, day)) });
+  const mine = and(eq(schema.dailyFocus.userId, user.id), eq(schema.dailyFocus.day, day));
+  let existing = await db.query.dailyFocus.findFirst({ where: mine });
   const candidates = await focusCandidates(user);
-  if (existing) return { focus: existing, next: candidates.filter((c) => c.key !== existing.key).slice(0, 2), streak: await streak(user.id) };
+  if (existing && !existing.doneAt) {
+    const by = await settledBy(user, existing.key);
+    if (by === "me") {
+      [existing] = await db.update(schema.dailyFocus).set({ doneAt: new Date() }).where(mine).returning();
+    } else if (by === "someone") {
+      const top = candidates.find((c) => c.key !== existing!.key);
+      if (top) [existing] = await db.update(schema.dailyFocus).set({ key: top.key, title: top.title, why: top.why, href: top.href }).where(mine).returning();
+      else {
+        await db.delete(schema.dailyFocus).where(mine);
+        return { focus: null, next: [], streak: await streak(user.id) };
+      }
+    }
+  }
+  const kept = existing;
+  if (kept) return { focus: kept, next: candidates.filter((c) => c.key !== kept.key).slice(0, 2), streak: await streak(user.id) };
   const top = candidates[0];
   if (!top) return { focus: null, next: [], streak: await streak(user.id) };
   const row = { userId: user.id, day, key: top.key, title: top.title, why: top.why, href: top.href };
   await db.insert(schema.dailyFocus).values(row).onConflictDoNothing();
-  const focus = (await db.query.dailyFocus.findFirst({ where: and(eq(schema.dailyFocus.userId, user.id), eq(schema.dailyFocus.day, day)) }))!;
+  const focus = (await db.query.dailyFocus.findFirst({ where: mine }))!;
   return { focus, next: candidates.slice(1, 3), streak: await streak(user.id) };
+}
+
+/** Whether a pick's thing got done since it was picked, and by this person or someone else. */
+async function settledBy(user: User, key: string): Promise<"me" | "someone" | null> {
+  const db = await getDb();
+  const [kind, id] = key.split(":");
+  if (kind === "task" && id) {
+    const t = await db.query.tasks.findFirst({ where: and(eq(schema.tasks.id, id), eq(schema.tasks.householdId, user.householdId)) });
+    if (!t) return "someone";
+    return t.done ? (t.doneById === user.id ? "me" : "someone") : null;
+  }
+  if (kind === "scholarship" && id) {
+    // "Decide on X": decided once it's off "new", tracked or set aside
+    const s = await db.query.scholarships.findFirst({ where: and(eq(schema.scholarships.id, id), eq(schema.scholarships.householdId, user.householdId)) });
+    if (!s) return "someone";
+    if (s.status === "new") return null;
+    const last = await db.query.changeLog.findFirst({
+      where: and(eq(schema.changeLog.householdId, user.householdId), eq(schema.changeLog.entity, "scholarship"), eq(schema.changeLog.entityId, s.id)),
+      orderBy: [desc(schema.changeLog.createdAt)],
+    });
+    return (s.trackedById ?? last?.userId) === user.id ? "me" : "someone";
+  }
+  if (key === "profile") return (await getStudentProfile(user.id))?.completedAt ? "me" : null;
+  if (key === "family") {
+    const fam = await db.query.familyProfiles.findFirst({ where: eq(schema.familyProfiles.householdId, user.householdId) });
+    if (!fam?.data.annualBudget && !fam?.data.incomeBand) return null;
+    return fam.updatedById === user.id ? "me" : "someone";
+  }
+  return null;
 }
 
 /** Days in a row (ending today or yesterday) that the day's one thing got done. */
