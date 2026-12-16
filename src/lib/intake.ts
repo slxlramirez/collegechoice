@@ -29,11 +29,12 @@ import type { ChangeSource } from "@/db/enums";
 //      checked against the sender's household here, and every change is listed on the item
 
 /**
- * Every address intake takes mail for (INTAKE_ADDRESS, comma-separated). The first is the one the
- * Inbox shows; the rest keep working, so the address from before the move to keepyourkidneys.com
- * (intake@collegechoice.orangepulley.com) still reaches the app for anyone who saved it.
+ * Every address intake takes mail for (INTAKE_ADDRESS, comma-separated; the Inbox shows the first).
+ * SendGrid passes on mail for any name at in.keepyourkidneys.com, so this is where "intake@" is
+ * decided: mail to any other name there is dropped. A second address can keep an old one working
+ * through a move.
  */
-export const INTAKE_ADDRESSES = (process.env.INTAKE_ADDRESS || "intake@in.keepyourkidneys.com,intake@collegechoice.orangepulley.com")
+export const INTAKE_ADDRESSES = (process.env.INTAKE_ADDRESS || "intake@in.keepyourkidneys.com")
   .split(",")
   .map((a) => a.trim().toLowerCase())
   .filter(Boolean);

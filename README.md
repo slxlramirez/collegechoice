@@ -50,7 +50,7 @@ Live at https://keepyourkidneys.com (www.keepyourkidneys.com redirects there). C
 
 It runs on the shared DigitalOcean droplet **do02** (157.230.51.147) the same way as the droplet's other apps, with no Docker. nginx terminates TLS (Let's Encrypt via certbot) and proxies to a hardened systemd service that runs the Next.js standalone server. Data is in the droplet's own PostgreSQL 16. Two SSH hosts in `~/.ssh/config` reach it. `collegechoice.deploy` logs in as the app's own `collegechoice` user only (key `~/.ssh/id_ed25519_collegechoice`): it owns the app folder and may restart the service and read its log, nothing else. `do02` is the admin user with sudo, for settings and server changes (root login is off).
 
-**The address before 2026-12-16** was collegechoice.orangepulley.com. It redirects to the same page on keepyourkidneys.com, query included, so old bookmarks and links already emailed (sign-in links, invites) still work; sessions don't carry over, so everyone signs in once on the new address. Its intake address keeps working too. Server, database, user and service names still say `collegechoice` / `college-choice` on purpose: renaming them changes nothing anyone sees.
+**The address before 2026-12-16** was collegechoice.orangepulley.com. It redirects to the same page on keepyourkidneys.com, query included, so old bookmarks and links already emailed (sign-in links, invites) still work; sessions don't carry over, so everyone signs in once on the new address. Its intake address (intake@collegechoice.orangepulley.com) was retired the same day: its SendGrid host and MX record are gone. Server, database, user and service names still say `collegechoice` / `college-choice` on purpose: renaming them changes nothing anyone sees.
 
 | What | Where on do02 |
 | --- | --- |
@@ -232,7 +232,7 @@ The script validates each file, stores it as the school's profile (`research_sta
 
 ### Email intake
 
-Forward a school's email to **intake@in.keepyourkidneys.com** from your own address (the old intake@collegechoice.orangepulley.com still works; `INTAKE_ADDRESS` lists both), or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
+Forward a school's email to **intake@in.keepyourkidneys.com** from your own address, or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
 
 **Safety** (`src/lib/intake.ts`):
 
@@ -246,7 +246,7 @@ Forward a school's email to **intake@in.keepyourkidneys.com** from your own addr
 **Setup** (done once). Intake is on the `in` subdomain so the main domain's mail stays free for real mailboxes or a forwarder later:
 
 1. GoDaddy DNS for keepyourkidneys.com: an **MX** record, host `in`, value `mx.sendgrid.net`, priority 10.
-2. SendGrid (the account where keepyourkidneys.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `in`, domain `keepyourkidneys.com`, and URL `https://keepyourkidneys.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). The old address's host (`collegechoice` on `orangepulley.com`, MX `collegechoice` → `mx.sendgrid.net` in orangepulley.com's DNS) stays, with its URL changed to the same keepyourkidneys.com one. Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
+2. SendGrid (the account where keepyourkidneys.com is authenticated) → Settings → Inbound Parse → Add Host & URL. Use host `in`, domain `keepyourkidneys.com`, and URL `https://keepyourkidneys.com/api/intake/<INTAKE_TOKEN>`. Leave both boxes unticked (spam check, raw MIME). SendGrid passes on mail for any name at in.keepyourkidneys.com; the app keeps only the addresses in `INTAKE_ADDRESS` (default `intake@in.keepyourkidneys.com`) and drops the rest. Print the token in your own terminal with `ssh do02 'sudo sed -n "s/^INTAKE_TOKEN=//p" /etc/college-choice/env'`.
 
 **Every emailed item gets a reply** once it's read, in the same thread as the forwarded email (`confirmIntake()` in `src/lib/intake.ts`). It lists what changed (to-dos say who they're for and when they're due), anything already on file that wasn't added again, and a warning when a new to-do has no due date, since those get no [reminders](#reminders). It goes out whether the item was read automatically or in a session (`apply` or `ignore`); review fixes (`amend`) send nothing. A paste is answered on the Inbox page instead.
 
