@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
-import { getCurrentUser } from "@/lib/auth";
+import { appUrl, getCurrentUser } from "@/lib/auth";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import "./globals.css";
 
@@ -12,6 +12,18 @@ export const metadata: Metadata = {
   title: "Keep Your Kidneys",
   description: "Pay for college without selling a kidney. One number per school, one thing to do today.",
   robots: { index: false, follow: false },
+  // The link preview when someone texts or posts a link (iMessage, Slack, social). The image is
+  // app/opengraph-image.png (source: docs/link-preview.html). A page that sets its own openGraph
+  // replaces all of this, so pages set only `title`.
+  metadataBase: new URL(appUrl()),
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Keep Your Kidneys",
+    title: "Keep Your Kidneys",
+    description: "College, paid for. Kidneys, intact.",
+  },
+  twitter: { card: "summary_large_image", title: "Keep Your Kidneys", description: "College, paid for. Kidneys, intact." },
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
