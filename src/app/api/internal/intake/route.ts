@@ -1,6 +1,6 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { householdContext, lessonsFor } from "@/lib/intake";
+import { householdContext, lessonsFor, splitForward } from "@/lib/intake";
 import { instructionsWith } from "@/lib/intake-ai";
 import { internalAllowed } from "@/lib/internal-auth";
 
@@ -44,7 +44,8 @@ export async function GET(req: Request) {
       subject: it.subject,
       receivedAt: it.receivedAt,
       status: it.status,
-      note: it.note,
+      // the sender's own words: the paste form's note, plus what they wrote above a forward (<family_note> in the instructions)
+      note: [it.note, it.source === "email" ? splitForward(it.body).note : ""].filter((n) => n.trim()).join("\n\n"),
       body: it.body,
       attachments: files,
       household: await householdContext(it.householdId),

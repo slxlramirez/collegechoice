@@ -278,7 +278,7 @@ The script validates each file, stores it as the school's profile (`research_sta
 
 ### Email intake
 
-Forward a school's email to **intake@in.keepyourkidneys.com** from your own address, or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. The changes are applied to the sender's family, and each one is listed on the Inbox item.
+Forward a school's email to **intake@in.keepyourkidneys.com** from your own address, or paste it on the **Inbox** page. PDFs work in both places, e.g. a portal page saved with "Download as PDF": up to 6 files, 8 MB each and 15 MB per email. Images and text files are read too. Award letters, admission decisions, portal notices and deadline reminders all work. Each one is read into a small set of changes: school status, awards, to-dos, checking off a to-do, notes, or a new school. Anything you write above a forward (or in the note box when pasting) counts as your own report: "the portal now shows a $5,900 grant" is recorded as an award even when the school's email gives no amounts, and marked as reported by you. The changes are applied to the sender's family, and each one is listed on the Inbox item.
 
 **Safety** (`src/lib/intake.ts`):
 

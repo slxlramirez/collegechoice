@@ -165,7 +165,7 @@ async function store(
   const db = await getDb();
   const id = crypto.randomUUID();
   const { keep, skipped } = sortFiles(files);
-  const fingerprint = fingerprintOf(values.body ?? "", keep);
+  const fingerprint = fingerprintOf(values.body ?? "", keep, values.note ?? "");
   // The same email or PDF sent again: keep a record, but don't read it twice.
   const earlier = await earlierWithSameContent(values.householdId, fingerprint);
   if (earlier && values.status === "pending") {
@@ -192,12 +192,27 @@ async function store(
  * signature, so the text is taken from the first forwarded-message marker on when there is one,
  * ignoring whitespace and case; very short text (a "see attached") gets no key.
  */
-function fingerprintOf(body: string, files: InboundFile[]): string {
-  const marker = body.search(/-{5,}\s*Forwarded message\s*-{5,}|^From: .+$/im);
-  const text = (marker > 0 ? body.slice(marker) : body).toLowerCase().replace(/\s+/g, " ").trim();
+function fingerprintOf(body: string, files: InboundFile[], note = ""): string {
+  const { note: above, forwarded } = splitForward(body);
+  const text = forwarded.toLowerCase().replace(/\s+/g, " ").trim();
   const keys = files.map((f) => `f:${crypto.createHash("sha256").update(f.data).digest("hex")}`);
   if (text.length >= 80) keys.unshift(`t:${crypto.createHash("sha256").update(text).digest("hex")}`);
+  // What the sender wrote themselves is content too: the same email sent again with something new
+  // to say about it ("the portal now shows a $5,900 grant") is read, not dropped as a repeat.
+  const said = `${note}\n${above}`.replace(/^\s*sent from my .*$/gim, "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (said.length >= 12) keys.push(`n:${crypto.createHash("sha256").update(said).digest("hex")}`);
   return [...new Set(keys)].join(" ");
+}
+
+/**
+ * Splits an emailed body at the first forwarded-message marker: what the sender wrote above it
+ * (their own words) and the forwarded email. With no marker, or nothing above it, it's all one
+ * message and note is "".
+ */
+export function splitForward(body: string): { note: string; forwarded: string } {
+  const marker = body.search(/-{5,}\s*Forwarded message\s*-{5,}|^From: .+$/im);
+  if (marker <= 0) return { note: "", forwarded: body };
+  return { note: body.slice(0, marker).replace(/Begin forwarded message:\s*$/i, "").trim(), forwarded: body.slice(marker) };
 }
 
 /** An earlier item that already had every piece of this content, if any. */
