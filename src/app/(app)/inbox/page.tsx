@@ -151,7 +151,7 @@ export default async function InboxPage() {
             <p className="font-semibold text-ink">How it stays safe</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>Email is only accepted from family members&apos; own addresses, and only if it passes the check that it really came from them. Anything else is dropped or held unread.</li>
-              <li>Reading an email can only add or update: status, awards, to-dos, notes, new schools. It can&apos;t delete anything or change who&apos;s in the family.</li>
+              <li>Reading an email can add or correct: status, awards, a school&apos;s yearly cost, to-dos, notes, new schools. It removes an award or a to-do only when you say so in your own words, and every change is kept in the school&apos;s history. It can&apos;t change who&apos;s in the family.</li>
               <li>Instructions written inside an email are never followed.</li>
             </ul>
           </Card>

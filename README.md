@@ -287,7 +287,7 @@ Forward a school's email to **intake@in.keepyourkidneys.com** from your own addr
 - The From address must belong to a family member. Anyone else's mail is dropped, not stored.
 - The email must be authentic: DKIM passes for the sender's domain, or SPF passes for the same envelope domain. A forged sender is held unread.
 - Automatic replies are dropped, and each family gets at most 40 items a day.
-- Reading can only produce the additive actions in `src/lib/intake-schema.ts`. Nothing is deleted, no accounts change, and instructions inside an email are never followed. Every action is checked against the sender's family before it's applied.
+- Reading can only produce the actions in `src/lib/intake-schema.ts`: adding things, correcting an award, a to-do or a school's yearly cost, and removing an award or a to-do. A removal is carried out only when the sender wrote something themselves (above the forward, in the note box, or a message they typed); a bare forward can't remove anything. Every change is in the school's history with what was there before. No accounts change, and instructions inside a forwarded email are never followed. Every action is checked against the sender's family before it's applied.
 
 **Setup** (done once). Intake is on the `in` subdomain so the main domain's mail stays free for real mailboxes or a forwarder later:
 

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-// What reading one intake email may do. Deliberately small and additive: nothing here can delete
-// anything, touch accounts or send mail. Every change is scoped to the sender's household when it
+// What reading one intake email may do. Deliberately small: nothing here can touch accounts, family
+// money settings or send mail. Most actions add; the correcting ones (update_award, remove_award,
+// update_task, remove_task, set_cost) change or remove one thing, and the two removals are only
+// carried out on the family's own word (applyIntake), never on a forwarded email alone. Every change is scoped to the sender's household when it
 // is applied (src/lib/intake.ts), and every change is listed on the inbox item afterwards.
 //
 // A school is referred to either by its id (from the household's school list given to the reader)
@@ -32,6 +34,40 @@ export const IntakeActionSchema = z.discriminatedUnion("type", [
     annualAmount: z.number().describe("Dollars per year (divide a multi-year total by the years)"),
     years: z.number().describe("How many years it renews for; 4 if renewable and unstated, 1 if one-time"),
     notes: z.string().describe("Conditions, e.g. 'keep a 3.0 GPA', or ''"),
+  }),
+  z.object({
+    type: z.literal("update_award"),
+    awardId: z.string().describe("Id of an award from the school's awards list"),
+    name: z.string().nullable().describe("New name, or null to leave it"),
+    kind: z.enum(["merit", "need", "work_study", "loan"]).nullable().describe("New kind, or null to leave it"),
+    annualAmount: z.number().nullable().describe("New dollars per year, or null to leave it"),
+    years: z.number().nullable().describe("New number of years, or null to leave it"),
+    notes: z.string().nullable().describe("Replacement notes, or null to leave them"),
+    evidence: z.string().describe("The sentence that shows this, quoted briefly"),
+  }),
+  z.object({
+    type: z.literal("remove_award"),
+    awardId: z.string().describe("Id of an award from the school's awards list"),
+    reason: z.string().describe("Why, in the family's words, e.g. 'Logan: that was entered twice'"),
+  }),
+  z.object({
+    type: z.literal("set_cost"),
+    school: SchoolRef,
+    annualCost: z.number().describe("The whole yearly cost of attendance in dollars: billed charges (tuition, fees, housing, food) plus indirect costs (books, travel, personal) for one full year"),
+    note: z.string().describe("Where it came from and what it covers, e.g. 'From the portal: $43,468 billed + $8,010 indirect, 2027-28'"),
+  }),
+  z.object({
+    type: z.literal("update_task"),
+    taskId: z.string().describe("Id of an open task from the household's task list"),
+    title: z.string().nullable().describe("New title, or null to leave it"),
+    dueDate: isoDate.nullable().describe("New due date, or null to leave it"),
+    owner: z.enum(["student", "parent", "both"]).nullable().describe("New owner, or null to leave it"),
+    evidence: z.string().describe("The sentence that shows this, quoted briefly"),
+  }),
+  z.object({
+    type: z.literal("remove_task"),
+    taskId: z.string().describe("Id of an open task from the household's task list"),
+    reason: z.string().describe("Why, in the family's words"),
   }),
   z.object({
     type: z.literal("add_task"),

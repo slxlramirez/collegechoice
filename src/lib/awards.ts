@@ -43,6 +43,9 @@ export type AwardLike = { id: string; name: string; kind: string; annualAmount: 
  *   same   - already recorded (same name, same amount)
  *   rename - the same money under another name: a similar name with the same amount, or a vague
  *            name ("merit scholarship") on either side with the same kind and amount
+ *   likely - a differently named award of the same kind and yearly amount: almost always the same
+ *            money described another way ("Academic Award" for the "Presidential Scholarship" on
+ *            file), so it is not added; the family adds it by hand if it really is separate
  *   change - same award with a different yearly amount (the letter updated it)
  *   new    - a separate line item
  * Pass only awards recorded before this letter: line items within one letter are always separate
@@ -52,7 +55,7 @@ export function matchAward(
   existing: AwardLike[],
   next: { name: string; kind: string; annualAmount: number },
   schoolName: string,
-): { kind: "same" | "rename" | "change"; award: AwardLike } | { kind: "new" } {
+): { kind: "same" | "rename" | "likely" | "change"; award: AwardLike } | { kind: "new" } {
   const byName = existing.filter((x) => sameAwardName(x.name, next.name, schoolName));
   const exact = byName.find((x) => x.annualAmount === next.annualAmount);
   if (exact) return { kind: exact.name.trim().toLowerCase() === next.name.trim().toLowerCase() ? "same" : "rename", award: exact };
@@ -64,5 +67,7 @@ export function matchAward(
   );
   if (sameMoney) return { kind: "rename", award: sameMoney };
   if (byName.length === 1) return { kind: "change", award: byName[0] };
+  const twin = existing.find((x) => x.kind === next.kind && x.annualAmount === next.annualAmount);
+  if (twin) return { kind: "likely", award: twin };
   return { kind: "new" };
 }

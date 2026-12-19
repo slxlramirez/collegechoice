@@ -266,7 +266,7 @@ export function intakeDoneEmail(o: {
   itemLink: string;
 }): Mail {
   const n = o.applied.length;
-  const heading = n ? `Done: ${n} update${n > 1 ? "s" : ""}` : o.already.length ? "Already on file" : "Nothing to update";
+  const heading = n ? `Done: ${n} update${n > 1 ? "s" : ""}` : o.already.length ? "Nothing changed" : "Nothing to update";
   const about = o.aboutSubject || "your email";
   const subject = /^re:/i.test(about) ? about : `Re: ${about}`;
   const undated = o.undated
@@ -274,7 +274,7 @@ export function intakeDoneEmail(o: {
     : "";
   const sections: { title: string; lines: string[] }[] = [
     { title: "What changed", lines: o.applied },
-    { title: n ? "Already on file, not added again" : "", lines: o.already },
+    { title: n ? "Left as it was" : "", lines: o.already },
   ].filter((x) => x.lines.length);
   const footer = "Something wrong? Open it in the Inbox and use \u201cSomething off? Teach it\u201d, or fix it on the school page. Replies to this email aren't read.";
 

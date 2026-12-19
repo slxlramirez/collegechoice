@@ -22,6 +22,8 @@ export const SchoolProfileSchema = z.object({
     acceptanceRatePercent: z.number().nullable(),
     costOfAttendance: z.number().nullable().describe("Total annual cost of attendance (sticker price) for the student's case, USD"),
     costOfAttendanceNote: z.string().nullable().describe("Which year and which case, e.g. '2026-27, non-resident, on campus'"),
+    // Set when the family gave the cost themselves (intake set_cost); research then leaves it alone.
+    costFromFamily: z.boolean().optional(),
     tuition: z.number().nullable().describe("Annual tuition and fees, USD"),
     averageNetPrice: z.number().nullable().describe("Average annual net price after grants, USD (College Scorecard or the school)"),
     testPolicy: z.string().nullable().describe("e.g. 'Test-optional for 2027 entry'"),

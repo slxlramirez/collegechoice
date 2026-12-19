@@ -137,9 +137,14 @@ export async function enrichSchool(id: string): Promise<void> {
           })),
         );
       }
+      // A cost the family reported from their own bill outranks the researched sticker price.
+      const now = await tx.query.schools.findFirst({ where: eq(schema.schools.id, id) });
+      const kept = now?.profile?.facts.costFromFamily
+        ? { ...profile, facts: { ...profile.facts, costOfAttendance: now.profile.facts.costOfAttendance, costOfAttendanceNote: now.profile.facts.costOfAttendanceNote, costFromFamily: true } }
+        : profile;
       await tx
         .update(schema.schools)
-        .set({ profile, researchStatus: "done", researchedAt: new Date(), researchError: null })
+        .set({ profile: kept, researchStatus: "done", researchedAt: new Date(), researchError: null })
         .where(eq(schema.schools.id, id));
     });
   } catch (err) {

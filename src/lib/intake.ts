@@ -152,6 +152,15 @@ export async function confirmIntake(
   }
 }
 
+/**
+ * What the sender wrote themselves: the paste form's note, what's above a forward, or the whole
+ * email when nothing is forwarded in it (they typed it).
+ */
+export function familyWords(item: Pick<IntakeItem, "source" | "body" | "note">): string {
+  if (item.source !== "email") return item.note;
+  return FORWARD_MARKER.test(item.body) ? splitForward(item.body).note : item.body;
+}
+
 /** The Message-ID header (e.g. "<CAF...@mail.gmail.com>") from Inbound Parse's raw headers, or "". */
 export function messageIdIn(headers: string | null | undefined): string {
   const m = (headers ?? "").match(/^message-id:\s*(<[^<>\s]{3,250}>)/im);
@@ -204,13 +213,15 @@ function fingerprintOf(body: string, files: InboundFile[], note = ""): string {
   return [...new Set(keys)].join(" ");
 }
 
+const FORWARD_MARKER = /-{5,}\s*Forwarded message\s*-{5,}|^From: .+$/im;
+
 /**
  * Splits an emailed body at the first forwarded-message marker: what the sender wrote above it
  * (their own words) and the forwarded email. With no marker, or nothing above it, it's all one
  * message and note is "".
  */
 export function splitForward(body: string): { note: string; forwarded: string } {
-  const marker = body.search(/-{5,}\s*Forwarded message\s*-{5,}|^From: .+$/im);
+  const marker = body.search(FORWARD_MARKER);
   if (marker <= 0) return { note: "", forwarded: body };
   return { note: body.slice(0, marker).replace(/Begin forwarded message:\s*$/i, "").trim(), forwarded: body.slice(marker) };
 }
@@ -335,14 +346,19 @@ export async function receivePaste(user: User, body: string, note: string, files
 /** What a reader needs besides the email: the household's schools and open tasks. */
 export async function householdContext(householdId: string) {
   const db = await getDb();
-  const [schools, tasks, members] = await Promise.all([
+  const [schools, tasks, members, awards] = await Promise.all([
     db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId) }),
     db.query.tasks.findMany({ where: and(eq(schema.tasks.householdId, householdId), eq(schema.tasks.done, false)) }),
     db.query.users.findMany({ where: eq(schema.users.householdId, householdId) }),
+    db.query.awards.findMany({ where: eq(schema.awards.householdId, householdId) }),
   ]);
   return {
     members: members.map((m) => ({ name: m.name, role: m.role, email: m.email })),
-    schools: schools.map((s) => ({ id: s.id, name: s.name, program: s.program, state: s.state, status: s.status })),
+    schools: schools.map((s) => ({
+      id: s.id, name: s.name, program: s.program, state: s.state, status: s.status,
+      costPerYear: s.profile?.facts.costOfAttendance ?? null,
+      awards: awards.filter((a) => a.schoolId === s.id).map((a) => ({ id: a.id, name: a.name, kind: a.kind, annualAmount: a.annualAmount, years: a.years })),
+    })),
     openTasks: tasks.map((t) => ({ id: t.id, schoolId: t.schoolId, title: t.title, dueDate: t.dueDate })),
   };
 }
@@ -377,6 +393,9 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   }
   const hid = item.householdId;
   const actor = item.userId;
+  // Removing something takes the family's own word: a note with the email, a message they typed
+  // themselves, or a reviewer. A forwarded email with nothing said above it can't remove anything.
+  const familySaid = processedBy === "session" || Boolean(opts.amend) || familyWords(item).trim().length > 0;
   const source: ChangeSource = opts.amend ? "review" : item.source;
   const applied: string[] = [];
   const duplicates: string[] = [];
@@ -449,6 +468,10 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
             duplicates.push(`${nameOf(id)}: ${name} (${money(amount)}/yr) was already recorded, so it wasn't counted again.`);
             break;
           }
+          if (match.kind === "likely") {
+            duplicates.push(`${nameOf(id)}: "${name}" (${money(amount)}/yr) was not added. It looks like "${match.award.name}", already recorded at the same amount, so it wasn't counted twice. If it's a separate award, add it on the school page.`);
+            break;
+          }
           if (match.kind === "rename") {
             const old = existing.find((x) => x.id === match.award.id)!;
             const notes = [old.notes, a.notes].filter(Boolean).join(" · ").slice(0, 1000);
@@ -474,6 +497,102 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           });
           applied.push(`${nameOf(id)}: added ${name} (${money(amount)}/yr, ${years} yr)`);
           entry(id, { entity: "award", entityId: awardId, summary: `Award added: ${name}, ${money(amount)}/yr for ${years} yr (${a.kind.replace("_", "-")})`, after: { name, kind: a.kind, annualAmount: amount, years, notes: a.notes } });
+          break;
+        }
+        case "update_award": {
+          const old = await tx.query.awards.findFirst({ where: and(eq(schema.awards.id, a.awardId), eq(schema.awards.householdId, hid)) });
+          if (!old) { applied.push(`Skipped an award change: no such award`); break; }
+          const school = byId.get(old.schoolId);
+          const next = {
+            name: a.name?.trim().slice(0, 120) || old.name,
+            kind: a.kind ?? old.kind,
+            annualAmount: a.annualAmount == null ? old.annualAmount : Math.round(a.annualAmount),
+            years: a.years == null ? old.years : Math.min(6, Math.max(1, Math.round(a.years))),
+            notes: a.notes == null ? old.notes : a.notes.slice(0, 1000),
+          };
+          if (!(next.annualAmount > 0 && next.annualAmount <= 200_000)) { applied.push(`Skipped an award change: amount missing`); break; }
+          const cost = school?.profile?.facts.costOfAttendance ?? null;
+          if (cost && next.annualAmount > cost) {
+            duplicates.push(`${nameOf(old.schoolId)}: "${old.name}" was not changed. ${money(next.annualAmount)} a year is more than the school's whole yearly cost (${money(cost)}), so it's probably a total for several years.`);
+            break;
+          }
+          const was = { name: old.name, kind: old.kind, annualAmount: old.annualAmount, years: old.years, notes: old.notes };
+          const diff = [
+            next.annualAmount !== old.annualAmount ? `${money(old.annualAmount)} → ${money(next.annualAmount)}/yr` : "",
+            next.years !== old.years ? `${old.years} → ${next.years} yr` : "",
+            next.name !== old.name ? `renamed from "${old.name}"` : "",
+            next.kind !== old.kind ? `now ${next.kind.replace("_", "-")}` : "",
+            next.notes !== old.notes ? "notes updated" : "",
+          ].filter(Boolean);
+          if (!diff.length) { duplicates.push(`${nameOf(old.schoolId)}: ${old.name} already reads that way.`); break; }
+          await tx.update(schema.awards).set(next).where(eq(schema.awards.id, old.id));
+          applied.push(`${nameOf(old.schoolId)}: ${next.name} corrected (${diff.join(", ")})`);
+          entry(old.schoolId, { entity: "award", entityId: old.id, summary: `Award "${next.name}" corrected: ${diff.join(", ")}`, before: was, after: { ...next, evidence: a.evidence } });
+          break;
+        }
+        case "remove_award": {
+          const old = await tx.query.awards.findFirst({ where: and(eq(schema.awards.id, a.awardId), eq(schema.awards.householdId, hid)) });
+          if (!old) { applied.push(`Skipped removing an award: no such award`); break; }
+          if (!familySaid) { duplicates.push(`${nameOf(old.schoolId)}: ${old.name} was not removed. Removing something takes a line from you above the forward saying so.`); break; }
+          await tx.delete(schema.awards).where(eq(schema.awards.id, old.id));
+          applied.push(`${nameOf(old.schoolId)}: removed ${old.name} (${money(old.annualAmount)}/yr)`);
+          entry(old.schoolId, { entity: "award", entityId: old.id, summary: `Award removed: ${old.name}, ${money(old.annualAmount)}/yr`, before: { name: old.name, kind: old.kind, annualAmount: old.annualAmount, years: old.years, notes: old.notes }, after: { removed: true, reason: a.reason } });
+          break;
+        }
+        case "set_cost": {
+          const id = resolve(a.school);
+          const cost = Math.round(a.annualCost);
+          if (!id || !(cost >= 1000 && cost <= 200_000)) { applied.push(`Skipped a cost change: ${!id ? "unknown school" : "amount missing"}`); break; }
+          const s = byId.get(id)!;
+          const note = a.note.trim().slice(0, 300) || `Reported by the family, ${stamp}`;
+          if (!s.profile) {
+            // No researched profile to hold it yet: keep the number where the family will see it.
+            const line = `${stamp}: yearly cost ${money(cost)} (${note}). Not used in Outlook until the school's research finishes; send it again then.`;
+            const notes = (s.notes ? `${s.notes}\n\n${line}` : line).slice(-5000);
+            await tx.update(schema.schools).set({ notes, updatedById: actor, updatedAt: new Date() }).where(eq(schema.schools.id, id));
+            s.notes = notes;
+            applied.push(`${nameOf(id)}: noted a yearly cost of ${money(cost)} (not in Outlook yet: the school's research isn't done)`);
+            entry(id, { entity: "school", entityId: id, summary: `Note added: yearly cost ${money(cost)} (${note})` });
+            break;
+          }
+          const before = s.profile.facts.costOfAttendance;
+          const beforeNote = s.profile.facts.costOfAttendanceNote;
+          if (before === cost) { duplicates.push(`${nameOf(id)}: the yearly cost was already ${money(cost)}.`); break; }
+          const profile = { ...s.profile, facts: { ...s.profile.facts, costOfAttendance: cost, costOfAttendanceNote: note, costFromFamily: true } };
+          await tx.update(schema.schools).set({ profile, updatedById: actor, updatedAt: new Date() }).where(eq(schema.schools.id, id));
+          s.profile = profile;
+          applied.push(`${nameOf(id)}: yearly cost ${before ? `${money(before)} → ` : "set to "}${money(cost)}`);
+          entry(id, { entity: "profile", entityId: id, summary: `Yearly cost ${before ? `${money(before)} → ` : "set to "}${money(cost)} (${note})`, before: { costOfAttendance: before, costOfAttendanceNote: beforeNote }, after: { costOfAttendance: cost, costOfAttendanceNote: note } });
+          break;
+        }
+        case "update_task": {
+          const t = await tx.query.tasks.findFirst({ where: and(eq(schema.tasks.id, a.taskId), eq(schema.tasks.householdId, hid)) });
+          if (!t) { applied.push(`Skipped a to-do change: no such to-do`); break; }
+          const next = {
+            title: a.title?.trim().slice(0, 200) || t.title,
+            dueDate: a.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(a.dueDate) ? a.dueDate : t.dueDate,
+            owner: a.owner ?? t.owner,
+          };
+          const diff = [
+            next.dueDate !== t.dueDate ? `due ${t.dueDate ? `${shortDate(t.dueDate)} → ` : ""}${shortDate(next.dueDate!)}` : "",
+            next.title !== t.title ? `now "${next.title}"` : "",
+            next.owner !== t.owner ? `now ${forWhom[next.owner]}` : "",
+          ].filter(Boolean);
+          const where = t.schoolId ? `${nameOf(t.schoolId)}: ` : "";
+          if (!diff.length) { duplicates.push(`${where}the to-do "${t.title}" already reads that way.`); break; }
+          await tx.update(schema.tasks).set(next).where(eq(schema.tasks.id, t.id));
+          applied.push(`${where}to-do "${t.title}" changed (${diff.join(", ")})`);
+          entry(t.schoolId, { entity: "task", entityId: t.id, summary: `To-do "${t.title}" changed: ${diff.join(", ")}`, before: { title: t.title, dueDate: t.dueDate, owner: t.owner }, after: { ...next, evidence: a.evidence } });
+          break;
+        }
+        case "remove_task": {
+          const t = await tx.query.tasks.findFirst({ where: and(eq(schema.tasks.id, a.taskId), eq(schema.tasks.householdId, hid)) });
+          if (!t) { applied.push(`Skipped removing a to-do: no such to-do`); break; }
+          const where = t.schoolId ? `${nameOf(t.schoolId)}: ` : "";
+          if (!familySaid) { duplicates.push(`${where}the to-do "${t.title}" was not removed. Removing something takes a line from you above the forward saying so.`); break; }
+          await tx.delete(schema.tasks).where(eq(schema.tasks.id, t.id));
+          applied.push(`${where}removed the to-do "${t.title}"`);
+          entry(t.schoolId, { entity: "task", entityId: t.id, summary: `To-do removed: ${t.title}`, before: { title: t.title, detail: t.detail, dueDate: t.dueDate, owner: t.owner, category: t.category, url: t.url, done: t.done }, after: { removed: true, reason: a.reason } });
           break;
         }
         case "add_task": {

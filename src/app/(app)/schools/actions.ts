@@ -173,7 +173,8 @@ export async function addAward(schoolId: string, _prev: AwardFormState, formData
   // never count the same money twice
   const existing = await db.query.awards.findMany({ where: eq(schema.awards.schoolId, schoolId) });
   const match = matchAward(existing, { name, kind, annualAmount: amount }, school.name);
-  if (match.kind !== "new") {
+  // "likely" (another name, same kind and amount) is only a guess: someone adding it by hand means it
+  if (match.kind !== "new" && match.kind !== "likely") {
     const m = existing.find((x) => x.id === match.award.id)!;
     return {
       status: "error",
