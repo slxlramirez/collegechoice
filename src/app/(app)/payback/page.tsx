@@ -18,9 +18,10 @@ const pct = (r: number) => `${Math.round(r * 1000) / 10}%`;
 const rate = (r: number) => `${Math.round(r * 100000) / 1000}%`; // 6.52%, 1.057%
 
 /**
- * What the loans cost to pay back, for each school whose gap is closed (and only those: until the
- * gap is $0 there's no plan to pay back yet). The student's loan for everyone; Parent PLUS for
- * parents only. With typical pay for the student's major at a school, the payment as a share of
+ * What the loans cost to pay back, as soon as any loan is planned (the student's on their profile,
+ * or Parent PLUS on the parents'). It doesn't wait for a school's gap to close: borrowed money is
+ * owed either way, and each school says how much is still left to cover. The student's loan for
+ * everyone; Parent PLUS for parents only. With typical pay for the student's major at a school, the payment as a share of
  * pay, and what the income-based plan would charge instead.
  */
 export default async function PaybackPage() {
@@ -39,12 +40,12 @@ export default async function PaybackPage() {
   const whose = isParent ? `${first}'s` : "your";
 
   const live = rows.filter((r) => r.status !== "denied" && r.costOfAttendance != null);
-  const unlocked = live.filter((r) => r.gap === 0);
-  const locked = live.filter((r) => (r.gap ?? 0) > 0).sort((a, b) => (a.gap ?? 0) - (b.gap ?? 0));
+  const schools = [...live].sort((a, b) => (a.gap ?? 0) - (b.gap ?? 0));
 
   const { student: sRules, parentPlus: pRules } = LOAN_RULES;
   const studentPb = payback(loan.byYear, sRules.rate, sRules.fee);
   const plusPb = isParent ? payback(support.plusByYear, pRules.rate, pRules.fee) : null;
+  const borrowing = studentPb.borrowed > 0 || (plusPb?.borrowed ?? 0) > 0;
 
   return (
     <div className="space-y-6">
@@ -53,8 +54,8 @@ export default async function PaybackPage() {
         title="Payback"
         lede={
           <>
-            What the loans cost to pay back, for each school whose gap is closed. Until a school&apos;s gap reaches $0 there&apos;s no plan to
-            pay back yet, so it waits below.{isParent && (
+            What the loans cost to pay back, from the moment one is planned. The loan is the same at every school; each school below
+            shows what&apos;s still left to cover there.{isParent && (
               <>
                 {" "}To try other amounts, use <strong>Play with the numbers</strong> on{" "}
                 <Link href="/outlook" className="text-brand underline">
@@ -79,10 +80,10 @@ export default async function PaybackPage() {
         </Card>
       )}
 
-      {unlocked.length === 0 ? (
+      {!borrowing ? (
         <Card className="text-muted">
-          No school&apos;s gap is closed yet. Once aid, scholarships{isParent || support.perYear ? ", family support" : ""} and loans cover a
-          school&apos;s whole cost, its payback forecast shows here.
+          No loan is planned yet, so there&apos;s nothing to pay back. Turn on {whose} student loan
+          {isParent ? ", or Parent PLUS in your parent profile," : ""} and the forecast shows here straight away.
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -107,14 +108,14 @@ export default async function PaybackPage() {
         </div>
       )}
 
-      {unlocked.length > 0 && (
+      {borrowing && schools.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-display text-2xl font-bold tracking-tight">Against typical pay</h2>
           <p className="text-sm text-muted">
             Median pay for graduates of the program at each school, a few years out. A common rule of thumb: loan payments under 10% of pay,
             and total student debt under a year&apos;s pay.{profile?.data.majors ? ` Majors on ${whose} profile: ${profile.data.majors}.` : ""}
           </p>
-          {unlocked.map((r) => {
+          {schools.map((r) => {
             const programs = earnings.filter((e) => e.schoolId === r.id);
             return (
               <Card key={r.id} padded={false}>
@@ -123,7 +124,11 @@ export default async function PaybackPage() {
                   <Link href={`/schools/${r.id}`} className="font-semibold hover:text-brand">
                     {r.name}
                   </Link>
-                  <span className="ml-auto text-sm font-medium text-good">Gap closed ✓</span>
+                  {r.gap === 0 ? (
+                    <span className="ml-auto text-sm font-medium text-good">Gap closed ✓</span>
+                  ) : (
+                    <span className="ml-auto text-sm tabular-nums text-muted">{money(r.gap)}/yr still to cover</span>
+                  )}
                 </div>
                 {programs.length === 0 ? (
                   <p className="px-5 py-3 text-sm text-muted">No pay data for this school yet. It&apos;s loaded per program from College Scorecard.</p>
@@ -183,21 +188,6 @@ export default async function PaybackPage() {
               </Card>
             );
           })}
-        </section>
-      )}
-
-      {locked.length > 0 && (
-        <section>
-          <h2 className="mb-2 font-display text-2xl font-bold tracking-tight">Waiting on the gap</h2>
-          <Card padded={false} className="divide-y divide-line">
-            {locked.map((r) => (
-              <Link key={r.id} href={`/schools/${r.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-paper/60">
-                <SchoolMark id={r.id} name={r.name} image={r.image} size={24} />
-                <span className="font-medium">{r.name}</span>
-                <span className="ml-auto tabular-nums text-muted">{money(r.gap)}/yr left to close</span>
-              </Link>
-            ))}
-          </Card>
         </section>
       )}
 
