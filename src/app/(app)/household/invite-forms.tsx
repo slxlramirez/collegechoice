@@ -16,7 +16,8 @@ function DevLink({ href }: { href?: string }) {
   );
 }
 
-export function InviteForm() {
+/** Invite someone. `fixedRole` hides the role picker (a student can only invite a parent). */
+export function InviteForm({ fixedRole }: { fixedRole?: "parent" | "student" } = {}) {
   const [state, action, pending] = useActionState<InviteState, FormData>(inviteMember, { status: "idle" });
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -30,13 +31,17 @@ export function InviteForm() {
           <Label htmlFor="invite-name">Name</Label>
           <Input id="invite-name" name="name" required />
         </div>
-        <div>
-          <Label htmlFor="invite-role">Role</Label>
-          <Select id="invite-role" name="role" defaultValue="student">
-            <option value="student">Student</option>
-            <option value="parent">Parent / guardian</option>
-          </Select>
-        </div>
+        {fixedRole ? (
+          <input type="hidden" name="role" value={fixedRole} />
+        ) : (
+          <div>
+            <Label htmlFor="invite-role">Role</Label>
+            <Select id="invite-role" name="role" defaultValue="student">
+              <option value="student">Student</option>
+              <option value="parent">Parent / guardian</option>
+            </Select>
+          </div>
+        )}
       </div>
       <div>
         <Label htmlFor="invite-email">Email</Label>

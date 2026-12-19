@@ -30,15 +30,19 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Accounts:</strong> names, email addresses, whether each person is a parent or the student, and your theme settings.
+          <strong>Accounts:</strong> names, email addresses, whether each person is a parent or the student, your theme settings, and the
+          invite code a new family started with.
         </li>
         <li>
           <strong>The student&apos;s profile:</strong> high school, city and county, graduation year, grades, class rank and test scores,
-          courses, activities, honors, intended majors, goals and short answers about themselves, affiliations that unlock scholarships (such as
-          heritage, faith or military family), the student&apos;s loan plan, and any resume they upload.
+          courses, activities, honors, intended majors, goals and short answers about themselves, the student&apos;s loan plan, and any resume they
+          or a parent upload. Optional answers that unlock scholarships: race and ethnicity, heritage, languages, citizenship or immigration
+          status, first-generation status, military family, disability, chronic illness or learning difference, foster care, scouting, faith
+          and other affiliations. Every one of these can be skipped, and parents can see the student&apos;s answers.
         </li>
         <li>
-          <strong>The family profile (parents only):</strong> aid preference, income band, what you plan to pay, 529 and other college savings,
+          <strong>The family profile (parents only):</strong> the first-sign-in questions (how paying for college feels, income band, kids in
+          college, whether money is tighter than your tax return shows, aid preference and your goals), what you plan to pay, 529 and other college savings,
           Parent PLUS plans, household details (such as kids in college and years in Texas), employers, affiliations, the colleges you attended,
           and notes.
         </li>

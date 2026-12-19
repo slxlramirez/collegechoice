@@ -26,7 +26,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
           <LoginForm />
         </Card>
-        <p className="mt-6 text-center text-xs text-muted">Private family workspace. Access is by invitation.</p>
+        <p className="mt-6 text-center text-sm text-muted">
+          New here with an invite code?{" "}
+          <Link href="/start" className="font-medium text-brand underline">
+            Start here
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-muted">Private family workspace. Access is by invitation.</p>
         <p className="mt-2 text-center text-xs text-muted">
           <Link href="/terms" className="underline">
             Terms of Use

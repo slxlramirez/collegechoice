@@ -1,11 +1,12 @@
 import { asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { getDb, schema } from "@/db";
-import { FIXTURE_USERS, seedFixtures } from "@/db/fixtures";
+import { FIXTURE_CODE, FIXTURE_USERS, seedFixtures } from "@/db/fixtures";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { devLoginEnabled } from "@/lib/dev";
 import { Badge, Button, Card, Wordmark } from "@/components/ui";
-import { devReset, devSignInAs } from "./actions";
+import { devReplayWelcome, devReset, devSignInAs } from "./actions";
 
 export const metadata = { title: "Dev sign-in · Keep Your Kidneys" };
 
@@ -36,6 +37,18 @@ export default async function DevPage() {
         )}
       </p>
 
+      <Card className="mt-6 border-accent/40">
+        <p className="font-semibold">Try it as a brand-new family</p>
+        <p className="mt-1 text-sm text-muted">
+          Start a new household with the local invite code <code className="rounded bg-paper px-1.5 py-0.5 font-mono">{FIXTURE_CODE.code}</code>, as a parent or
+          as a student, with any email (a real one is fine: locally the link shows on the page instead of being emailed).
+        </p>
+        <Link href={`/start?code=${FIXTURE_CODE.code}`} className="mt-3 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink">
+          Open /start →
+        </Link>
+        <p className="mt-2 text-xs text-muted">You&apos;ll be signed out of whoever you are now. Or replay the welcome as anyone below with ↺.</p>
+      </Card>
+
       <div className="mt-6 space-y-6">
         {households.map((h) => (
           <Card key={h.id} padded={false}>
@@ -57,6 +70,12 @@ export default async function DevPage() {
                       </p>
                       <p className="truncate text-sm text-muted">{notes.get(u.id) ?? u.email}</p>
                     </div>
+                    <form action={devReplayWelcome}>
+                      <input type="hidden" name="userId" value={u.id} />
+                      <Button type="submit" variant="ghost" title="Sign in as them and replay the first-sign-in welcome">
+                        ↺ Welcome
+                      </Button>
+                    </form>
                     <form action={devSignInAs}>
                       <input type="hidden" name="userId" value={u.id} />
                       <Button type="submit" variant={me?.id === u.id ? "secondary" : "primary"}>

@@ -69,6 +69,22 @@ export function signInEmail(to: string, link: string, minutes: number): Mail {
   };
 }
 
+/** A new family's first link, from /start with an invite code. */
+export function startEmail(to: string, link: string, minutes: number): Mail {
+  return {
+    to,
+    subject: "Your Keep Your Kidneys workspace is ready to start",
+    text: `Tap to start your family's Keep Your Kidneys workspace:\n\n${link}\n\nThis link works once and expires in ${minutes} minutes. If you didn't ask for it, ignore this email and nothing happens.`,
+    html: layout(
+      "Let's get started",
+      "Tap the button to start your family's workspace. No password, ever. Next time, just sign in with this email.",
+      link,
+      "Start my workspace",
+      `This link works once and expires in ${minutes} minutes. If you didn't ask for it, ignore this email and nothing happens.`,
+    ),
+  };
+}
+
 export function inviteEmail(to: string, inviterName: string, householdName: string, link: string, days: number): Mail {
   return {
     to,

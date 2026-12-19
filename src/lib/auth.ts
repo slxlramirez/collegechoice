@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import type { User } from "@/db/schema";
+import type { Role, User } from "@/db/schema";
 
 const SESSION_COOKIE = "cc_session";
 const SESSION_DAYS = 30;
@@ -56,20 +56,25 @@ export async function recentLinkCount(email: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** A new family's first link carries the invite code and the role they picked at /start. */
+export type Signup = { code: string; role: Role };
+
 /** Creates a one-time sign-in token and returns the full URL to email. */
-export async function createSignInLink(email: string, ttlMs: number): Promise<string> {
+export async function createSignInLink(email: string, ttlMs: number, signup?: Signup): Promise<string> {
   const db = await getDb();
   const token = randomToken();
   await db.insert(schema.loginTokens).values({
     tokenHash: hashToken(token),
     email: normalizeEmail(email),
     expiresAt: new Date(Date.now() + ttlMs),
+    signupCode: signup?.code ?? null,
+    signupRole: signup?.role ?? null,
   });
   return `${appUrl()}/auth/verify?token=${encodeURIComponent(token)}`;
 }
 
-/** Marks a token used and returns its email, or null if invalid/expired/used. */
-export async function consumeSignInToken(token: string): Promise<string | null> {
+/** Marks a token used and returns its email (and sign-up, if any), or null if invalid/expired/used. */
+export async function consumeSignInToken(token: string): Promise<{ email: string; signup: Signup | null } | null> {
   const db = await getDb();
   const rows = await db
     .update(schema.loginTokens)
@@ -81,8 +86,10 @@ export async function consumeSignInToken(token: string): Promise<string | null> 
         gt(schema.loginTokens.expiresAt, new Date()),
       ),
     )
-    .returning({ email: schema.loginTokens.email });
-  return rows[0]?.email ?? null;
+    .returning({ email: schema.loginTokens.email, code: schema.loginTokens.signupCode, role: schema.loginTokens.signupRole });
+  const row = rows[0];
+  if (!row) return null;
+  return { email: row.email, signup: row.code && row.role ? { code: row.code, role: row.role } : null };
 }
 
 // ---------------------------------------------------------------------------

@@ -155,6 +155,13 @@
       "when": 1797436008271,
       "tag": "0021_aid_case",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797452841890,
+      "tag": "0022_first_login",
+      "breakpoints": true
     }
   ]
 }

@@ -294,3 +294,12 @@ body {
 @utility font-soft {
   font-variation-settings: "SOFT" 100;
 }
+
+/* Welcome steps fade in (src/app/welcome/welcome-flow.tsx). */
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[fadein_\.35s_ease-out\] { animation: none; }
+}

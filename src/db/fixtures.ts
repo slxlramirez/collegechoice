@@ -14,6 +14,9 @@ import type { SchoolProfile } from "@/lib/research-schema";
 
 export const FIXTURE_HOUSEHOLD = { id: "fixture-household", name: "The Example Family" };
 
+/** A local invite code for trying the new-family flow: /start?code=KIDNEYS (works 100 times, never expires). */
+export const FIXTURE_CODE = { code: "KIDNEYS", note: "Local dev: try the new-family flow", maxUses: 100 };
+
 type FixtureUser = { id: string; email: string; name: string; role: Role; joined: boolean; note: string };
 
 export const FIXTURE_USERS: FixtureUser[] = [
@@ -320,6 +323,7 @@ export const FIXTURE_SCHOLARSHIPS = () => {
 export async function seedFixtures(): Promise<void> {
   const db = await getDb();
   await db.insert(schema.households).values(FIXTURE_HOUSEHOLD).onConflictDoNothing();
+  await db.insert(schema.accessCodes).values(FIXTURE_CODE).onConflictDoNothing();
   await db
     .insert(schema.users)
     .values(
@@ -331,6 +335,7 @@ export async function seedFixtures(): Promise<void> {
         role: u.role,
         invitedById: u.id === "fixture-parent" ? null : "fixture-parent",
         lastLoginAt: u.joined ? new Date("2026-12-01T12:00:00Z") : null,
+        welcomedAt: u.joined ? new Date("2026-12-01T12:00:00Z") : null,
       })),
     )
     .onConflictDoNothing();
@@ -392,6 +397,7 @@ export async function seedFixtures(): Promise<void> {
 export async function resetToFixtures(): Promise<void> {
   const db = await getDb();
   await db.delete(schema.loginTokens);
+  await db.delete(schema.accessCodes);
   await db.delete(schema.households); // cascades to users and sessions
   await seedFixtures();
 }

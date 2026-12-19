@@ -55,7 +55,7 @@ Three looks (neutral, pink and blue), each in light and dark, one brand:
 - **Kidney**: warm and playful. Oat, plum and kidney pink.
 - **Stone**: cool, with harder edges. Limestone, graphite and cobalt (yes, as in kidney stone).
 
-Everyone picks their own: first at sign-in (the first two welcome steps, before their name and the walkthrough-or-skip choice), and any time after on **Profile → Appearance**. The choices are a theme, and Light, Dark or Match my device. The choice is saved per person (`users.theme`, `users.color_mode`), so a parent on Stone and a student on Kidney see their own picks on any device. Signed-out pages use Neutral and follow the device.
+Everyone picks their own: first at sign-in (one row on the welcome's basics step, next to their name), and any time after on **Profile → Appearance**. The choices are a theme, and Light, Dark or Match my device. The choice is saved per person (`users.theme`, `users.color_mode`), so a parent on Stone and a student on Kidney see their own picks on any device. Signed-out pages use Neutral and follow the device.
 
 Layout, type, words and the meaning colors (green, red, amber) are identical in every theme, so everyone is looking at the same app and the same numbers.
 

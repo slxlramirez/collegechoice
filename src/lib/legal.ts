@@ -17,7 +17,7 @@ export const LEGAL = {
   /** the US state whose laws govern the Terms, e.g. "Texas" */
   governingState: "Texas",
   termsVersion: "2026-12-13",
-  privacyVersion: "2026-12-13",
+  privacyVersion: "2026-12-16",
   effective: "December 13, 2026",
 } as const;
 

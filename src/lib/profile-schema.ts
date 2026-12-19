@@ -34,6 +34,49 @@ export const GENDER_LABEL: Record<(typeof GENDERS)[number], string> = {
   skip: "Prefer not to say",
 };
 
+// Race and ethnicity, as the federal standard has asked it since 2024 (one question, pick all that
+// apply). Many scholarships are for students of a given heritage; the free-text `heritage` holds the
+// specifics (Mexican American, Vietnamese, a tribal nation).
+export const ETHNICITIES = [
+  "hispanic",
+  "black",
+  "asian",
+  "native",
+  "pacific",
+  "mena",
+  "white",
+  "skip",
+] as const;
+export const ETHNICITY_LABEL: Record<(typeof ETHNICITIES)[number], string> = {
+  hispanic: "Hispanic or Latino",
+  black: "Black or African American",
+  asian: "Asian",
+  native: "American Indian or Alaska Native",
+  pacific: "Native Hawaiian or Pacific Islander",
+  mena: "Middle Eastern or North African",
+  white: "White",
+  skip: "Prefer not to say",
+};
+
+// Federal aid, state aid and many scholarships depend on it.
+export const CITIZENSHIPS = ["citizen", "permanent_resident", "daca_undocumented", "international", "skip"] as const;
+export const CITIZENSHIP_LABEL: Record<(typeof CITIZENSHIPS)[number], string> = {
+  citizen: "U.S. citizen",
+  permanent_resident: "Permanent resident (green card)",
+  daca_undocumented: "DACA or undocumented",
+  international: "International student (visa)",
+  skip: "Prefer not to say",
+};
+
+// Odd, real scholarships exist for each of these.
+export const QUIRKS = ["left_handed", "tall", "twin", "duck_calling"] as const;
+export const QUIRK_LABEL: Record<(typeof QUIRKS)[number], string> = {
+  left_handed: "Left-handed",
+  tall: "Really tall",
+  twin: "A twin or triplet",
+  duck_calling: "Can call a duck",
+};
+
 export const ActivitySchema = z.object({
   name: z.string().trim().min(1).max(120),
   type: z.enum(ACTIVITY_TYPES).catch("Other"),
@@ -87,6 +130,11 @@ export const StudentProfileSchema = z.object({
   scouting: z.enum(["none", "Eagle Scout", "Girl Scout Gold Award", "Other scouting"]).optional(),
   militaryFamily: z.enum(["yes", "no", "skip"]).optional(),
   otherAffiliations: str(1000),
+  ethnicity: z.array(z.enum(ETHNICITIES)).max(ETHNICITIES.length).optional(),
+  citizenship: z.enum(CITIZENSHIPS).optional(),
+  disability: z.enum(["yes", "no", "skip"]).optional(), // a disability, chronic illness or learning difference
+  fosterCare: z.enum(["yes", "no", "skip"]).optional(), // in foster care now or before, or adopted from it
+  quirks: z.array(z.enum(QUIRKS)).max(QUIRKS.length).optional(),
   // the student's federal loan (lib/loans.ts): off, the yearly federal max, or a set amount per year
   studentLoan: z.enum(["off", "max", "custom"]).optional(),
   studentLoanPerYear: num(0, 7500),
@@ -110,8 +158,19 @@ export type CoachRead = z.infer<typeof CoachReadSchema>;
 // combined "family covers" yearly amount in their gap numbers when a parent ticks shareSupport.
 export const AID_PREFERENCES = ["merit_first", "both", "need_first"] as const;
 export const INCOME_BANDS = ["under_60k", "60_100k", "100_150k", "150_250k", "over_250k", "skip"] as const;
+// The parents' first-sign-in quiz (/welcome, src/lib/parent-path.ts). It sets aidPreference (the
+// lean: what the app shows first) and the parent's path on Home.
+export const PAY_FEELINGS = ["calm", "fine", "worried", "avoiding"] as const;
+export const TIGHTER = ["yes", "no", "complicated"] as const;
+export const AID_CHOICES = [...AID_PREFERENCES, "unsure"] as const;
+export const PARENT_GOALS = ["scholarships", "aid", "deadlines", "loans", "on_track", "real_cost"] as const;
+export type ParentGoal = (typeof PARENT_GOALS)[number];
 export const FamilyProfileSchema = z.object({
   aidPreference: z.enum(AID_PREFERENCES).optional(),
+  aidChoice: z.enum(AID_CHOICES).optional(), // what they picked in the quiz; "unsure" = we suggested aidPreference
+  payFeeling: z.enum(PAY_FEELINGS).optional(),
+  tighter: z.enum(TIGHTER).optional(), // money tighter than the tax return shows (special circumstances)
+  goals: z.array(z.enum(PARENT_GOALS)).max(PARENT_GOALS.length).optional(),
   incomeBand: z.enum(INCOME_BANDS).optional(),
   annualBudget: num(0, 200_000), // what the family plans to pay per year
   savings529: num(0, 5_000_000), // 529 balance today, $

@@ -2,7 +2,15 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { User } from "@/db/schema";
-import { FamilyProfileSchema, StudentProfileSchema, type FamilyProfileData, type StudentProfileData } from "./profile-schema";
+import {
+  CITIZENSHIP_LABEL,
+  ETHNICITY_LABEL,
+  FamilyProfileSchema,
+  QUIRK_LABEL,
+  StudentProfileSchema,
+  type FamilyProfileData,
+  type StudentProfileData,
+} from "./profile-schema";
 
 export const ONBOARDING_STEPS = ["basics", "numbers", "activities", "honors", "goals", "wants", "loans", "unlockers"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
@@ -140,8 +148,13 @@ export function profileForAI(p: StudentProfileData): string {
   add("Something they built", p.somethingBuilt);
   add("Wants in a college", p.priorities);
   add("First-generation", p.firstGen === "skip" ? undefined : p.firstGen);
+  add("Race / ethnicity", (p.ethnicity ?? []).filter((e) => e !== "skip").map((e) => ETHNICITY_LABEL[e]));
   add("Heritage", p.heritage);
   add("Languages", p.languages);
+  add("Citizenship", p.citizenship && p.citizenship !== "skip" ? CITIZENSHIP_LABEL[p.citizenship] : undefined);
+  add("Disability, chronic illness or learning difference", p.disability === "yes" ? "yes" : undefined);
+  add("Foster care (now or before, or adopted from it)", p.fosterCare === "yes" ? "yes" : undefined);
+  add("Also", (p.quirks ?? []).map((q) => QUIRK_LABEL[q]));
   add("Faith community", p.faith);
   add("Scouting", p.scouting === "none" ? undefined : p.scouting);
   add("Military family", p.militaryFamily === "skip" ? undefined : p.militaryFamily);

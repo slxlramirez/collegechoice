@@ -45,6 +45,21 @@ export const roleEnum = pgEnum("role", ["parent", "student"]);
 export const households = pgTable("households", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  // The invite code that started this family (src/lib/access-codes.ts); null for the first family.
+  accessCode: text("access_code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Invite codes that let a new family start its own workspace at /start (src/lib/access-codes.ts).
+// Made with deploy/codes.sh. A code is an invitation to an empty workspace, not a key to anyone's
+// data, so it's kept as typed (normalized: uppercase letters and digits) to be listed again.
+export const accessCodes = pgTable("access_codes", {
+  code: text("code").primaryKey(),
+  note: text("note").notNull().default(""), // who it's for, e.g. "Maria's family"
+  maxUses: integer("max_uses").notNull().default(1),
+  uses: integer("uses").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -64,6 +79,8 @@ export const users = pgTable(
     colorMode: text("color_mode").notNull().default("system"),
     // Email me when someone else in the family adds a scholarship to the board (src/lib/scholarship-notices.ts).
     notifyScholarships: boolean("notify_scholarships").notNull().default(true),
+    // Finished the first-sign-in welcome (/welcome). Until then every app page sends them there.
+    welcomedAt: timestamp("welcomed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },
@@ -78,6 +95,10 @@ export const loginTokens = pgTable(
     email: text("email").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
+    // A new family's first link (/start): the invite code and the role they picked. The family is
+    // made only when the link is used, so a code can't make accounts for addresses nobody owns.
+    signupCode: text("signup_code"),
+    signupRole: roleEnum("signup_role"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("login_tokens_email_idx").on(t.email)],

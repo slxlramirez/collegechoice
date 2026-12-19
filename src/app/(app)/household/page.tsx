@@ -19,6 +19,8 @@ export default async function HouseholdPage() {
     orderBy: [asc(schema.users.createdAt)],
   });
   const isParent = user.role === "parent";
+  // a student who started the family brings in a parent; once there is one, only parents invite
+  const studentMayInvite = !isParent && !members.some((m) => m.role === "parent");
   const agreed = isParent ? await familyAgreements(user.householdId, members.map((m) => m.id)) : new Map();
 
   return (
@@ -45,7 +47,7 @@ export default async function HouseholdPage() {
                         {m.role === "parent" ? "Parent" : "Student"}
                       </Badge>
                       {pending ? <Badge>Invite pending</Badge> : <Badge tone="good">Joined</Badge>}
-                      {pending && isParent && (
+                      {pending && (isParent || m.invitedById === user.id) && (
                         <>
                           <ResendButton userId={m.id} />
                           <form action={cancelInvite}>
@@ -80,6 +82,15 @@ export default async function HouseholdPage() {
               They get an email with a sign-in link. Students never see finances.
             </p>
             <InviteForm />
+          </Card>
+        ) : studentMayInvite ? (
+          <Card>
+            <h2 className="font-display text-xl font-bold tracking-tight">Invite a parent</h2>
+            <p className="mb-4 mt-1 text-sm text-muted">
+              A parent or guardian handles the money side: budget, savings, the FAFSA. Privately: you won&apos;t see their numbers. They&apos;ll see
+              your schools and profile.
+            </p>
+            <InviteForm fixedRole="parent" />
           </Card>
         ) : (
           <Card>

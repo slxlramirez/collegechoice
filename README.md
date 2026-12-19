@@ -29,6 +29,8 @@ Then open http://localhost:3210/dev and click a family member to sign in as them
 | Sam Example | student | no finances |
 | Jordan Example | parent | invite still pending |
 
+**Trying the first sign-in.** The fixtures include the invite code `KIDNEYS` (100 uses, never expires): open http://localhost:3210/start?code=KIDNEYS to start a brand-new family as a parent or as a student, with any email. The link shows on the page. **↺ Welcome** next to anyone on `/dev` signs in as them with their welcome undone, to see it again. Without an `ANTHROPIC_API_KEY`, the resume upload fills in clearly labeled sample data instead of reading the file.
+
 Dev sign-in only works when `ENABLE_DEV_LOGIN=true` **and** the app is a non-production build, so it can't be turned on for the droplet. The real email flow also works locally: with no `SMTP_URL`, the link shows on the page instead of being emailed.
 
 Schema changes: edit `src/db/schema.ts`, then `npx drizzle-kit generate --name <what-changed>`.
@@ -41,10 +43,34 @@ The brand guide is [docs/BRAND.md](docs/BRAND.md), with a live version in the ap
 
 - Email-only magic links, with no passwords. Links work once, expire in 30 minutes (invites: 7 days), and only a hash is stored.
 - The emailed link opens a "Continue" page, and the token is spent only when you click. This stops email scanners from using up the link.
-- The first parent signs in using an address listed in `BOOTSTRAP_PARENT_EMAILS`, which creates the household. Everyone else is invited from the **Family** page (parents only): the invite makes their account and emails them a link that works for 7 days.
-- Only existing members can get a sign-in link. Any other address gets the same "check your email" screen, but nothing is sent and no account is made.
-- In production `BOOTSTRAP_PARENT_EMAILS` is off (commented out in the env file since 2026-12-16, once the family was set up), so nobody can start a new household. Turn it back on only to set up another family.
+- **A new family starts with an invite code** at **/start** (`/start?code=BEAN-7K4P` fills it in). They pick parent or student and give their email. The link they get creates the household and their account when it's opened, and that's when the code is used up, so a code can't make accounts for addresses nobody owns. Someone who already has an account just gets a normal sign-in link. Codes are in `access_codes` (`src/lib/access-codes.ts`); each household records the code it started with.
+- **Making codes** (from the Mac):
+
+  ```bash
+  ./deploy/codes.sh new "Maria's family"            # one use, 30 days; prints the code and a /start link to text them
+  ./deploy/codes.sh new "Spring pilot" 10 60        # 10 uses, 60 days (days 0 = never expires)
+  ./deploy/codes.sh custom KIDNEYS2027 "Pilot" 5    # a code you choose
+  ./deploy/codes.sh list                            # uses, expiry and the families each one started
+  ./deploy/codes.sh revoke BEAN-7K4P
+  ```
+
+- **Everyone else is invited** from inside. Parents invite anyone from the **Family** page or the end of their welcome. A student can invite a parent only while the family has no parent at all (a family the student started); once there is one, only parents invite, so a student can't add a second address of their own as "parent" and see the finances (`canInvite()` in `src/lib/invites.ts`). A student can resend or cancel only an invite they sent. Invites make the account and email a link that works for 7 days.
+- Only existing members can get a sign-in link from /login. Any other address gets the same "check your email" screen, but nothing is sent and no account is made.
+- `BOOTSTRAP_PARENT_EMAILS` still creates a household on first sign-in for a listed address. It's off in production (commented out since 2026-12-16); use invite codes instead.
 - Roles are `parent` and `student`. `requireParent()` in `src/lib/auth.ts` protects parent-only pages, and students get a 404.
+
+## First sign-in: the welcome
+
+Everyone whose `users.welcomed_at` is empty is sent to **/welcome** before anything else (`src/app/welcome/`). It replaces the old theme-then-name steps, and it asks for the Terms and Privacy agreement itself, so a new person's first screen is the welcome, not a legal page (`/agree` still handles re-agreeing after a version change).
+
+1. **Hello.** Why we're here: an itemized receipt of the college process (portals, passwords, essays, forms in all caps), ending in "Kidneys you'll actually sell: 0". Per the brand guide, the joke is on the process and the price, never the family, and there's no dollar sign near it.
+2. **The basics.** Name (pre-filled for invited people: "Leo, right?"), the family's name for parents, a look (theme and light/dark, in one row), and the agreement.
+3. **Parents: six quick taps,** all multiple choice: how paying for college feels, income band, kids in college at once, whether money is tighter than the tax return shows, which money to chase first (merit, both, need-based, or "you pick"), and what would make it a win. The answers go in the family profile (`payFeeling`, `incomeBand`, `kidsInCollege`, `tighter`, `aidChoice`, `goals`).
+   - **The lean** is `aidPreference`: their pick, or for "you pick", `suggestLean()` in `src/lib/parent-path.ts` (under $60k → need first; $60–100k → both, need first if money is tighter; $100–150k → both; $150–250k → merit first unless money is tighter or two are in college; over $250k → merit first). It sets the Scholarships page's default filter (merit only for merit-first families), what the scholarship matcher and the coach's read are told, and the order of the path. Nobody is ever labeled by income: the screen says "We'll lead with merit", "We'll chase both" or "We'll lead with need-based aid".
+   - **The path** (`buildPath()`): bring in the student, add schools, then scholarships / FAFSA and CSS / special circumstances (only if money is tighter) in the lean's order, forwarding school emails (if they picked "never missing a deadline"), and the full family profile. It's on the parent's Home until every step is done, and each step checks itself off from what the family has actually done (`src/lib/parent-path-facts.ts`). The end of the welcome also invites the student and offers to read the student's resume into their profile before they've signed in. A second parent whose family already did the quiz goes straight to the path.
+4. **Students:** if the family has no parent yet, invite one (or skip). Then **two ways to build the profile**: upload a resume (the recommended way: it's read straight into the profile, filling only what's empty, and the walkthrough opens with a "we filled in what your resume says" note), or fill it in by hand.
+
+`/welcome?step=quiz` (parents) and `?step=routes` (students) reopen those parts later; Home's path links to the quiz as "change answers". Existing members were marked welcomed by the migration, so only people who haven't signed in yet see it.
 
 ## Production: keepyourkidneys.com
 
@@ -96,7 +122,7 @@ This stores `SMTP_URL=smtp://apikey:KEY@smtp.sendgrid.net:2525?requireTLS=true`.
 
 ### Student walkthrough and profile
 
-A student's first visit goes to **/onboarding**, a walkthrough. The steps are basics (including gender, since some scholarships are only for women or men; a parent can also set it on the student's Profile), numbers, activities, honors, goals, what they want in a college, and "scholarship unlockers". The last covers first-gen, military family, scouting, heritage, faith and affiliations, all optional. Each step is saved to `student_profiles` as it's completed. Two small **Claude Haiku 5.5** calls keep the AI cost to fractions of a cent (`src/lib/profile-ai.ts`):
+A student's first visit goes to **/onboarding**, a walkthrough. The steps are basics (including gender, since some scholarships are only for women or men; a parent can also set it on the student's Profile), numbers, activities, honors, goals, what they want in a college, and "scholarship unlockers". The last is all optional, in four groups: who you are (race and ethnicity as the federal standard asks it, pick all that apply; heritage specifics; languages), your story (first-gen, military family, citizenship, a disability or learning difference, foster care), what you're part of (scouting, faith, anything else), and "weird, but real" (left-handed, really tall, a twin, duck calling). It says plainly that parents can see the profile. LGBTQ+ isn't asked, on purpose: parents see the profile and the coach's read, so the app could out a student to their family. Each step is saved to `student_profiles` as it's completed. Two small **Claude Haiku 5.5** calls keep the AI cost to fractions of a cent (`src/lib/profile-ai.ts`):
 
 - an optional **resume upload** (PDF or image) pre-fills activities, honors and scores
 - finishing the walkthrough gets one **coach's read**: strengths, story themes, scholarship angles and follow-up questions, capped at 6 reads per student
@@ -110,11 +136,11 @@ A student's first visit goes to **/onboarding**, a walkthrough. The steps are ba
 **/scholarships** lists outside scholarships: San Antonio Area Foundation (the EPIC common application plus its funds), San Antonio and Bexar County, Texas statewide, and national merit and engineering awards. They come from research done in a Claude Code session and are loaded with:
 
 ```bash
-./deploy/scholarships.sh load saaf.json sa-local.json texas.json national.json   # validates, dry-runs, then upserts
-./deploy/scholarships.sh match                                                  # re-rank against the profile (Haiku)
+./deploy/scholarships.sh load saaf.json sa-local.json texas.json national.json   # validates, dry-runs, then upserts into every family
+./deploy/scholarships.sh match                                                  # re-rank each family's list against its student (Haiku)
 ```
 
-The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished, when the student's gender changes on Profile, and from the **Re-check fits** button.
+The JSON follows `ScholarshipFindingSchema` (`src/lib/scholarship-schema.ts`). Re-loading updates the facts for the same name and provider and never touches status, fit, notes or won amounts. **Every family gets the same researched list:** a load goes into every family, and a family that starts later (an invite code) gets a copy of the facts when it's created (`seedScholarships()` in `src/lib/scholarship-catalog.ts`). Only the facts are copied, never another family's status, fit, notes or wins; a new family's copies start as "new" with no fit until its student's walkthrough is done. `matchScholarships()` sets each one's fit (strong, possible or unlikely, with a reason) in one Haiku call per 60 scholarships. It runs when the walkthrough is finished, when the student's gender changes on Profile, and from the **Re-check fits** button.
 
 The page has two parts, like the school list. **Going for** is a grid of the scholarships the family is tracking: status (Planning, Applying, Submitted, Won, Not selected), deadline, and its to-do, with totals on top. **Everything we found** is the full researched list, where **+ Track** moves one up into the grid and **Skip** sets it aside. Tracking adds an "Apply: …" to-do with the deadline to the game plan (for both student and parents), so it also shows up in Up next and in today's one thing. Checking that to-do off marks the scholarship submitted. Untracking removes the open to-do. `src/lib/scholarship-tracking.ts` keeps the two in step, and the timeline shows "Going for", "Submitted", "Won" and "Not selected" moments. Home lists the open ones under **Scholarships we're going for**. **Won scholarships reduce the gap at every school**, since they go with the student.
 

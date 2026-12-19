@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { ONBOARDING_STEPS, getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { MAX_READS, profileAiEnabled } from "@/lib/profile-ai";
+import { CITIZENSHIP_LABEL, ETHNICITY_LABEL, QUIRK_LABEL } from "@/lib/profile-schema";
 import { Card } from "@/components/ui";
 import { asColorMode, asTheme } from "@/lib/appearance";
 import { AppearanceForm } from "./appearance-form";
@@ -223,8 +224,13 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               <Row label="First-generation" value={p.firstGen && p.firstGen !== "skip" ? p.firstGen : undefined} />
               <Row label="Military family" value={p.militaryFamily && p.militaryFamily !== "skip" ? p.militaryFamily : undefined} />
               <Row label="Scouting" value={p.scouting && p.scouting !== "none" ? p.scouting : undefined} />
+              <Row label="Race / ethnicity" value={(p.ethnicity ?? []).filter((e) => e !== "skip").map((e) => ETHNICITY_LABEL[e]).join(", ") || undefined} />
               <Row label="Heritage" value={p.heritage} />
               <Row label="Languages" value={p.languages} />
+              <Row label="Citizenship" value={p.citizenship && p.citizenship !== "skip" ? CITIZENSHIP_LABEL[p.citizenship] : undefined} />
+              <Row label="Disability or learning difference" value={p.disability === "yes" ? "yes" : undefined} />
+              <Row label="Foster care" value={p.fosterCare === "yes" ? "yes" : undefined} />
+              <Row label="Weird but real" value={(p.quirks ?? []).map((q) => QUIRK_LABEL[q]).join(", ") || undefined} />
               <Row label="Faith community" value={p.faith} />
               <Row label="Other" value={p.otherAffiliations} />
             </dl>

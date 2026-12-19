@@ -50,13 +50,14 @@ export async function matchScholarships(householdId: string): Promise<{ checked:
 
   // what we know about the student (no family income or budget goes to the model)
   const about = [
-    profile ? profileForAI(profile.data) : "Profile not filled in yet. Known: high-school senior (class of 2027), San Antonio, Bexar County, Texas; intends to study engineering.",
+    profile ? profileForAI(profile.data) : "Profile not filled in yet: judge only by the colleges and family facts below, and mark anything that depends on the student as possible.",
     `Colleges on the list: ${schools.map((s) => `${s.name} (${s.state || "?"}, ${s.status})`).join("; ")}`,
     family.parentEmployers ? `Parents' employers: ${family.parentEmployers}` : "",
     family.affiliations ? `Family affiliations: ${family.affiliations}` : "",
     family.parentColleges ? `Parents graduated from (legacy): ${family.parentColleges}` : "",
     family.parentScholarships ? `Scholarships the parents won themselves: ${family.parentScholarships}` : "",
-    family.aidPreference === "merit_first" ? "The family is middle class: need-based awards are unlikely to pay out." : "",
+    family.aidPreference === "merit_first" ? "The family is unlikely to qualify for need-based aid: need-based awards are unlikely to pay out." : "",
+    family.aidPreference === "need_first" ? "The family expects to qualify for need-based aid: need-based awards are worth applying for." : "",
   ]
     .filter(Boolean)
     .join("\n");

@@ -13,10 +13,10 @@ export const metadata = { title: "Your profile · Keep Your Kidneys" };
 
 // The walkthrough: the student's profile, or for parents the family intake (money, savings,
 // connections and, optionally, the special-circumstances story and documents).
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
   const user = await requireUser();
+  if (!user.welcomedAt || !user.name) redirect("/welcome");
   await requireAgreed(user);
-  if (!user.name) redirect("/welcome");
   if (user.role === "parent") return <ParentOnboarding userName={user.name} householdId={user.householdId} />;
   const profile = await getStudentProfile(user.id);
 
@@ -36,6 +36,7 @@ export default async function OnboardingPage() {
           stepsDone={profile?.stepsDone ?? []}
           firstName={user.name.split(" ")[0]}
           aiOn={profileAiEnabled()}
+          fromResume={(await searchParams).from === "resume"}
         />
       </main>
     </div>

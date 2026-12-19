@@ -15,7 +15,7 @@ export async function devSignInAs(formData: FormData): Promise<void> {
   if (!user) redirect("/dev");
   await endSession();
   await startSession(user.id);
-  redirect(user.name ? "/" : "/welcome");
+  redirect(user.welcomedAt ? "/" : "/welcome");
 }
 
 export async function devReset(): Promise<void> {
@@ -23,4 +23,16 @@ export async function devReset(): Promise<void> {
   await endSession();
   await resetToFixtures();
   redirect("/dev");
+}
+
+/** Sign in as someone with their welcome not done yet, to see the first sign-in again. */
+export async function devReplayWelcome(formData: FormData): Promise<void> {
+  if (!devLoginEnabled()) notFound();
+  const userId = String(formData.get("userId") ?? "");
+  const db = await getDb();
+  const [user] = await db.update(schema.users).set({ welcomedAt: null }).where(eq(schema.users.id, userId)).returning();
+  if (!user) redirect("/dev");
+  await endSession();
+  await startSession(user.id);
+  redirect("/welcome");
 }

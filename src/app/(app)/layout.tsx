@@ -13,8 +13,10 @@ import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  // The welcome comes first (it asks for the agreement itself), then the agreement for anyone the
+  // Terms or Privacy Policy changed on since.
+  if (!user.welcomedAt || !user.name) redirect("/welcome");
   await requireAgreed(user);
-  if (!user.name) redirect("/welcome");
 
   const db = await getDb();
   const [household, [attention]] = await Promise.all([

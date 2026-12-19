@@ -11,7 +11,10 @@ import { SchoolMark } from "./schools/tabs";
 import { FocusCard, type ScholarshipPick } from "@/components/focus-card";
 import { noticeRecipientsOf } from "@/lib/scholarship-notices";
 import { todaysFocus } from "@/lib/focus";
-import { ONBOARDING_STEPS, getStudentProfile, householdStudent } from "@/lib/profile";
+import { ONBOARDING_STEPS, getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
+import { LEAN_COPY, buildPath, leanOf } from "@/lib/parent-path";
+import { pathFacts } from "@/lib/parent-path-facts";
+import { PathList } from "@/components/path-list";
 import { DueChip, PageHeader } from "@/components/brand";
 import { IN_PROGRESS, SCHOLARSHIP_LABEL, TRACKED } from "@/lib/scholarship-status";
 
@@ -93,7 +96,11 @@ export default async function HomePage() {
     .sort((a, b) => Number(inHand(b.status)) - Number(inHand(a.status)) || (a.gap ?? Infinity) - (b.gap ?? Infinity));
   const best = gapRows.find((r) => inHand(r.status) && r.gap != null);
   const isParent = user.role === "parent";
-  const hasStudent = members.some((m) => m.role === "student");
+  const hasParent = members.some((m) => m.role === "parent");
+  // the parent's path from the first-sign-in quiz: shown until every step is done
+  const family = isParent ? await getFamilyProfile(user.householdId) : null;
+  const path = family ? buildPath(family, await pathFacts(user.householdId, family)) : [];
+  const pathLeft = path.filter((s) => !s.done).length;
   // A "Decide on X" pick gets "Add to scholarships", which emails the rest of the family (if they have it on)
   const pickId = today.focus?.key.startsWith("scholarship:") ? today.focus.key.slice("scholarship:".length) : null;
   const pick = pickId
@@ -129,22 +136,34 @@ export default async function HomePage() {
         }
       />
 
-      {isParent && !hasStudent && (
+      {!isParent && !hasParent && (
         <Card className="flex flex-col gap-3 border-accent/40 bg-accent-soft sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-semibold">Invite your student</p>
-            <p className="text-sm text-muted">They fill in their own profile, activities and resume.</p>
+            <p className="font-semibold">Bring in a parent</p>
+            <p className="text-sm text-muted">They handle the money side (budget, savings, the FAFSA), privately. You handle being impressive.</p>
           </div>
-          <Link
-            href="/household"
-            className="rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-brand-ink"
-          >
+          <Link href="/household" className="rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-brand-ink">
             Send invite
           </Link>
         </Card>
       )}
 
       <FocusCard focus={today.focus} next={today.next} streak={today.streak} scholarship={scholarshipPick} />
+
+      {family && pathLeft > 0 && (
+        <section>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold tracking-tight">Your path</h2>
+            <p className="text-sm text-muted">
+              {path.length - pathLeft} of {path.length} done · lean: {LEAN_COPY[leanOf(family)].eyebrow.toLowerCase()} ·{" "}
+              <Link href="/welcome?step=quiz" className="font-medium text-brand hover:underline">
+                {(family.walkthroughDone ?? []).includes("quiz") ? "change answers" : "tune it (six quick taps)"}
+              </Link>
+            </p>
+          </div>
+          <PathList steps={path} />
+        </section>
+      )}
 
       {student && !studentProfile?.completedAt && (
         <Card className="flex flex-col gap-3 border-brand/40 sm:flex-row sm:items-center sm:justify-between">

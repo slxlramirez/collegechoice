@@ -72,7 +72,7 @@ export default async function ScholarshipsPage() {
               Finish your profile →
             </Link>
           ) : (
-            <span>{first} fills it in when they sign in.</span>
+            <span>{student ? `${first} fills it in when they sign in.` : "Your student fills it in once you invite them."}</span>
           )}
         </Card>
       )}
@@ -88,7 +88,7 @@ export default async function ScholarshipsPage() {
           Local (San Antonio, Bexar County), Texas and national, ranked against {isStudent ? "your" : `${first}'s`} profile. Click a row for who can
           apply and what it takes.
         </p>
-        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference !== "need_first"} aiOn={profileAiEnabled()} />
+        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference === "merit_first"} aiOn={profileAiEnabled()} />
       </section>
     </div>
   );

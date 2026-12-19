@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import {
   ACTIVITY_TYPES,
+  CITIZENSHIPS,
+  CITIZENSHIP_LABEL,
+  ETHNICITIES,
+  ETHNICITY_LABEL,
+  QUIRKS,
+  QUIRK_LABEL,
   GENDERS,
   GENDER_LABEL,
   HONOR_LEVELS,
@@ -28,7 +34,7 @@ const STEPS: { key: StepKey; emoji: string; title: string; blurb: string }[] = [
   { key: "goals", emoji: "🚀", title: "Where you're headed", blurb: "No wrong answers. This is what essays and interviews are made of." },
   { key: "wants", emoji: "🎯", title: "What you want in a college", blurb: "Pick everything that matters. We'll weigh the schools against it." },
   { key: "loans", emoji: "🧾", title: "Your student loan", blurb: "Optional. A federal loan in your name closes part of the gap; you pay it back after you graduate." },
-  { key: "unlockers", emoji: "🔓", title: "Scholarship unlockers", blurb: "All optional. Lots of scholarships are only for certain groups; these answers unlock them." },
+  { key: "unlockers", emoji: "🔓", title: "Scholarship unlockers", blurb: "All optional. Lots of scholarships are only for certain students; each answer here can open a door." },
 ];
 
 const area =
@@ -45,7 +51,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data; stepsDone: string[]; firstName: string; aiOn: boolean }) {
+export function Wizard({ initial, stepsDone, firstName, aiOn, fromResume = false }: { initial: Data; stepsDone: string[]; firstName: string; aiOn: boolean; fromResume?: boolean }) {
   const [data, setData] = useState<Data>(initial);
   const firstOpen = STEPS.findIndex((s) => !stepsDone.includes(s.key));
   const [i, setI] = useState(firstOpen === -1 ? 0 : firstOpen);
@@ -70,7 +76,7 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
       case "goals": return pick("majors", "careerGoal", "whyMajor", "dream", "threeWords", "somethingBuilt");
       case "wants": return pick("priorities");
       case "loans": return { studentLoan: data.studentLoan ?? "off", studentLoanPerYear: data.studentLoan === "custom" ? (String(data.studentLoanPerYear ?? "").replace(/[$,\s]/g, "") as never) : undefined };
-      case "unlockers": return pick("firstGen", "heritage", "languages", "faith", "scouting", "militaryFamily", "otherAffiliations");
+      case "unlockers": return pick("ethnicity", "heritage", "languages", "citizenship", "firstGen", "militaryFamily", "disability", "fosterCare", "scouting", "faith", "quirks", "otherAffiliations");
     }
   }
 
@@ -110,6 +116,13 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
           ))}
         </div>
       </div>
+
+      {fromResume && i === 0 && (
+        <p className="rounded-xl bg-good-soft px-4 py-3 text-sm text-good">
+          <strong>We filled in what your resume says.</strong> Click through and fix anything we got wrong; the steps your resume couldn&apos;t answer are
+          quick.
+        </p>
+      )}
 
       <div>
         <p className="text-4xl">{step.emoji}</p>
@@ -251,40 +264,75 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
         )}
 
         {step.key === "unlockers" && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="First in your family to go to college?">
-              <Select {...txt("firstGen")}>
-                <option value="">Pick one</option>
-                <option value="no">No</option>
-                <option value="yes">Yes</option>
-                <option value="skip">Rather not say</option>
-              </Select>
-            </Field>
-            <Field label="Military family?" hint="(parent served or serves)">
-              <Select {...txt("militaryFamily")}>
-                <option value="">Pick one</option>
-                <option value="no">No</option>
-                <option value="yes">Yes</option>
-                <option value="skip">Rather not say</option>
-              </Select>
-            </Field>
-            <Field label="Scouting">
-              <Select {...txt("scouting")}>
-                <option value="">Pick one</option>
-                <option value="none">No</option>
-                <option>Eagle Scout</option>
-                <option>Girl Scout Gold Award</option>
-                <option>Other scouting</option>
-              </Select>
-            </Field>
-            <Field label="Heritage" hint="(optional, e.g. Hispanic, Asian American…)"><Input {...txt("heritage")} maxLength={200} /></Field>
-            <Field label="Languages you speak"><Input {...txt("languages")} maxLength={200} /></Field>
-            <Field label="Faith community" hint="(optional; many churches give scholarships)"><Input {...txt("faith")} maxLength={200} /></Field>
-            <div className="sm:col-span-2">
-              <Field label="Anything else that might unlock money?" hint="(clubs, a parent's employer or union, 4-H, rodeo, a cause you've worked for…)">
-                <textarea {...txt("otherAffiliations")} rows={3} maxLength={1000} className={area} />
+          <div className="space-y-6">
+            <p className="rounded-xl bg-paper px-4 py-3 text-sm text-muted">
+              Skip anything you like. Your parents can see your profile; nobody outside your family ever does, and these answers are only used to
+              match scholarships.
+            </p>
+
+            <Group title="Who you are">
+              <Field label="Race and ethnicity" hint="(pick all that apply)">
+                <Chips
+                  options={ETHNICITIES.map((e) => [e, ETHNICITY_LABEL[e]])}
+                  value={data.ethnicity ?? []}
+                  onChange={(v) => set("ethnicity", v as Data["ethnicity"])}
+                  exclusive="skip"
+                />
               </Field>
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Heritage, more specifically" hint="(optional)">
+                  <Input {...txt("heritage")} maxLength={200} placeholder="Mexican American, Vietnamese, Cherokee Nation…" />
+                </Field>
+                <Field label="Languages you speak"><Input {...txt("languages")} maxLength={200} placeholder="English, Spanish" /></Field>
+              </div>
+            </Group>
+
+            <Group title="Your story">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="First in your family to go to college?" hint="(neither parent has a 4-year degree)">
+                  <YesNoSkip value={data.firstGen} onChange={(v) => set("firstGen", v)} />
+                </Field>
+                <Field label="Military family?" hint="(a parent served or serves)">
+                  <YesNoSkip value={data.militaryFamily} onChange={(v) => set("militaryFamily", v)} />
+                </Field>
+                <Field label="Citizenship" hint="(decides which aid forms apply)">
+                  <Select {...txt("citizenship")}>
+                    <option value="">Pick one</option>
+                    {CITIZENSHIPS.map((c) => (
+                      <option key={c} value={c}>{CITIZENSHIP_LABEL[c]}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="A disability, chronic illness or learning difference?" hint="(ADHD, dyslexia, diabetes, hearing loss…)">
+                  <YesNoSkip value={data.disability} onChange={(v) => set("disability", v)} />
+                </Field>
+                <Field label="Ever in foster care, or adopted from it?" hint="(opens dedicated aid)">
+                  <YesNoSkip value={data.fosterCare} onChange={(v) => set("fosterCare", v)} />
+                </Field>
+              </div>
+            </Group>
+
+            <Group title="What you're part of">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Scouting">
+                  <Select {...txt("scouting")}>
+                    <option value="">Pick one</option>
+                    <option value="none">No</option>
+                    <option>Eagle Scout</option>
+                    <option>Girl Scout Gold Award</option>
+                    <option>Other scouting</option>
+                  </Select>
+                </Field>
+                <Field label="Faith community" hint="(many churches give scholarships)"><Input {...txt("faith")} maxLength={200} /></Field>
+              </div>
+              <Field label="Anything else that might unlock money?" hint="(clubs, a parent's employer or union, 4-H, rodeo, a cause you've worked for…)">
+                <textarea {...txt("otherAffiliations")} rows={2} maxLength={1000} className={area} />
+              </Field>
+            </Group>
+
+            <Group title="Weird, but real" blurb="Every one of these has had a scholarship. We're not kidding.">
+              <Chips options={QUIRKS.map((q) => [q, QUIRK_LABEL[q]])} value={data.quirks ?? []} onChange={(v) => set("quirks", v as Data["quirks"])} />
+            </Group>
           </div>
         )}
       </div>
@@ -301,6 +349,62 @@ export function Wizard({ initial, stepsDone, firstName, aiOn }: { initial: Data;
         </Button>
         <span className="text-xs text-muted">Saves as you go. You can change anything later on your profile.</span>
       </div>
+    </div>
+  );
+}
+
+function Group({ title, blurb, children }: { title: string; blurb?: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="space-y-4">
+      <legend className="mb-1 font-display text-lg font-bold tracking-tight">{title}</legend>
+      {blurb && <p className="-mt-3 text-sm text-muted">{blurb}</p>}
+      {children}
+    </fieldset>
+  );
+}
+
+/** Pick-any chips. `exclusive` (e.g. "Prefer not to say") clears the others, and they clear it. */
+function Chips({ options, value, onChange, exclusive }: { options: [string, string][]; value: string[]; onChange: (v: string[]) => void; exclusive?: string }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([v, label]) => {
+        const on = value.includes(v);
+        const toggle = () => {
+          if (on) return onChange(value.filter((x) => x !== v));
+          if (v === exclusive) return onChange([v]);
+          onChange([...value.filter((x) => x !== exclusive), v]);
+        };
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={on}
+            onClick={toggle}
+            className={`rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-brand bg-brand text-brand-ink" : "border-line bg-surface hover:border-brand/60"}`}
+          >
+            {on ? "✓ " : ""}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function YesNoSkip({ value, onChange }: { value: "yes" | "no" | "skip" | undefined; onChange: (v: "yes" | "no" | "skip" | undefined) => void }) {
+  return (
+    <div className="flex gap-1.5">
+      {(["yes", "no", "skip"] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          onClick={() => onChange(value === v ? undefined : v)}
+          className={`rounded-full border px-3.5 py-1.5 text-sm transition ${value === v ? "border-brand bg-brand text-brand-ink" : "border-line bg-surface text-muted hover:text-ink"}`}
+        >
+          {v === "yes" ? "Yes" : v === "no" ? "No" : "Rather not say"}
+        </button>
+      ))}
     </div>
   );
 }
