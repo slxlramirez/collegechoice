@@ -12,6 +12,7 @@ import { researchBusy, scheduleEnrichment } from "@/lib/enrich";
 import { researchEnabled } from "@/lib/research";
 import { parseSchoolForm, STATUS_LABELS } from "@/lib/schools";
 import { matchAward } from "@/lib/awards";
+import { scheduleOutlookRefresh } from "@/lib/outlook-refresh";
 import { logChanges } from "@/lib/history";
 import { syncScholarshipFromTask } from "@/lib/scholarship-tracking";
 
@@ -202,6 +203,7 @@ export async function addAward(schoolId: string, _prev: AwardFormState, formData
     notes: notes.slice(0, 1000),
     addedById: me.id,
   });
+  scheduleOutlookRefresh(me.householdId, [schoolId], `Award added: ${name}, ${amount} dollars a year for ${years} yr (${kind})`);
   revalidatePath(`/schools/${schoolId}`);
   revalidatePath("/schools");
   return { status: "saved", message: "Added." };
@@ -218,6 +220,7 @@ export async function deleteAward(formData: FormData): Promise<void> {
   if (row) {
     const school = await db.query.schools.findFirst({ where: eq(schema.schools.id, row.schoolId) });
     await logChanges([{ householdId: me.householdId, schoolId: row.schoolId, schoolName: school?.name ?? "", entity: "award", entityId: row.id, summary: `Award removed: ${row.name}, $${row.annualAmount.toLocaleString("en-US")}/yr`, before: { name: row.name, kind: row.kind, annualAmount: row.annualAmount, years: row.years, notes: row.notes }, source: "manual", userId: me.id }]);
+    scheduleOutlookRefresh(me.householdId, [row.schoolId], `Award removed: ${row.name}, ${row.annualAmount} dollars a year`);
     revalidatePath(`/schools/${row.schoolId}`);
   }
   revalidatePath("/schools");

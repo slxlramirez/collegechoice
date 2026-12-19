@@ -152,6 +152,8 @@ The page has two parts, like the school list. **Going for** is a grid of the sch
 npx tsx scripts/recommendations-to-sql.ts <household-id> outlook.json | ssh do02 'cd / && sudo -u postgres psql -d collegechoice -v ON_ERROR_STOP=1'
 ```
 
+Between reviews, each school's entry keeps itself current (`src/lib/outlook-refresh.ts`): when an award is added, corrected or removed, the yearly cost changes, or a decision arrives (by email, paste or on the school page), Claude rewrites that one school's paragraph, merit note and next moves from what's on file and saves a new `recommendations` row. The "gap if nothing more comes" is computed from the cost and the awards, not written by the model. It needs `ANTHROPIC_API_KEY`; `OUTLOOK_AUTO=0` turns it off and `OUTLOOK_MODEL` picks the model (Claude Sonnet 5.5 by default). The summary, scholarship bets and watch-outs are still only rewritten in a review.
+
 Students can't open it until `OUTLOOK_OPEN_TO_STUDENTS` (`src/lib/outlook-access.ts`) is turned on. When it's on, the student's view has no summary and no need-based notes. It also drops any sentence or item that mentions family money: income, the budget, the 529, savings, taxes or hardship (`src/lib/outlook-privacy.ts`). The loading script lists those lines. While the outlook is open to students, the script refuses to load them unless you pass `--hide-from-student`. `RecommendationsSchema` tells the writer which fields the student reads.
 
 ### Loans and Payback

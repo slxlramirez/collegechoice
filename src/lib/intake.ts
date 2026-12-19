@@ -10,6 +10,7 @@ import { shortDate } from "./format";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
 import { matchAward } from "./awards";
 import { logChanges, type ChangeEntry } from "./history";
+import { scheduleOutlookRefresh } from "./outlook-refresh";
 import type { ChangeSource } from "@/db/enums";
 
 // Email intake. Two ways in:
@@ -693,6 +694,12 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   });
 
   if (created.length) scheduleEnrichment(created);
+  // Awards, cost or a decision changed at a school: its part of the aid outlook is rewritten to match.
+  const touched = new Map<string, string[]>();
+  for (const e of log) {
+    if (e.schoolId && (e.entity === "award" || e.entity === "profile" || /^Status /.test(e.summary))) touched.set(e.schoolId, [...(touched.get(e.schoolId) ?? []), e.summary]);
+  }
+  for (const [schoolId, what] of touched) scheduleOutlookRefresh(hid, [schoolId], what.join("; "));
   if (!opts.amend && item.source === "email") {
     await confirmIntake(item, { summary, applied, already: duplicates, undated });
   } else if (duplicates.length) {
