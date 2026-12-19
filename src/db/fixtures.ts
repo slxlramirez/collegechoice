@@ -4,6 +4,7 @@ import type { Role } from "@/db/schema";
 import type { FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import type { AppealCase, InterviewAnswer } from "@/lib/appeal-case-schema";
+import type { AppealLetter } from "@/lib/appeal-letter-schema";
 import type { AppealAnswers, FactProposal } from "@/lib/appeal-schema";
 import type { SchoolProfile } from "@/lib/research-schema";
 
@@ -215,9 +216,9 @@ export const FIXTURE_APPEAL_CASE: AppealCase = {
       statement: "Jordan's condition limits work to part-time: a return to full-time work in 2024 ended after four months on a doctor's advice.",
       strength: "moderate",
       proofs: [
-        { key: "physician_letter", mustSay: "The condition since 2016, the monthly infusion, the flares during full-time work in 2024, and the advice on how much Jordan can work." },
-        { key: "work_attempt", mustSay: "Jordan's 2024 W-2 and the January start and April end dates." },
-        { key: "tax_return", mustSay: "2023 through 2025, showing income rise in 2024 and fall back." },
+        { key: "physician_letter", mustSay: "The condition since 2016, the monthly infusion, the flares during full-time work in 2024, and the advice on how much Jordan can work.", need: "required" },
+        { key: "work_attempt", mustSay: "Jordan's 2024 W-2 and the January start and April end dates.", need: "required" },
+        { key: "tax_return", mustSay: "2023 through 2025, showing income rise in 2024 and fall back.", need: "required" },
       ],
     },
     {
@@ -226,9 +227,9 @@ export const FIXTURE_APPEAL_CASE: AppealCase = {
       statement: "The family reaches its health plan's out-of-pocket maximum every year: $9,400 in 2025, plus $5,200 in premiums.",
       strength: "strong",
       proofs: [
-        { key: "medical_costs", mustSay: "The out-of-pocket maximum met in 2023, 2024 and 2025." },
-        { key: "plan_summary", mustSay: "The plan's out-of-pocket maximum." },
-        { key: "premium_records", mustSay: "$5,200 in premiums for 2025, on its own line." },
+        { key: "medical_costs", mustSay: "The out-of-pocket maximum met in 2023, 2024 and 2025.", need: "required" },
+        { key: "plan_summary", mustSay: "The plan's out-of-pocket maximum.", need: "required" },
+        { key: "premium_records", mustSay: "$5,200 in premiums for 2025, on its own line.", need: "required" },
       ],
     },
     {
@@ -237,8 +238,8 @@ export const FIXTURE_APPEAL_CASE: AppealCase = {
       statement: "One full-time income carries the household, and the house was paid off so that it could.",
       strength: "moderate",
       proofs: [
-        { key: "property_record", mustSay: "The 2009 purchase." },
-        { key: "account_statements", mustSay: "Non-retirement savings, to back the reserve figure." },
+        { key: "property_record", mustSay: "The 2009 purchase.", need: "required" },
+        { key: "account_statements", mustSay: "Non-retirement savings, to back the reserve figure.", need: "optional" },
       ],
     },
   ],
@@ -254,6 +255,36 @@ export const FIXTURE_APPEAL_CASE: AppealCase = {
   ],
   leaveOut: ["Jordan's full infusion records. The physician's letter states the treatment in one line."],
   facts: [],
+};
+
+/** The letter drafted from that case. The two figures the case is still missing are left as gaps to fill in. */
+export const FIXTURE_APPEAL_LETTER: AppealLetter = {
+  subject: "Request for a professional judgment review: special circumstances",
+  opening:
+    "We are the parents of Sam Example, an applicant for the fall. We are writing to ask that you review our aid application using professional judgment, because our family lives on one full-time income for a medical reason that the forms have no place to show.",
+  body: [
+    "Jordan has had a chronic autoimmune condition since 2016 and receives a monthly infusion for it. In January 2024 Jordan returned to full-time work. The symptoms returned within weeks, and in April Jordan stopped on a physician's advice. That is why our 2024 income is higher than the years on either side of it: $118,000 in 2023, $141,000 in 2024 and $121,000 in 2025. Jordan now works part-time, at the pace the condition allows. The enclosed physician's letter describes the condition and how much work is advisable.",
+    "Pat is our only full-time earner and also keeps books for two small businesses on weekends. We bought our house in 2009 and paid it off early so that one income could carry the household. Our savings are what we would live on if that income stopped, because there is no second full-time salary to fall back on.",
+  ],
+  requests: [
+    {
+      key: "medical_expenses",
+      paragraph:
+        "We ask that you allow our recurring unreimbursed medical costs. We reach our health plan's out-of-pocket maximum every year. In 2025 we paid $9,400 out of pocket and $5,200 in premiums, $14,600 in all. The insurer's year-end statements, the plan summary and our premium records are enclosed.",
+    },
+    {
+      key: "home_equity",
+      paragraph:
+        "We ask that you exclude or cap the equity in our home. It is worth about [[the home's value]] and has no mortgage, which is what lets one income cover our housing. Borrowing against it would bring back the payment we removed, on an income that cannot be raised. The county property record is enclosed.",
+    },
+    {
+      key: "savings_reserve",
+      paragraph:
+        "We ask that you protect [[a reserve figure, such as two years of household costs]] of our non-retirement savings as a reserve. Because Jordan cannot work full-time, these savings stand in for the second salary a family would otherwise rely on if Pat's income were interrupted. Account statements are available on request.",
+    },
+  ],
+  closing: "Thank you for considering this. We would be glad to send anything else that would help, or to talk it through by phone.",
+  check: ["The home's value, once you have an estimate.", "The reserve figure and its basis.", "The January and April 2024 dates against Jordan's offer letter and W-2."],
 };
 
 function inDays(n: number): string {
@@ -384,6 +415,7 @@ export async function seedFixtures(): Promise<void> {
     .values({ householdId: FIXTURE_HOUSEHOLD.id, notes: FIXTURE_APPEAL_STORY, answers: FIXTURE_APPEAL_ANSWERS, interview: FIXTURE_APPEAL_INTERVIEW(), proposals: FIXTURE_APPEAL_PROPOSALS, proofStatus: { physician_letter: "requested" }, updatedById: "fixture-parent", updatedAt: daysAgo(3) })
     .onConflictDoNothing();
   await db.insert(schema.appealCases).values({ id: "fixture-case", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_APPEAL_CASE, source: "session", createdAt: daysAgo(2) }).onConflictDoNothing();
+  await db.insert(schema.appealLetters).values({ id: "fixture-letter", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_APPEAL_LETTER, source: "session", createdAt: daysAgo(1) }).onConflictDoNothing();
   await db
     .insert(schema.aidStatus)
     .values([

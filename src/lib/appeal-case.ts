@@ -70,6 +70,8 @@ export type ProofItem = {
   says: string; // what any copy has to show
   mustSay: string[]; // what this family's copy has to show, from the case
   slow: boolean;
+  required: boolean; // a claim doesn't stand without it; otherwise it only strengthens one
+  claimIds: string[];
   claims: string[]; // statements of the claims it proves
   files: { id: string; filename: string }[];
   state: "have" | "requested" | "not_needed" | "missing";
@@ -77,7 +79,8 @@ export type ProofItem = {
 
 /**
  * The proof checklist: one item per document the case's claims need, with the files already in the
- * packet for it and whether it's been asked for. Slow items (a physician's letter) come first.
+ * packet for it and whether it's been asked for. Required items come first, and among them the
+ * slow ones (a physician's letter).
  */
 export function proofChecklist(c: AppealCase, files: { id: string; filename: string; docType: string }[], marks: Record<string, ProofMark>): ProofItem[] {
   const items = new Map<string, ProofItem>();
@@ -87,7 +90,10 @@ export function proofChecklist(c: AppealCase, files: { id: string; filename: str
       if (!def) continue;
       const item =
         items.get(p.key) ??
-        ({ key: p.key, label: def.label, says: def.says, mustSay: [], slow: def.slow === true, claims: [], files: [], state: "missing" } satisfies ProofItem);
+        ({ key: p.key, label: def.label, says: def.says, mustSay: [], slow: def.slow === true, required: false, claimIds: [], claims: [], files: [], state: "missing" } satisfies ProofItem);
+      // cases written before proofs carried a need fall back to the catalog's usual answer
+      if (((p as { need?: string }).need ?? (def.optional ? "optional" : "required")) === "required") item.required = true;
+      if (!item.claimIds.includes(claim.id)) item.claimIds.push(claim.id);
       if (p.mustSay.trim() && !item.mustSay.includes(p.mustSay.trim())) item.mustSay.push(p.mustSay.trim());
       if (!item.claims.includes(claim.statement)) item.claims.push(claim.statement);
       items.set(p.key, item);
@@ -97,7 +103,7 @@ export function proofChecklist(c: AppealCase, files: { id: string; filename: str
     item.files = files.filter((f) => f.docType === item.key).map((f) => ({ id: f.id, filename: f.filename }));
     item.state = item.files.length ? "have" : (marks[item.key] ?? "missing");
   }
-  return [...items.values()].sort((a, b) => Number(b.slow) - Number(a.slow));
+  return [...items.values()].sort((a, b) => Number(b.required) - Number(a.required) || Number(b.slow) - Number(a.slow));
 }
 
 export type SchoolFit = {
@@ -107,6 +113,8 @@ export type SchoolFit = {
   css: boolean;
   forms: string[];
   aidUrl: string | null;
+  studentId: string;
+  sentOn: string | null;
   requests: { key: string; label: string; fit: FormFit; figure: string }[];
   questions: { key: string; question: string; answer: string }[]; // to put to the aid office, with what it said
   stage: "forms" | "offer" | "ready" | "sent" | "decided";
@@ -146,7 +154,9 @@ export async function schoolFits(householdId: string, c: AppealCase | null): Pro
         status: s.status,
         css,
         forms,
-        aidUrl: s.profile?.financialAid.aidUrl ?? null,
+          aidUrl: s.profile?.financialAid.aidUrl ?? null,
+        studentId: st?.studentId ?? "",
+        sentOn: st?.appealSentOn ?? null,
         requests,
         questions: asked.map((q) => ({ ...q, answer: st?.officeAnswers[q.key] ?? "" })),
         stage,
@@ -201,5 +211,6 @@ export async function caseProgress(householdId: string) {
     openQuestions: open + (c?.conflicts.length ?? 0) + appeal.proposals.filter((p) => p.status === "proposed").length,
     proofsDone: proofs.filter((p) => p.state === "have" || p.state === "not_needed").length,
     proofsTotal: proofs.length,
+    requiredOpen: proofs.filter((p) => p.required && p.state !== "have" && p.state !== "not_needed").length,
   };
 }

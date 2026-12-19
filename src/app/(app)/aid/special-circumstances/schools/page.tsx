@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { getAppeal } from "@/lib/appeal";
 import { appealAutoEnabled } from "@/lib/appeal-ai";
-import { getCase, schoolFits, type SchoolFit } from "@/lib/appeal-case";
+import { getCase, type SchoolFit } from "@/lib/appeal-case";
+import { schoolPackets } from "@/lib/appeal-letter";
 import type { FormFit } from "@/lib/aid-catalog";
 import type { Likelihood } from "@/lib/appeal-schema";
 import { loadSchoolBadges } from "@/lib/school-data";
@@ -11,12 +12,12 @@ import { SectionTitle } from "@/components/brand";
 import { SchoolMark } from "../../../schools/tabs";
 import { saveSchoolAid } from "../actions";
 import { RequestButton } from "../forms";
-import { Dots, Kicker, NoCaseYet, when } from "../shared";
+import { BASE, Dots, Kicker, NoCaseYet, when } from "../shared";
 
 const STAGE: Record<SchoolFit["stage"], { label: string; note: string; cls: string }> = {
   forms: { label: "Forms first", note: "The aid forms aren't in yet. A school can't reconsider a need calculation it hasn't made.", cls: "bg-danger-soft text-danger" },
   offer: { label: "Waiting on the offer", note: "Forms are in. Ask the office whether it reviews special circumstances before the first offer.", cls: "bg-accent-soft text-accent" },
-  ready: { label: "Ready to send", note: "The school has calculated need. Send once the proof is settled, and before any deposit.", cls: "bg-good-soft text-good" },
+  ready: { label: "Time to send", note: "The school has calculated need. Send once the packet below is complete, and before any deposit.", cls: "bg-good-soft text-good" },
   sent: { label: "Sent", note: "Follow up 10 business days after sending.", cls: "bg-brand-soft text-ink" },
   decided: { label: "Decided", note: "Record the new aid on the school's page. Ask again next year: adjustments rarely carry over.", cls: "bg-paper text-muted border border-line" },
 };
@@ -27,12 +28,18 @@ const FIT: Record<FormFit, { label: string; cls: string }> = {
 };
 const LIKELY: Record<Likelihood, string> = { strong: "Most likely to help", possible: "Worth asking", unlikely: "Less likely" };
 
-// Step 5: how the case lands at each school, what to ask its aid office first, and where it stands.
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); // YYYY-MM-DD
+const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const pill = "rounded-lg px-3.5 py-2 text-sm font-semibold";
+
+// Step 6: each school's packet (the letter, the snapshot and the proof its requests rest on), what
+// to ask its aid office first, and where it stands.
 export default async function SchoolsStepPage() {
   const me = await requireParent();
   const [appeal, row, badges] = await Promise.all([getAppeal(me.householdId), getCase(me.householdId), loadSchoolBadges(me.householdId)]);
   if (!row) return <NoCaseYet requested={appeal.caseRequestedAt} />;
-  const fits = await schoolFits(me.householdId, row.data);
+  const packets = await schoolPackets(me.householdId);
+  const fits = packets.map((p) => p.school);
   const plan = appeal.plan?.data;
   const planFor = (name: string) => plan?.schools.find((s) => s.school.toLowerCase() === name.toLowerCase());
   const auto = appealAutoEnabled();
@@ -41,7 +48,8 @@ export default async function SchoolsStepPage() {
     <div className="space-y-8">
       <p className="max-w-2xl text-sm text-muted">
         The same story goes to every school. The requests differ: schools that use the CSS Profile count your home and savings, so only they
-        can act on those. Ask each office its questions before you send, and write down what it says.
+        can act on those. Each packet below is one PDF: your letter with that school&apos;s requests, a one-page snapshot of the figures, then
+        the proof. Ask each office its questions before you send, and write down what it says.
       </p>
 
       {fits.length === 0 && (
@@ -51,8 +59,10 @@ export default async function SchoolsStepPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {fits.map((s) => {
+        {packets.map((pk) => {
+          const s = pk.school;
           const badge = badges.get(s.id);
+          const complete = pk.problems.length === 0;
           const st = STAGE[s.stage];
           const p = planFor(s.name);
           return (
@@ -104,8 +114,95 @@ export default async function SchoolsStepPage() {
                 </div>
               )}
 
+              <div className="space-y-3 border-t border-line pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <Kicker>The packet</Kicker>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${complete ? "bg-good-soft text-good" : "bg-accent-soft text-accent"}`}>
+                    {complete ? "Complete" : `${pk.problems.length} to settle`}
+                  </span>
+                </div>
+                <ol className="space-y-1.5 text-sm">
+                  <li className="flex items-start justify-between gap-3">
+                    <span>Your letter{pk.letter ? `, with ${s.requests.filter((r) => r.fit !== "no").length} of ${s.requests.length} requests` : ""}</span>
+                    <span className={`shrink-0 text-xs font-semibold ${pk.letter ? "text-good" : "text-danger"}`}>{pk.letter ? "In" : "Not drafted"}</span>
+                  </li>
+                  {(pk.snapshot.income.length > 0 || pk.snapshot.requests.length > 0) && (
+                    <li className="flex items-start justify-between gap-3">
+                      <span>Financial snapshot</span>
+                      <span className="shrink-0 text-xs font-semibold text-good">In</span>
+                    </li>
+                  )}
+                  {pk.enclosures.map((e) => (
+                    <li key={e.key} className="flex items-start justify-between gap-3">
+                      <span className={e.files.length ? "" : "text-muted"}>
+                        {e.label}
+                        {!e.required && <span className="text-xs text-muted"> · optional</span>}
+                      </span>
+                      <span className={`shrink-0 text-xs font-semibold ${e.files.length ? "text-good" : e.required ? "text-danger" : "text-muted"}`}>
+                        {e.files.length ? (e.files.length > 1 ? `${e.files.length} files` : "In") : e.state === "requested" ? "Requested" : e.required ? "To get" : "Not added"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {(pk.problems.length > 0 || pk.notes.length > 0) && (
+                  <ul className="space-y-1 rounded-xl bg-paper p-3 text-sm">
+                    {pk.problems.map((x) => (
+                      <li key={x}>
+                        <span className="font-semibold text-accent">Before sending: </span>
+                        {x}
+                      </li>
+                    ))}
+                    {pk.notes.map((x) => (
+                      <li key={x} className="text-muted">
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {pk.letter ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a href={`${BASE}/packet/${s.id}`} className={`${pill} ${complete ? "bg-brand text-brand-ink hover:opacity-90" : "border border-line bg-surface hover:bg-paper"}`}>
+                      {complete ? "Download the packet (PDF)" : "Download a draft (PDF)"}
+                    </a>
+                    <a href={`${BASE}/packet/${s.id}?only=letter`} className={`${pill} border border-line bg-surface hover:bg-paper`}>
+                      Letter only
+                    </a>
+                  </div>
+                ) : (
+                  <Link href={`${BASE}/letter`} className="inline-block text-sm font-semibold text-brand hover:underline">
+                    Draft the letter →
+                  </Link>
+                )}
+                <p className="text-xs text-muted">
+                  Read it through, sign the letter, and send it the way this office asks (its portal, form or email). Nothing is sent from here.
+                </p>
+                {s.stage === "sent" || s.stage === "decided" ? (
+                  <p className="text-sm">
+                    <span className="font-semibold text-good">Sent{s.sentOn ? ` ${shortDate(s.sentOn)}` : ""}.</span>{" "}
+                    <Link href="/aid" className="font-medium text-brand hover:underline">
+                      Record the answer on Financial aid →
+                    </Link>
+                  </p>
+                ) : (
+                  pk.letter && (
+                    <form action={saveSchoolAid}>
+                      <input type="hidden" name="schoolId" value={s.id} />
+                      <input type="hidden" name="appealStatus" value="sent" />
+                      <input type="hidden" name="appealSentOn" value={today()} />
+                      <button type="submit" className="text-sm font-semibold text-brand hover:underline">
+                        I sent it today ✓
+                      </button>
+                    </form>
+                  )
+                )}
+              </div>
+
               <form action={saveSchoolAid} className="space-y-3 border-t border-line pt-3">
                 <input type="hidden" name="schoolId" value={s.id} />
+                <label className="block text-sm">
+                  <span className="mb-1 block">Student&apos;s ID at this school</span>
+                  <Input name="studentId" defaultValue={s.studentId} maxLength={40} placeholder="From the applicant portal" className="!py-2 text-sm" />
+                </label>
                 <Kicker>Ask the aid office first</Kicker>
                 {s.questions.map((q) => (
                   <label key={q.key} className="block text-sm">
@@ -115,7 +212,7 @@ export default async function SchoolsStepPage() {
                 ))}
                 <div className="flex items-center justify-between gap-3">
                   <Button type="submit" variant="secondary">
-                    Save what they said
+                    Save
                   </Button>
                   {s.aidUrl && (
                     <a href={s.aidUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand hover:underline">
@@ -168,9 +265,6 @@ export default async function SchoolsStepPage() {
         </Card>
       )}
 
-      <Card className="border-brand/30 bg-brand-soft/40 text-sm">
-        <strong>Coming next:</strong> the letter, a one-page financial snapshot and a packet per school, built from this case.
-      </Card>
     </div>
   );
 }

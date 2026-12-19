@@ -40,7 +40,7 @@ export default async function TellPage() {
               ask about anything that&apos;s missing.
             </p>
           </div>
-          <StoryForm initial={appeal.notes} />
+          <StoryForm initial={appeal.notes} hasCase={Boolean(row) || Boolean(appeal.caseRequestedAt)} auto={auto} />
         </Card>
 
         <div className="space-y-6">
@@ -133,7 +133,7 @@ export default async function TellPage() {
         {progress.told ? <BuildCaseButton auto={auto} label={row ? "Build it again" : "Build my case"} /> : <p className="text-sm text-muted">Save your story or add a file first.</p>}
       </Card>
 
-      {row && <NextStep href={`${BASE}/interview`}>Next: the interview →</NextStep>}
+      {(row || appeal.caseRequestedAt) && <NextStep href={`${BASE}/interview`}>Next: the interview →</NextStep>}
     </div>
   );
 }

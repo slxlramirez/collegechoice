@@ -18,6 +18,9 @@ export const VERDICT_LABEL: Record<Verdict, string> = { lead: "Lead with it", ke
 export const STRENGTHS = ["strong", "moderate", "weak"] as const;
 export type Strength = (typeof STRENGTHS)[number];
 
+export const PROOF_NEEDS = ["required", "optional"] as const;
+export type ProofNeed = (typeof PROOF_NEEDS)[number];
+
 export const DECIDES = ["letter", "request", "proof"] as const;
 
 export const AppealCaseSchema = z.object({
@@ -44,6 +47,7 @@ export const AppealCaseSchema = z.object({
             z.object({
               key: z.enum(PROOF_KEYS),
               mustSay: z.string().describe("What this family's copy has to show, e.g. 'the 2023 symptoms during full-time work'"),
+              need: z.enum(PROOF_NEEDS).describe("required: the claim doesn't stand without it; optional: it strengthens the claim, or is only sent if the office asks"),
             }),
           )
           .describe("Documents that prove this claim, most important first"),

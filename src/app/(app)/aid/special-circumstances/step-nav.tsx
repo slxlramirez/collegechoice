@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 
 export type Step = { href: string; label: string; note: string; done: boolean };
 
-/** The five steps across the top of Special circumstances, each with where it stands. */
+/** The steps across the top of Special circumstances, each with where it stands. */
 export function StepNav({ steps }: { steps: Step[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Steps" className="grid gap-2 sm:grid-cols-5">
+    <nav aria-label="Steps" className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
       {steps.map((s, i) => {
         const active = pathname.startsWith(s.href);
         return (

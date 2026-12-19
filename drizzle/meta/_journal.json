@@ -162,6 +162,13 @@
       "when": 1797452841890,
       "tag": "0022_first_login",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797690292148,
+      "tag": "0023_appeal_letter",
+      "breakpoints": true
     }
   ]
 }

@@ -86,7 +86,7 @@ export async function saveAidStatus(
   householdId: string,
   userId: string,
   schoolId: string,
-  input: { fafsaFiledOn?: unknown; cssFiledOn?: unknown; needOfferOn?: unknown; appealStatus?: unknown; appealSentOn?: unknown; officeAnswers?: Record<string, string> },
+  input: { fafsaFiledOn?: unknown; cssFiledOn?: unknown; needOfferOn?: unknown; appealStatus?: unknown; appealSentOn?: unknown; studentId?: unknown; officeAnswers?: Record<string, string> },
 ): Promise<boolean> {
   const db = await getDb();
   const school = await db.query.schools.findFirst({ where: and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, householdId)) });
@@ -98,6 +98,7 @@ export async function saveAidStatus(
     if (v !== undefined) set[k] = v;
   }
   if ((APPEAL_STATUSES as readonly unknown[]).includes(input.appealStatus)) set.appealStatus = input.appealStatus as AppealStatus;
+  if (typeof input.studentId === "string") set.studentId = input.studentId.trim().slice(0, 40);
   if (input.officeAnswers) {
     const merged = { ...(existing?.officeAnswers ?? {}) };
     for (const [k, v] of Object.entries(input.officeAnswers)) {

@@ -9,6 +9,8 @@
 #   ./deploy/appeal.sh apply <household-id> <plan.json>  store the plan (AppealPlanSchema, src/lib/appeal-schema.ts)
 #   ./deploy/appeal.sh case-pending                    families waiting for their case: story, answers, files, colleges, the catalog (JSON)
 #   ./deploy/appeal.sh case-apply <household-id> <case.json>  store the case (AppealCaseSchema, src/lib/appeal-case-schema.ts)
+#   ./deploy/appeal.sh letter-pending                  families waiting for their letter: the case, the story behind it, who is writing (JSON)
+#   ./deploy/appeal.sh letter-apply <household-id> <letter.json>  store the letter (AppealLetterSchema, src/lib/appeal-letter-schema.ts)
 set -euo pipefail
 HOST=do02
 remote() { # remote <curl args...>: curl the app on the server with the internal token
@@ -36,5 +38,13 @@ case "${1:-}" in
     python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$file" |
       remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/appeal/case/$hh"
     echo ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  letter-pending)
+    remote "http://127.0.0.1:8097/api/internal/appeal/letter" ;;
+  letter-apply)
+    hh=${2:?household id}; file=${3:?letter json}
+    [[ "$hh" =~ ^[A-Za-z0-9-]{1,64}$ ]] || { echo "bad household id" >&2; exit 1; }
+    python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$file" |
+      remote "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8097/api/internal/appeal/letter/$hh"
+    echo ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

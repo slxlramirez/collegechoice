@@ -18,6 +18,7 @@ import type { IntakeActions } from "@/lib/intake-schema";
 import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/profile-schema";
 import type { AppealAnswers, AppealPlan, FactProposal } from "@/lib/appeal-schema";
 import type { AppealCase, InterviewAnswer, ProofMark } from "@/lib/appeal-case-schema";
+import type { AppealLetter, Sender } from "@/lib/appeal-letter-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
@@ -428,6 +429,8 @@ export const appealPackets = pgTable("appeal_packets", {
   interview: jsonb("interview").$type<InterviewAnswer[]>().notNull().default([]), // answers to the case's questions
   proofStatus: jsonb("proof_status").$type<Record<string, ProofMark>>().notNull().default({}), // checklist items settled without a file
   caseRequestedAt: timestamp("case_requested_at", { withTimezone: true }), // a parent asked for the case to be (re)built
+  letterRequestedAt: timestamp("letter_requested_at", { withTimezone: true }), // a parent asked for the letter to be (re)drafted
+  sender: jsonb("sender").$type<Sender>().notNull().default({}), // who signs the letter and how the office reaches them
   updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -481,6 +484,24 @@ export const appealCases = pgTable(
   (t) => [index("appeal_cases_household_idx").on(t.householdId, t.createdAt)],
 );
 
+// The letter drafted from the case (src/lib/appeal-letter-schema.ts): one shared body plus a
+// paragraph per request, so each school gets only the requests its forms can act on. A new row per
+// draft; the latest wins, and a parent's edits change that row. Parents only.
+export const appealLetters = pgTable(
+  "appeal_letters",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    data: jsonb("data").$type<AppealLetter>().notNull(),
+    source: text("source", { enum: ["session", "ai"] }).notNull(),
+    editedAt: timestamp("edited_at", { withTimezone: true }), // a parent changed the wording
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appeal_letters_household_idx").on(t.householdId, t.createdAt)],
+);
+
 // Where each school's financial aid stands (/aid): which forms are in, whether a need-based offer
 // has come, where the special-circumstances request is, and what the aid office said when asked.
 // Parents only; not in the change log.
@@ -496,6 +517,7 @@ export const aidStatus = pgTable("aid_status", {
   needOfferOn: date("need_offer_on", { mode: "string" }), // the school has calculated need: only then is there something to appeal
   appealStatus: text("appeal_status", { enum: ["not_started", "sent", "decided"] }).notNull().default("not_started"),
   appealSentOn: date("appeal_sent_on", { mode: "string" }),
+  studentId: text("student_id").notNull().default(""), // the school's ID for the student, for the letter's reference line
   officeAnswers: jsonb("office_answers").$type<Record<string, string>>().notNull().default({}), // what the aid office said, by question key
   updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

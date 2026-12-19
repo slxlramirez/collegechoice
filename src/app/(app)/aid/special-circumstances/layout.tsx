@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { caseProgress, schoolFits } from "@/lib/appeal-case";
 import { caseAutoEnabled } from "@/lib/appeal-case-ai";
+import { letterProgress } from "@/lib/appeal-letter";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 import { StepNav, type Step } from "./step-nav";
@@ -13,8 +14,9 @@ const BASE = "/aid/special-circumstances";
 // Parents only: the packet is about the family's health and income. Every step shares this frame.
 export default async function SpecialCircumstancesLayout({ children }: LayoutProps<"/aid/special-circumstances">) {
   const me = await requireParent();
-  const [p, schools] = await Promise.all([caseProgress(me.householdId), schoolFits(me.householdId, null)]);
-  const ready = schools.filter((s) => s.stage === "ready" || s.stage === "sent" || s.stage === "decided").length;
+  const [p, schools, letter] = await Promise.all([caseProgress(me.householdId), schoolFits(me.householdId, null), letterProgress(me.householdId)]);
+  const sent = schools.filter((s) => s.stage === "sent" || s.stage === "decided").length;
+  const letterOpen = letter.gaps.length + letter.senderMissing.length;
   const steps: Step[] = [
     { href: `${BASE}/tell`, label: "Tell it", note: p.told ? "Saved" : "Start here", done: p.told },
     {
@@ -24,8 +26,29 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
       done: p.hasCase && p.openQuestions === 0,
     },
     { href: `${BASE}/case`, label: "The case", note: !p.hasCase ? (p.requested ? "Requested" : "Not built yet") : p.stale ? "Out of date" : "Ready", done: p.hasCase && !p.stale },
-    { href: `${BASE}/proof`, label: "Proof", note: p.proofsTotal ? `${p.proofsDone} of ${p.proofsTotal}` : "After your case", done: p.proofsTotal > 0 && p.proofsDone === p.proofsTotal },
-    { href: `${BASE}/schools`, label: "Schools", note: schools.length ? `${ready} of ${schools.length} ready` : "No schools yet", done: schools.length > 0 && ready === schools.length },
+    {
+      href: `${BASE}/letter`,
+      label: "The letter",
+      note: !p.hasCase
+        ? "After your case"
+        : !letter.hasLetter
+          ? letter.requested
+            ? "Requested"
+            : "Not drafted yet"
+          : letter.mismatch
+            ? "Out of date"
+            : letterOpen
+              ? `${letterOpen} to fill in`
+              : "Ready",
+      done: letter.hasLetter && !letter.mismatch && letterOpen === 0,
+    },
+    {
+      href: `${BASE}/proof`,
+      label: "Proof",
+      note: !p.proofsTotal ? "After your case" : p.requiredOpen ? `${p.requiredOpen} required to get` : `${p.proofsDone} of ${p.proofsTotal} settled`,
+      done: p.proofsTotal > 0 && p.requiredOpen === 0,
+    },
+    { href: `${BASE}/schools`, label: "Send", note: schools.length ? `${sent} of ${schools.length} sent` : "No schools yet", done: schools.length > 0 && sent === schools.length },
   ];
   return (
     <div className="space-y-6">
@@ -35,8 +58,8 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
         lede={
           <>
             When an illness, a job change or caregiving limits what your family earns, a college&apos;s aid office can use{" "}
-            <em>professional judgment</em> to reconsider. Tell the whole story here. The steps turn it into claims, the adjustments to ask
-            for, and the documents that prove each one.
+            <em>professional judgment</em> to reconsider. Tell the whole story here. The steps find its strongest angle, write the letter, list the
+            documents that prove it, and put together a packet for each school.
           </>
         }
         aside={

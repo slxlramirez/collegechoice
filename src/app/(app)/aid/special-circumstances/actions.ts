@@ -3,12 +3,16 @@
 import crypto from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
 import { requireParent } from "@/lib/auth";
 import { APPEAL_TYPES, MAX_APPEAL_FILES, MAX_APPEAL_FILE_BYTES, decideProposal, isDocType } from "@/lib/appeal";
 import { analyzeAppeal, appealAutoEnabled } from "@/lib/appeal-ai";
-import { saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
+import { getCase, saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
 import { analyzeCase, caseAutoEnabled } from "@/lib/appeal-case-ai";
+import { editLetter, saveSender } from "@/lib/appeal-letter";
+import { draftLetter } from "@/lib/appeal-letter-ai";
+import { REQUEST_KEYS } from "@/lib/aid-catalog";
 import { saveAidStatus } from "@/lib/aid-status";
 
 // Parents only, every action. Nothing here is written to the change log (the timeline is shared).
@@ -79,12 +83,27 @@ export async function decideFact(formData: FormData): Promise<void> {
   refresh();
 }
 
+/**
+ * Saves the story. "Save and continue" (intent = continue) then goes on to the interview, building
+ * the case on the way when there isn't one yet: right away through the API, else queued for a review.
+ */
 export async function saveAppealNotes(_prev: AppealState, formData: FormData): Promise<AppealState> {
   const me = await requireParent();
   const notes = String(formData.get("notes") ?? "").trim().slice(0, 20000);
-  await touch(me.householdId, me.id, { notes });
+  const db = await getDb();
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
+  // saving the same words again isn't a change, so it mustn't make the case look out of date
+  if (notes !== (packet?.notes ?? "")) await touch(me.householdId, me.id, { notes });
   refresh();
-  return { status: "saved", message: "Saved." };
+  const hasCase = Boolean(await getCase(me.householdId)) || Boolean(packet?.caseRequestedAt);
+  if (formData.get("intent") !== "continue") {
+    return { status: "saved", message: hasCase ? "Saved." : "Saved. Build your case to go on to the interview." };
+  }
+  if (!hasCase) {
+    const built = await buildCase(me);
+    if (built.status === "error") return built;
+  }
+  redirect(`${PATH}/interview`);
 }
 
 /** Asks for a (new) read of the packet: right away through the API when it's switched on, else in the next review. */
@@ -117,7 +136,10 @@ export async function requestAppealAnalysis(): Promise<AppealState> {
 
 /** Builds (or rebuilds) the case: right away through the API when it's switched on, else in the next review. */
 export async function requestCase(): Promise<AppealState> {
-  const me = await requireParent();
+  return buildCase(await requireParent());
+}
+
+async function buildCase(me: { id: string; householdId: string }): Promise<AppealState> {
   const db = await getDb();
   const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(eq(schema.appealFiles.householdId, me.householdId));
   const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
@@ -165,7 +187,7 @@ export async function markProof(formData: FormData): Promise<void> {
 
 /**
  * Where one school's aid stands (form: schoolId plus any of fafsaFiledOn, cssFiledOn, needOfferOn,
- * appealStatus, appealSentOn, and office:<key> fields for what the aid office said). Only the
+ * appealStatus, appealSentOn, studentId, and office:<key> fields for what the aid office said). Only the
  * fields in the form change.
  */
 export async function saveSchoolAid(formData: FormData): Promise<void> {
@@ -179,7 +201,51 @@ export async function saveSchoolAid(formData: FormData): Promise<void> {
     needOfferOn: field("needOfferOn"),
     appealStatus: field("appealStatus"),
     appealSentOn: field("appealSentOn"),
+    studentId: field("studentId"),
     officeAnswers: Object.keys(office).length ? office : undefined,
   });
   refresh();
+}
+
+/** Drafts (or redrafts) the letter from the case: right away through the API when it's switched on, else in the next review. */
+export async function requestLetter(): Promise<AppealState> {
+  const me = await requireParent();
+  if (!(await getCase(me.householdId))) return { status: "error", message: "Build your case first. The letter is written from it." };
+  const db = await getDb();
+  const queue = () => db.update(schema.appealPackets).set({ letterRequestedAt: new Date() }).where(eq(schema.appealPackets.householdId, me.householdId));
+  if (caseAutoEnabled()) {
+    try {
+      await draftLetter(me.householdId, me.id);
+    } catch (err) {
+      await queue(); // so the request isn't lost
+      refresh();
+      return { status: "error", message: err instanceof Error ? err.message : "Couldn't draft it right now; it's queued for a review." };
+    }
+    refresh();
+    return { status: "saved", message: "Done. Read it through below." };
+  }
+  await queue();
+  refresh();
+  return { status: "saved", message: "Requested. Your letter is drafted in a review and shows up here." };
+}
+
+/** A parent's own wording (form: subject, opening, body, closing, request:<key>). */
+export async function saveLetterText(_prev: AppealState, formData: FormData): Promise<AppealState> {
+  const me = await requireParent();
+  const text = (k: string) => String(formData.get(k) ?? "");
+  const requests: Record<string, string> = {};
+  for (const k of REQUEST_KEYS) if (formData.has(`request:${k}`)) requests[k] = text(`request:${k}`);
+  const res = await editLetter(me.householdId, { subject: text("subject"), opening: text("opening"), body: text("body"), closing: text("closing"), requests });
+  if (!res.ok) return { status: "error", message: res.error };
+  refresh();
+  return { status: "saved", message: "Saved. Every school's packet now uses this wording." };
+}
+
+/** Who signs the letter (form: signers, student, address, phone, email). */
+export async function saveSenderDetails(_prev: AppealState, formData: FormData): Promise<AppealState> {
+  const me = await requireParent();
+  const res = await saveSender(me.householdId, me.id, Object.fromEntries(["signers", "student", "address", "phone", "email"].map((k) => [k, String(formData.get(k) ?? "")])));
+  if (!res.ok) return { status: "error", message: res.error };
+  refresh();
+  return { status: "saved", message: "Saved." };
 }

@@ -47,6 +47,7 @@ export async function getAppeal(householdId: string) {
     interview: packet?.interview ?? [],
     proofStatus: packet?.proofStatus ?? {},
     caseRequestedAt: packet?.caseRequestedAt ?? null,
+    letterRequestedAt: packet?.letterRequestedAt ?? null,
     updatedAt: packet?.updatedAt ?? null,
     files,
     plan: plan ?? null,

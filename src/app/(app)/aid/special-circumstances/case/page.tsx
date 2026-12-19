@@ -70,7 +70,10 @@ export default async function CasePage() {
                   {asks.length ? `Supports: ${asks.map((r) => requestDef(r.key)?.label ?? r.key).join("; ")}.` : "Context for the letter. It supports no request on its own."}
                 </p>
                 <p className="text-sm text-muted">
-                  Proof: {x.proofs.length} document{x.proofs.length === 1 ? "" : "s"} on the checklist.
+                  Proof: {x.proofs.length} document{x.proofs.length === 1 ? "" : "s"} on the checklist{(() => {
+                    const req = x.proofs.filter((pr) => (pr as { need?: string }).need === "required").length;
+                    return req ? `, ${req} required` : "";
+                  })()}.
                 </p>
               </Card>
             );
@@ -139,7 +142,7 @@ export default async function CasePage() {
       </Card>
 
       <p className="text-xs text-muted">This is guidance, not a promise: each school decides. Send only what is true as written.</p>
-      <NextStep href={`${BASE}/proof`}>Next: the proof →</NextStep>
+      <NextStep href={`${BASE}/letter`}>Next: the letter →</NextStep>
     </div>
   );
 }
