@@ -49,7 +49,7 @@ export default async function LetterPage() {
             <p className="font-display text-xl font-bold">{waiting ? "Your letter is being written" : "Turn your case into the letter"}</p>
             <p className="mt-1 text-sm text-muted">
               {waiting
-                ? `Requested ${when(progress.requested!)}. It's drafted in a review, and this page fills in when it's done.`
+                ? `Requested ${when(progress.requested!)}. It's drafted in a review, not on the spot. We'll email you when it's ready to read.`
                 : "The letter leads with your strongest evidence, states each figure once, and asks for each adjustment in its own paragraph. It leaves out what your case marked to cut. You edit every word before anything goes out."}
             </p>
           </div>

@@ -33,7 +33,7 @@ export function NoCaseYet({ requested }: { requested: Date | null }) {
       <p className="font-display text-xl font-bold">{requested ? "Your case is being built" : "This step needs your case"}</p>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted">
         {requested
-          ? `Requested ${when(requested)}. It's written in a review, and this page fills in when it's done.`
+          ? `Requested ${when(requested)}. It's written in a review, not on the spot. We'll email you when it's ready.`
           : "Tell your story first, then build your case. Everything here is drawn from it."}
       </p>
       {!requested && (

@@ -406,3 +406,81 @@ export function intakeDoneEmail(o: {
     ...(o.messageId ? { inReplyTo: o.messageId, references: o.messageId } : {}),
   };
 }
+
+/** Special circumstances: what a request that waits for a review is for (src/lib/appeal-notices.ts). */
+export type AppealKind = "case" | "letter" | "plan";
+
+const APPEAL_COPY: Record<AppealKind, { queuedSubject: string; queuedHeading: string; queued: string; readySubject: string; readyHeading: string; ready: string; cta: string }> = {
+  case: {
+    queuedSubject: "We have your story. Your case is being built",
+    queuedHeading: "Your case is being built",
+    queued: "We have your story and everything you added to it. Your case is being written from it now, by a person in a review, not on the spot.",
+    readySubject: "Your case is ready",
+    readyHeading: "Your case is ready",
+    ready: "Your case is built. It starts with a few questions for you: the answers make it stronger. After that come the case itself, the letter and the documents to gather.",
+    cta: "Open your case",
+  },
+  letter: {
+    queuedSubject: "Your letter is being written",
+    queuedHeading: "Your letter is being written",
+    queued: "Your letter is being drafted from your case now, by a person in a review, not on the spot.",
+    readySubject: "Your letter is ready to read",
+    readyHeading: "Your letter is ready",
+    ready: "The draft of your letter is in. Read it through and change any word you like: nothing goes to a school until you send it yourself.",
+    cta: "Read your letter",
+  },
+  plan: {
+    queuedSubject: "Your packet is being read against your schools",
+    queuedHeading: "Your packet is being read",
+    queued: "Your packet is being read against each of your schools now, by a person in a review, not on the spot.",
+    readySubject: "Your school-by-school read is ready",
+    readyHeading: "Your read is ready",
+    ready: "Your packet has been read against each of your schools. See where it stands at each one.",
+    cta: "See your schools",
+  },
+};
+
+const APPEAL_PRIVATE = "For your privacy this email leaves out everything you told us. It's all on the page, which only parents can open.";
+
+/** "We have it": to the parent who asked, as soon as a request goes into the queue. */
+export function appealQueuedEmail(to: string, name: string, kind: AppealKind, link: string): Mail {
+  const c = APPEAL_COPY[kind];
+  const hi = name ? `Hi ${name}. ` : "";
+  const next = "You don't need to do anything. We'll email you here as soon as it's ready.";
+  return {
+    to,
+    subject: `Keep Your Kidneys: ${c.queuedSubject[0].toLowerCase()}${c.queuedSubject.slice(1)}`,
+    text: `${hi}${c.queued}\n\n${next}\n\nWhere it stands: ${link}\n\n${APPEAL_PRIVATE} Replies to this email aren't read.`,
+    html: layoutBlocks(
+      c.queuedHeading,
+      `<p style="margin:0 0 12px;line-height:1.5">${escapeHtml(hi + c.queued)}</p><p style="margin:0 0 24px;line-height:1.5">${escapeHtml(next)}</p>`,
+      link,
+      "See where it stands",
+      `${APPEAL_PRIVATE} Replies to this email aren't read.`,
+    ),
+  };
+}
+
+/** "It's ready": to the family's parents once the review has stored the result. */
+export function appealReadyEmail(to: string, name: string, kind: AppealKind, link: string): Mail {
+  const c = APPEAL_COPY[kind];
+  const hi = name ? `Hi ${name}. ` : "";
+  return {
+    to,
+    subject: `Keep Your Kidneys: ${c.readySubject[0].toLowerCase()}${c.readySubject.slice(1)}`,
+    text: `${hi}${c.ready}\n\n${c.cta}: ${link}\n\n${APPEAL_PRIVATE} Replies to this email aren't read.`,
+    html: layout(c.readyHeading, escapeHtml(hi + c.ready), link, c.cta, `${APPEAL_PRIVATE} Replies to this email aren't read.`),
+  };
+}
+
+/** To whoever does the reviews (OPS_EMAIL): a family is waiting. The household id only, nothing about them. */
+export function appealOpsEmail(to: string, kind: AppealKind, householdId: string, command: string): Mail {
+  const what = kind === "plan" ? "school-by-school read" : kind;
+  const body = `A family asked for their ${what} and is waiting for a review. They've been told it's being built and that they'll get an email when it's ready.`;
+  return {
+    to,
+    subject: `[KYK] A family is waiting for their ${what}`,
+    text: `${body}\n\nHousehold: ${householdId}\n\n${command}\n\nStoring the result emails the parents.`,
+    html: `<p>${escapeHtml(body)}</p><p>Household: <code>${escapeHtml(householdId)}</code></p><pre>${escapeHtml(command)}</pre><p>Storing the result emails the parents.</p>`,
+  };
+}

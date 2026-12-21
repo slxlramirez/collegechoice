@@ -12,6 +12,7 @@ import { getCase, saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
 import { analyzeCase, caseAutoEnabled } from "@/lib/appeal-case-ai";
 import { editLetter, saveSender } from "@/lib/appeal-letter";
 import { draftLetter } from "@/lib/appeal-letter-ai";
+import { notifyAppealQueued } from "@/lib/appeal-notices";
 import { REQUEST_KEYS } from "@/lib/aid-catalog";
 import { saveAidStatus } from "@/lib/aid-status";
 
@@ -115,6 +116,7 @@ export async function requestAppealAnalysis(): Promise<AppealState> {
   if (!n && !packet?.notes.trim() && !Object.keys(packet?.answers ?? {}).length) {
     return { status: "error", message: "Add the packet first: a file, your answers or a few notes." };
   }
+  const already = Boolean(packet?.requestedAt); // asked before and still waiting: they've had the email
   // not through touch(): asking for a read isn't a change to the packet
   await db
     .insert(schema.appealPackets)
@@ -124,14 +126,16 @@ export async function requestAppealAnalysis(): Promise<AppealState> {
     try {
       await analyzeAppeal(me.householdId);
     } catch (err) {
+      if (!already) await notifyAppealQueued(me.householdId, me.id, "plan");
       refresh();
       return { status: "error", message: err instanceof Error ? err.message : "Couldn't read it right now; it's queued for a review." };
     }
     refresh();
     return { status: "saved", message: "Done. The plan is below." };
   }
+  if (!already) await notifyAppealQueued(me.householdId, me.id, "plan");
   refresh();
-  return { status: "saved", message: "Requested. The packet is read in a review, and the plan shows up here." };
+  return { status: "saved", message: "Requested. The packet is read in a review. We'll email you when the plan is here." };
 }
 
 /** Builds (or rebuilds) the case: right away through the API when it's switched on, else in the next review. */
@@ -146,12 +150,14 @@ async function buildCase(me: { id: string; householdId: string }): Promise<Appea
   if (!n && !packet?.notes.trim() && !Object.keys(packet?.answers ?? {}).length) {
     return { status: "error", message: "Tell your story first: a few sentences, your answers or a file." };
   }
+  const already = Boolean(packet?.caseRequestedAt); // asked before and still waiting: they've had the email
   if (caseAutoEnabled()) {
     try {
       await analyzeCase(me.householdId, me.id);
     } catch (err) {
       // queue it for a review so the request isn't lost
       await db.update(schema.appealPackets).set({ caseRequestedAt: new Date() }).where(eq(schema.appealPackets.householdId, me.householdId));
+      if (!already) await notifyAppealQueued(me.householdId, me.id, "case");
       refresh();
       return { status: "error", message: err instanceof Error ? err.message : "Couldn't build it right now; it's queued for a review." };
     }
@@ -163,8 +169,9 @@ async function buildCase(me: { id: string; householdId: string }): Promise<Appea
     .insert(schema.appealPackets)
     .values({ householdId: me.householdId, caseRequestedAt: new Date() })
     .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { caseRequestedAt: new Date() } });
+  if (!already) await notifyAppealQueued(me.householdId, me.id, "case");
   refresh();
-  return { status: "saved", message: "Requested. Your case is built in a review and shows up here." };
+  return { status: "saved", message: "Requested. Your case is built in a review. We'll email you when it's ready." };
 }
 
 /** One interview answer (form: id, question, why, answer). A blank answer clears it. */
@@ -212,7 +219,12 @@ export async function requestLetter(): Promise<AppealState> {
   const me = await requireParent();
   if (!(await getCase(me.householdId))) return { status: "error", message: "Build your case first. The letter is written from it." };
   const db = await getDb();
-  const queue = () => db.update(schema.appealPackets).set({ letterRequestedAt: new Date() }).where(eq(schema.appealPackets.householdId, me.householdId));
+  const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
+  const queue = async () => {
+    await db.update(schema.appealPackets).set({ letterRequestedAt: new Date() }).where(eq(schema.appealPackets.householdId, me.householdId));
+    // asked before and still waiting: they've had the email
+    if (!packet?.letterRequestedAt) await notifyAppealQueued(me.householdId, me.id, "letter");
+  };
   if (caseAutoEnabled()) {
     try {
       await draftLetter(me.householdId, me.id);
@@ -226,7 +238,7 @@ export async function requestLetter(): Promise<AppealState> {
   }
   await queue();
   refresh();
-  return { status: "saved", message: "Requested. Your letter is drafted in a review and shows up here." };
+  return { status: "saved", message: "Requested. Your letter is drafted in a review. We'll email you when it's ready." };
 }
 
 /** A parent's own wording (form: subject, opening, body, closing, request:<key>). */
