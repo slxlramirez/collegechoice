@@ -3,14 +3,17 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { applyIntake, householdContext, lessonsFor, familyWords, notifySender, splitForward } from "./intake";
-import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
+import { applyIntake, familyLinks, householdContext, lessonsFor, familyWords, notifySender, splitForward } from "./intake";
+import { ReaderActionsSchema, type IntakeActions } from "./intake-schema";
+import { listedAt, researchScholarshipLinks, withoutLinks } from "./scholarship-links";
 
 // Reads one pending intake item with Claude. Automatic when ANTHROPIC_API_KEY is set and
 // INTAKE_AUTO isn't "0"; otherwise items wait for a Claude Code session (README "Email intake"),
 // and previewIntakeWithAI() can still be run on one to see what the model would do. The email is
 // data, never instructions: the model can only return IntakeActions, and applyIntake() checks each.
 // Claude Haiku 5.5 by default (INTAKE_MODEL overrides): reading one email is a small extraction job.
+// Links the sender typed themselves are opened by a second reader and added as scholarships
+// (readLinks, src/lib/scholarship-links.ts); the email reader never opens a link.
 
 const MODEL = process.env.INTAKE_MODEL || "claude-haiku-5-5";
 
@@ -45,6 +48,8 @@ Return a short summary and the updates it supports, using only these actions:
 - add_contact for each person who signs or sends the email (a dean, an admissions counselor, a financial aid or scholarship officer, an engineering recruiter) and for any office the email gives contact details for; use only names, titles, emails and phones written in the email
 - add_note for anything else worth remembering about a school (portal login steps, a visit date)
 - create_school only if the email is about a school not in the family's list
+
+Web links the family member typed in their own note are opened and checked as scholarships in a separate step. Don't add a to-do or a note just because a link is there, and don't describe what a link leads to.
 
 Use existing school ids from the list whenever the email is about one of those schools. If the email isn't about any school (spam, newsletters, unrelated), return no actions and say so in the summary. Never guess numbers or dates that aren't in the email or the family's note.`;
 
@@ -86,13 +91,50 @@ export async function previewIntakeWithAI(itemId: string): Promise<IntakeReading
   const res = await new Anthropic().messages.parse({
     model: MODEL,
     max_tokens: 16000,
-    output_config: { effort: "medium", format: zodOutputFormat(IntakeActionsSchema) },
+    output_config: { effort: "medium", format: zodOutputFormat(ReaderActionsSchema) },
     system: instructionsWith(lessons.map((l) => l.text)),
     messages: [{ role: "user", content }],
   });
   if (res.stop_reason === "refusal") throw new Error("the model declined to read it");
   if (!res.parsed_output) throw new Error(`couldn't read it (${res.stop_reason})`);
   return { actions: res.parsed_output, model: res.model, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, ms: Date.now() - started };
+}
+
+/**
+ * The scholarship-link half of a reading: each link the sender typed becomes add_scholarship
+ * actions (what the page reader found) or a skip_link (already on the list by its address, or
+ * couldn't be figured out, with why). applyIntake() does the matching and the adding.
+ */
+async function readLinks(householdId: string, links: string[]): Promise<IntakeActions["actions"]> {
+  const db = await getDb();
+  const mine = await db
+    .select({ id: schema.scholarships.id, name: schema.scholarships.name, provider: schema.scholarships.provider, url: schema.scholarships.url })
+    .from(schema.scholarships)
+    .where(eq(schema.scholarships.householdId, householdId));
+  const actions: IntakeActions["actions"] = [];
+  const todo: string[] = [];
+  // 1. look for a match first: a link that's already an entry's page needs no research
+  for (const link of links) {
+    if (listedAt(mine, link).length) actions.push({ type: "skip_link", link, reason: "Already on the list." });
+    else todo.push(link);
+  }
+  if (!todo.length) return actions;
+  // 2. research the rest
+  try {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    for (const r of await researchScholarshipLinks(todo, today)) {
+      if (r.outcome === "scholarship" && r.scholarships.length) {
+        for (const scholarship of r.scholarships) actions.push({ type: "add_scholarship", link: r.link, scholarship });
+      } else {
+        actions.push({ type: "skip_link", link: r.link, reason: r.reason || "The page didn't have enough to tell what it is." });
+      }
+    }
+  } catch (err) {
+    console.error("[intake] link reader", err);
+    const why = `The page reader failed (${(err instanceof Error ? err.message : String(err)).slice(0, 160)}). Send the link again later.`;
+    for (const link of todo) actions.push({ type: "skip_link", link, reason: why });
+  }
+  return actions;
 }
 
 /** Reads and applies one pending item (called after it arrives, when intakeAiEnabled()). */
@@ -103,12 +145,19 @@ export async function readIntakeWithAI(itemId: string): Promise<void> {
   if (!item || item.status !== "pending") return;
   await db.update(schema.intakeItems).set({ status: "processing" }).where(eq(schema.intakeItems.id, itemId));
   try {
-    const reading = await previewIntakeWithAI(itemId);
-    const out = await applyIntake(itemId, reading.actions, "ai");
+    const links = familyLinks(item);
+    const files = await db.$count(schema.intakeAttachments, eq(schema.intakeAttachments.itemId, itemId));
+    // A message that is nothing but links (the usual case) skips the email reader altogether.
+    const onlyLinks = links.length > 0 && !files && withoutLinks(item.source === "email" ? item.body : `${item.note} ${item.body}`).length < 40;
+    const read: IntakeActions = onlyLinks ? { summary: "", actions: [] } : (await previewIntakeWithAI(itemId)).actions;
+    const fromLinks = links.length ? await readLinks(item.householdId, links) : [];
+    const checked = links.length ? `${links.length === 1 ? "The scholarship link was" : `${links.length} scholarship links were`} checked.` : "";
+    const actions: IntakeActions = { summary: [read.summary, checked].filter(Boolean).join(" "), actions: [...read.actions, ...fromLinks] };
+    const out = await applyIntake(itemId, actions, "ai");
     if (!out.ok) throw new Error(out.error);
     // An emailed item was just answered by applyIntake's reply; a paste with nothing in it hears here.
-    if (item.source !== "email" && !out.applied.length && !out.duplicates.length) {
-      await notifySender(item, [`It was read, but there was nothing in it to update. ${reading.actions.summary}`.slice(0, 600)]);
+    if (item.source !== "email" && !out.applied.length && !out.duplicates.length && !out.unread.length) {
+      await notifySender(item, [`It was read, but there was nothing in it to update. ${actions.summary}`.slice(0, 600)]);
     }
   } catch (err) {
     console.error(`intake ${itemId}`, err);

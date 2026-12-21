@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ScholarshipFindingSchema } from "./scholarship-schema";
 
 // What reading one intake email may do. Deliberately small: nothing here can touch accounts, family
 // money settings or send mail. Most actions add; the correcting ones (update_award, remove_award,
@@ -12,7 +13,8 @@ import { z } from "zod";
 const isoDate = z.string().describe("YYYY-MM-DD");
 const SchoolRef = z.string().describe("An existing school's id, or the ref of a create_school action in this list");
 
-export const IntakeActionSchema = z.discriminatedUnion("type", [
+// What the email reader (Claude Haiku, or a session) may return from the email itself.
+export const ReaderActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("create_school"),
     ref: z.string().describe("Short handle other actions use to point at this new school, e.g. 'new1'"),
@@ -101,10 +103,29 @@ export const IntakeActionSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-export const IntakeActionsSchema = z.object({
-  summary: z.string().describe("One or two sentences: what this email is and what changed"),
-  actions: z.array(IntakeActionSchema),
-});
+const summary = z.string().describe("One or two sentences: what this email is and what changed");
+
+/** What the email reader returns: it can't add scholarships, since it never opens a link. */
+export const ReaderActionsSchema = z.object({ summary, actions: z.array(ReaderActionSchema) });
+
+// Scholarship links the family typed (src/lib/scholarship-links.ts). These come from the link
+// reader, which opened the page, or from a session; never from the email reader. A scholarship
+// that isn't tied to one college goes on every family's list (facts only), like researched ones.
+export const IntakeActionSchema = z.discriminatedUnion("type", [
+  ...ReaderActionSchema.options,
+  z.object({
+    type: z.literal("add_scholarship"),
+    link: z.string().describe("The link the family sent that this came from"),
+    scholarship: ScholarshipFindingSchema,
+  }),
+  z.object({
+    type: z.literal("skip_link"),
+    link: z.string().describe("A link the family sent that nothing was added from"),
+    reason: z.string().describe("One plain sentence: why it couldn't be figured out"),
+  }),
+]);
+
+export const IntakeActionsSchema = z.object({ summary, actions: z.array(IntakeActionSchema) });
 
 export type IntakeAction = z.infer<typeof IntakeActionSchema>;
 export type IntakeActions = z.infer<typeof IntakeActionsSchema>;

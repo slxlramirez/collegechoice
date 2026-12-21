@@ -56,7 +56,8 @@ export default async function InboxPage() {
             {INTAKE_ADDRESS}
           </a>{" "}
           from your own email (PDFs attached are read too: up to 6 files, 8 MB each), or paste it or attach PDFs here. It
-          gets read and your schools, aid and game plan are updated. Every change is listed below. If something doesn&apos;t
+          gets read and your schools, aid and game plan are updated. Found a scholarship? Email just its link (or a few)
+          and it&apos;s checked against the scholarship list and added if it&apos;s new. Every change is listed below. If something doesn&apos;t
           work, you&apos;ll see it here and get an email.
         </p>
       </div>

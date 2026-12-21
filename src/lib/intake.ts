@@ -5,17 +5,20 @@ import { getDb, schema } from "@/db";
 import type { IntakeItem, User } from "@/db/schema";
 import { scheduleEnrichment } from "./enrich";
 import { appUrl } from "./auth";
-import { intakeDoneEmail, intakeNoticeEmail, sendMail } from "./email";
+import { intakeDoneEmail, intakeNoticeEmail, sendMail, type LinkResult } from "./email";
 import { shortDate } from "./format";
 import { IntakeActionsSchema, type IntakeActions } from "./intake-schema";
 import { matchAward } from "./awards";
 import { logChanges, type ChangeEntry } from "./history";
 import { scheduleOutlookRefresh } from "./outlook-refresh";
 import type { ChangeSource } from "@/db/enums";
+import { findListed, linksIn, listedAt, missingForList, urlKey, withoutLinks, MAX_PER_LINK } from "./scholarship-links";
+import { matchScholarships } from "./scholarships";
 
 // Email intake. Two ways in:
 //   - email to an INTAKE_ADDRESSES address (SendGrid Inbound Parse posts it to /api/intake/<INTAKE_TOKEN>)
 //   - paste on the Inbox page (signed in, so the sender is known)
+// Links the sender typed themselves are read as scholarships to add (src/lib/scholarship-links.ts).
 // Then it's read (by Claude via the API when ANTHROPIC_API_KEY is set, otherwise in a Claude Code
 // session through /api/internal/intake) into IntakeActions, which applyIntake() carries out.
 //
@@ -139,7 +142,7 @@ export async function notifySender(item: { id: string; fromAddress: string; subj
  */
 export async function confirmIntake(
   item: Pick<IntakeItem, "id" | "source" | "fromAddress" | "subject" | "messageId">,
-  r: { summary: string; applied: string[]; already: string[]; undated: number },
+  r: { summary: string; applied: string[]; already: string[]; unread?: string[]; links?: LinkResult[]; fitFor?: string; undated: number },
 ): Promise<void> {
   if (item.source !== "email" || !item.fromAddress) return;
   const link = `${appUrl()}/inbox#item-${item.id}`;
@@ -160,6 +163,16 @@ export async function confirmIntake(
 export function familyWords(item: Pick<IntakeItem, "source" | "body" | "note">): string {
   if (item.source !== "email") return item.note;
   return FORWARD_MARKER.test(item.body) ? splitForward(item.body).note : item.body;
+}
+
+/**
+ * Links the sender typed themselves, which are read as scholarships to add. Links inside a
+ * forwarded email are never opened: only the family decides which pages get read. A paste that is
+ * nothing but links counts as the sender's own list.
+ */
+export function familyLinks(item: Pick<IntakeItem, "source" | "body" | "note">): string[] {
+  const pasted = item.source === "paste" && withoutLinks(item.body).length < 40 ? item.body : "";
+  return linksIn(`${familyWords(item)}\n${pasted}`);
 }
 
 /** The Message-ID header (e.g. "<CAF...@mail.gmail.com>") from Inbound Parse's raw headers, or "". */
@@ -371,7 +384,15 @@ const STATUS_WORD: Record<string, string> = {
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
-export type ApplyResult = { ok: true; applied: string[]; duplicates: string[] } | { ok: false; error: string };
+export type ApplyResult = { ok: true; applied: string[]; duplicates: string[]; unread: string[] } | { ok: false; error: string };
+
+const FIT_WORDS: Record<string, string> = { strong: "a strong fit", possible: "a possible fit", unlikely: "probably not a fit" };
+const listWords = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(", ")} or ${w[w.length - 1]}` : (w[0] ?? ""));
+/** A link as shown in a reply: no scheme, no query, not too long. */
+const showLink = (link: string) => {
+  const short = link.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+  return short.length > 70 ? `${short.slice(0, 67)}…` : short;
+};
 
 /**
  * Carries out the actions for one item, in one transaction, and logs every change to the school's
@@ -400,7 +421,18 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
   const source: ChangeSource = opts.amend ? "review" : item.source;
   const applied: string[] = [];
   const duplicates: string[] = [];
+  const unread: string[] = []; // links that couldn't be figured out, each with why
   const created: string[] = [];
+  // scholarships added from links: which line reports each, and the new row in every family that got it
+  const added: { line: number; ids: Map<string, string> }[] = [];
+  // One row per link for the reply's table: what it is, what happened, and (filled in after the
+  // fit check) how it fits the student. Their lines are kept out of the reply's bullet lists.
+  const links: (LinkResult & { id?: string })[] = [];
+  const linkLines = new Set<string>();
+  const aboutLink = (line: string, r: LinkResult & { id?: string }) => {
+    linkLines.add(line);
+    links.push(r);
+  };
   let undated = 0; // new to-dos without a due date: they get no reminders, so the reply says so
   const students = await db.query.users.findMany({ where: and(eq(schema.users.householdId, hid), eq(schema.users.role, "student")) });
   const studentName = students.length === 1 ? students[0].name.trim().split(/\s+/)[0] : "";
@@ -418,8 +450,94 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
     const entry = (schoolId: string | null, e: Omit<ChangeEntry, "householdId" | "schoolId" | "schoolName" | "source" | "itemId" | "userId">) =>
       log.push({ householdId: hid, schoolId, schoolName: schoolId ? nameOf(schoolId) : "", source, itemId, userId: opts.amend ? null : actor, ...e });
 
+    // the sender's scholarship list, loaded when a link action needs it
+    type Listed = { id: string; name: string; provider: string; url: string };
+    let mine: Listed[] | null = null;
+    const listed = async () =>
+      (mine ??= await tx
+        .select({ id: schema.scholarships.id, name: schema.scholarships.name, provider: schema.scholarships.provider, url: schema.scholarships.url })
+        .from(schema.scholarships)
+        .where(eq(schema.scholarships.householdId, hid)));
+    const perLink = new Map<string, number>();
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+
     for (const a of actions) {
       switch (a.type) {
+        case "add_scholarship": {
+          const f = a.scholarship;
+          const missing = missingForList(f);
+          if (missing.length) {
+            const why = `The page doesn't say ${listWords(missing)}.`;
+            unread.push(`Couldn't figure out ${showLink(a.link)}. ${why}`);
+            aboutLink(unread[unread.length - 1], { link: showLink(a.link), name: f.name.trim(), outcome: "not_added", why });
+            break;
+          }
+          const name = f.name.trim().slice(0, 200);
+          const provider = f.provider.trim().slice(0, 200);
+          // The official page is the link they sent, or one on the same website; never somewhere else.
+          const sentHost = urlKey(a.link).split(/[/?]/)[0];
+          const url = sentHost && urlKey(f.url).split(/[/?]/)[0] === sentHost ? f.url.trim() : sentHost ? a.link.trim() : "";
+          const mineNow = await listed();
+          const same = findListed(mineNow, { name, provider, url });
+          if (same) {
+            duplicates.push(`"${name}" is already on the scholarship list${same.name.trim().toLowerCase() === name.toLowerCase() ? "" : ` as "${same.name}"`}, so it wasn't added again.`);
+            aboutLink(duplicates[duplicates.length - 1], { link: showLink(a.link), name: same.name, outcome: "already", why: "", id: same.id });
+            break;
+          }
+          const n = (perLink.get(urlKey(a.link)) ?? 0) + 1;
+          perLink.set(urlKey(a.link), n);
+          if (n > MAX_PER_LINK) {
+            const why = `At most ${MAX_PER_LINK} scholarships are taken from one page. Send this one's own link.`;
+            unread.push(`${showLink(a.link)}: "${name}" was not added. ${why}`);
+            aboutLink(unread[unread.length - 1], { link: showLink(a.link), name, outcome: "not_added", why });
+            break;
+          }
+          const deadline = f.deadline && /^\d{4}-\d{2}-\d{2}$/.test(f.deadline) ? f.deadline : null;
+          const facts = {
+            name, provider, url, amountText: f.amountText.trim().slice(0, 200),
+            amountMin: f.amountMin == null ? null : Math.round(f.amountMin), amountMax: f.amountMax == null ? null : Math.round(f.amountMax),
+            renewable: f.renewable, deadline, deadlineNote: f.deadlineNote.slice(0, 400), level: f.level, region: f.region.slice(0, 120),
+            eligibility: f.eligibility.slice(0, 2000), requirements: f.requirements.slice(0, 20), meritBased: f.meritBased, needBased: f.needBased,
+            fields: f.fields.slice(0, 20), restrictions: f.restrictions.slice(0, 20),
+          };
+          // Tied to one college: the sender's family only. Anything else goes on every family's list
+          // (the facts; status, fit and notes stay each family's own), skipping a family that has it.
+          const oneCollege = f.level === "school";
+          const has = new Set(
+            (
+              await tx
+                .select({ h: schema.scholarships.householdId })
+                .from(schema.scholarships)
+                .where(and(sql`lower(${schema.scholarships.name}) = ${name.toLowerCase()}`, sql`lower(${schema.scholarships.provider}) = ${provider.toLowerCase()}`))
+            ).map((r) => r.h),
+          );
+          const families = oneCollege ? [hid] : (await tx.select({ id: schema.households.id }).from(schema.households)).map((h) => h.id);
+          const ids = new Map<string, string>();
+          for (const h of families) if (!has.has(h)) ids.set(h, crypto.randomUUID());
+          if (!ids.has(hid)) ids.set(hid, crypto.randomUUID());
+          await tx.insert(schema.scholarships).values([...ids].map(([householdId, id]) => ({ id, householdId, ...facts })));
+          const sid = ids.get(hid)!;
+          mineNow.push({ id: sid, name, provider, url });
+          const due = deadline ? `due ${shortDate(deadline)}${deadline < today ? ", already passed" : ""}` : facts.deadlineNote || "no deadline posted";
+          added.push({ line: applied.length, ids });
+          links.push({ link: showLink(a.link), name, outcome: "added", why: oneCollege ? "It's for one college, so it's only on your family's list." : "", id: sid });
+          applied.push(`Scholarships: added "${name}" from ${provider} (${facts.amountText}; ${due})${oneCollege ? ". It's for one college, so it's only on your family's list" : ""}`);
+          entry(null, { entity: "scholarship", entityId: sid, summary: `Scholarship added from a link: ${name} (${provider})`, after: { ...facts, link: a.link } });
+          break;
+        }
+        case "skip_link": {
+          const at = listedAt(await listed(), a.link);
+          if (at.length) {
+            duplicates.push(`${showLink(a.link)} is already on the scholarship list as ${at.slice(0, 3).map((x) => `"${x.name}"`).join(", ")}.`);
+            linkLines.add(duplicates[duplicates.length - 1]);
+            for (const x of at.slice(0, MAX_PER_LINK)) links.push({ link: showLink(a.link), name: x.name, outcome: "already", why: "", id: x.id });
+          } else {
+            const why = a.reason.trim().slice(0, 400) || "No reason was given.";
+            unread.push(`Couldn't figure out ${showLink(a.link)}. ${why}`);
+            aboutLink(unread[unread.length - 1], { link: showLink(a.link), name: "", outcome: "not_added", why });
+          }
+          break;
+        }
         case "create_school": {
           const same = schools.find((s) => s.name.toLowerCase() === a.name.trim().toLowerCase());
           if (same) {
@@ -673,7 +791,7 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
 
     await logChanges(log, tx);
     const lines = opts.amend ? [...(item.applied ?? []), ...applied.map((l) => `Review: ${l}`)] : applied;
-    const notices = [...item.notices, ...duplicates.filter((d) => !item.notices.includes(d))];
+    const notices = [...item.notices, ...[...duplicates, ...unread].filter((d) => !item.notices.includes(d))];
     await tx
       .update(schema.intakeItems)
       .set(
@@ -681,7 +799,9 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
           ? { applied: lines, notices, status: lines.length ? "applied" : item.status }
           : {
               status: applied.length ? "applied" : "ignored",
-              reason: applied.length ? "" : duplicates.length ? "Everything in it was already recorded." : "Nothing in it to update.",
+              reason: applied.length ? "" : unread.length ? "A link in it couldn't be figured out." : duplicates.length ? "Everything in it was already recorded." : "Nothing in it to update.",
+              // a link that couldn't be read can be sent again (the page may load next time)
+              ...(unread.length ? { fingerprint: "" } : {}),
               summary: summary.slice(0, 1000),
               actions: parsed.data,
               applied: lines,
@@ -700,15 +820,59 @@ export async function applyIntake(itemId: string, input: unknown, processedBy: "
     if (e.schoolId && (e.entity === "award" || e.entity === "profile" || /^Status /.test(e.summary))) touched.set(e.schoolId, [...(touched.get(e.schoolId) ?? []), e.summary]);
   }
   for (const [schoolId, what] of touched) scheduleOutlookRefresh(hid, [schoolId], what.join("; "));
+  // New scholarships are checked against each family's student. The sender's own comes first, so
+  // the reply can say how it fits; the other families' run afterwards.
+  const linkIds = links.flatMap((l) => (l.id ? [l.id] : []));
+  if (linkIds.length) {
+    try {
+      // ones just added, and ones already listed that were never checked against the student
+      const known = await db.query.scholarships.findMany({ where: inArray(schema.scholarships.id, linkIds) });
+      const unchecked = known.filter((r) => r.fit === "unknown").map((r) => r.id);
+      if (unchecked.length) await matchScholarships(hid, unchecked);
+      const rows = unchecked.length ? await db.query.scholarships.findMany({ where: inArray(schema.scholarships.id, linkIds) }) : known;
+      for (const l of links) {
+        const row = rows.find((r) => r.id === l.id);
+        if (!row) continue;
+        l.giver = row.provider;
+        l.amount = row.amountText;
+        l.due = row.deadline ? `due ${shortDate(row.deadline)}${row.deadline < new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }) ? " (passed)" : ""}` : row.deadlineNote || "no deadline posted";
+        l.fit = row.fit;
+        l.fitReason = row.fitReason;
+        l.href = `${appUrl()}/scholarships?show=all#s-${row.id}`;
+      }
+      for (const x of added) {
+        const row = rows.find((r) => r.id === x.ids.get(hid));
+        if (row && FIT_WORDS[row.fit]) applied[x.line] += `. For ${studentName || "your student"} it looks like ${FIT_WORDS[row.fit]}${row.fitReason ? `: ${row.fitReason.replace(/\.$/, "")}` : ""}`;
+      }
+      if (!opts.amend && added.length) await db.update(schema.intakeItems).set({ applied }).where(eq(schema.intakeItems.id, itemId));
+    } catch (err) {
+      console.error(`[intake] fit check for ${itemId}`, err);
+    }
+    const others = new Map<string, string[]>();
+    for (const x of added) for (const [h, id] of x.ids) if (h !== hid) others.set(h, [...(others.get(h) ?? []), id]);
+    void (async () => {
+      for (const [h, ids] of others) await matchScholarships(h, ids).catch((err) => console.error(`[intake] fit check for household ${h}`, err));
+    })();
+  }
   if (!opts.amend && item.source === "email") {
-    await confirmIntake(item, { summary, applied, already: duplicates, undated });
-  } else if (duplicates.length) {
+    const addedLines = new Set(added.map((x) => x.line));
+    await confirmIntake(item, {
+      summary,
+      applied: links.length ? applied.filter((_, i) => !addedLines.has(i)) : applied,
+      already: duplicates.filter((d) => !linkLines.has(d)),
+      unread: unread.filter((u) => !linkLines.has(u)),
+      links,
+      fitFor: studentName,
+      undated,
+    });
+  } else if (duplicates.length || unread.length) {
     await notifySender(item, [
       ...duplicates,
+      ...unread,
       ...(applied.length ? [`Everything else in it was applied (${applied.length} change${applied.length > 1 ? "s" : ""}); see the Inbox.`] : []),
     ]);
   }
-  return { ok: true, applied, duplicates };
+  return { ok: true, applied, duplicates, unread };
 }
 
 export async function ignoreIntake(itemId: string, reason: string, householdId?: string): Promise<boolean> {

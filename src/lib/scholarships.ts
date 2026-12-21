@@ -35,8 +35,9 @@ const FitsSchema = z.object({
 /**
  * Re-ranks the household's open scholarships against the student's profile. One Haiku call per
  * 60 scholarships, a fraction of a cent each. Doesn't touch ones already decided (won, submitted…).
+ * With onlyIds, just those (ones just added from an emailed link).
  */
-export async function matchScholarships(householdId: string): Promise<{ checked: number }> {
+export async function matchScholarships(householdId: string, onlyIds?: string[]): Promise<{ checked: number }> {
   if (!process.env.ANTHROPIC_API_KEY) return { checked: 0 };
   const db = await getDb();
   const student = await householdStudent(householdId);
@@ -44,7 +45,11 @@ export async function matchScholarships(householdId: string): Promise<{ checked:
   const family = await getFamilyProfile(householdId);
   const schools = await db.query.schools.findMany({ where: eq(schema.schools.householdId, householdId) });
   const open = await db.query.scholarships.findMany({
-    where: and(eq(schema.scholarships.householdId, householdId), inArray(schema.scholarships.status, ["new", "interested"])),
+    where: and(
+      eq(schema.scholarships.householdId, householdId),
+      inArray(schema.scholarships.status, ["new", "interested"]),
+      onlyIds ? inArray(schema.scholarships.id, onlyIds.length ? onlyIds : [""]) : undefined,
+    ),
   });
   if (!open.length) return { checked: 0 };
 

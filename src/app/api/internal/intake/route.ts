@@ -1,6 +1,7 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { householdContext, lessonsFor, splitForward } from "@/lib/intake";
+import { familyLinks, householdContext, lessonsFor, splitForward } from "@/lib/intake";
+import { LINK_RULES } from "@/lib/scholarship-links";
 import { instructionsWith } from "@/lib/intake-ai";
 import { internalAllowed } from "@/lib/internal-auth";
 
@@ -48,6 +49,11 @@ export async function GET(req: Request) {
       note: [it.note, it.source === "email" ? splitForward(it.body).note : ""].filter((n) => n.trim()).join("\n\n"),
       body: it.body,
       attachments: files,
+      // Links the sender typed themselves: scholarships to check and add. Each gets add_scholarship
+      // actions ({type, link, scholarship: ScholarshipFinding from src/lib/scholarship-schema.ts}) or one
+      // skip_link ({type, link, reason}); the server matches them against the list and adds new ones.
+      links: familyLinks(it),
+      linkInstructions: familyLinks(it).length ? LINK_RULES : "",
       household: await householdContext(it.householdId),
       instructions: instructionsWith((await lessonsFor(it.householdId)).map((l) => l.text)),
     });

@@ -25,6 +25,8 @@ export async function sendMail(mail: Mail, link: string): Promise<SendResult> {
       throw new Error("SMTP_URL is not configured; cannot send sign-in email.");
     }
     console.log(`\n[dev email] to=${mail.to} subject="${mail.subject}"\n  ${link}\n`);
+    // DEV_MAIL_FILE=<path>: also save the last email's HTML there, to look at it in a browser
+    if (process.env.DEV_MAIL_FILE) await (await import("node:fs/promises")).writeFile(process.env.DEV_MAIL_FILE, mail.html).catch(() => {});
     return { devLink: link };
   }
   const transport = nodemailer.createTransport(smtp);
@@ -255,6 +257,67 @@ export function scholarshipNoticeEmail(o: {
  * and so not added again, and which new to-dos have no date (those get no reminders). Threads
  * under the forwarded email when its Message-ID is known.
  */
+/** One link someone emailed in as a scholarship: what it turned out to be and what was done with it. */
+export type LinkResult = {
+  link: string; // as shown: no scheme or query
+  name: string; // the scholarship's name, "" when the page couldn't be read
+  giver?: string;
+  amount?: string;
+  due?: string;
+  outcome: "added" | "already" | "not_added";
+  why: string; // for not_added: the reason. Otherwise a short note or ""
+  fit?: string; // strong | possible | unlikely | unknown
+  fitReason?: string;
+  href?: string; // its entry on the scholarship list
+};
+
+const OUTCOME: Record<LinkResult["outcome"], { label: string; color: string }> = {
+  added: { label: "Added", color: "#1f7a4d" },
+  already: { label: "Already on the list", color: "#6b5c6b" },
+  not_added: { label: "Not added", color: "#b3261e" },
+};
+const FIT: Record<string, string> = { strong: "Strong fit", possible: "Possible fit", unlikely: "Unlikely fit" };
+const fitOf = (l: LinkResult) => (l.outcome === "not_added" ? "" : (FIT[l.fit ?? ""] ?? "Not checked yet"));
+const fitWhy = (l: LinkResult) =>
+  l.outcome === "not_added" ? "" : FIT[l.fit ?? ""] ? (l.fitReason ?? "") : "Use Re-check fits on the Scholarships page.";
+
+/** The per-link table: one row per scholarship, three columns, plain enough for any mail app. */
+function linkTable(links: LinkResult[], fitFor: string): string {
+  const th = "text-align:left;padding:6px 8px 6px 0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#6b5c6b;border-bottom:2px solid #ebe0d8";
+  const td = "vertical-align:top;padding:10px 8px 10px 0;border-bottom:1px solid #ebe0d8;font-size:14px;line-height:1.4";
+  const small = "font-size:12px;color:#6b5c6b";
+  const rows = links.map((l) => {
+    const title = l.name || l.link;
+    const facts = [l.giver, l.amount, l.due].filter(Boolean).join(" · ");
+    return `<tr>
+<td style="${td}">${l.href ? `<a href="${l.href}" style="color:#26182a;font-weight:600">${escapeHtml(title)}</a>` : `<strong>${escapeHtml(title)}</strong>`}${facts ? `<br><span style="${small}">${escapeHtml(facts)}</span>` : ""}${l.name ? `<br><span style="${small}">${escapeHtml(l.link)}</span>` : ""}</td>
+<td style="${td}"><strong style="color:${OUTCOME[l.outcome].color}">${OUTCOME[l.outcome].label}</strong>${l.why ? `<br><span style="${small}">${escapeHtml(l.why)}</span>` : ""}</td>
+<td style="${td}">${fitOf(l) ? `<strong>${fitOf(l)}</strong>${fitWhy(l) ? `<br><span style="${small}">${escapeHtml(fitWhy(l))}</span>` : ""}` : "&mdash;"}</td>
+</tr>`;
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 8px">
+<tr><th style="${th}" width="42%">Scholarship</th><th style="${th}" width="28%">What happened</th><th style="${th}" width="30%">Fit for ${escapeHtml(fitFor)}</th></tr>
+${rows.join("\n")}
+</table>`;
+}
+
+function linkText(links: LinkResult[], fitFor: string): string {
+  return links
+    .map((l, i) =>
+      [
+        `${i + 1}. ${l.name || l.link}${l.giver ? ` (${l.giver})` : ""}`,
+        l.name ? `   Link: ${l.link}` : "",
+        [l.amount, l.due].filter(Boolean).length ? `   ${[l.amount, l.due].filter(Boolean).join("; ")}` : "",
+        `   What happened: ${OUTCOME[l.outcome].label}${l.why ? `. ${l.why}` : ""}`,
+        fitOf(l) ? `   Fit for ${fitFor}: ${fitOf(l)}${fitWhy(l) ? `. ${fitWhy(l)}` : ""}` : "",
+        l.href ? `   See it: ${l.href}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    )
+    .join("\n\n");
+}
+
 export function intakeDoneEmail(o: {
   to: string;
   aboutSubject: string;
@@ -262,11 +325,45 @@ export function intakeDoneEmail(o: {
   summary: string;
   applied: string[];
   already: string[];
+  /** Links sent in that couldn't be figured out, each with why. */
+  unread?: string[];
+  /** Scholarship links sent in: one table row each (their lines are not in the lists above). */
+  links?: LinkResult[];
+  /** The student's first name, for the table's fit column. */
+  fitFor?: string;
   undated: number;
   itemLink: string;
 }): Mail {
-  const n = o.applied.length;
-  const heading = n ? `Done: ${n} update${n > 1 ? "s" : ""}` : o.already.length ? "Nothing changed" : "Nothing to update";
+  const links = o.links ?? [];
+  const count = (k: LinkResult["outcome"]) => links.filter((l) => l.outcome === k).length;
+  const n = o.applied.length + count("added");
+  const unread = o.unread ?? [];
+  const fitFor = o.fitFor || "your student";
+  // e.g. "3 scholarships checked: 1 added, 1 already on the list, 1 not added."
+  const tally = links.length
+    ? `${links.length === 1 ? "1 link" : `${links.length} links`} checked: ${[
+        count("added") ? `${count("added")} added` : "",
+        count("already") ? `${count("already")} already on the list` : "",
+        count("not_added") ? `${count("not_added")} not added` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")}.`
+    : "";
+  const heading =
+    links.length && !o.applied.length
+      ? count("added")
+        ? `${count("added")} scholarship${count("added") > 1 ? "s" : ""} added`
+        : count("already")
+          ? "Already on the list"
+          : "Not added"
+      : n
+        ? `Done: ${n} update${n > 1 ? "s" : ""}`
+        : unread.length
+          ? "Couldn't figure it out"
+          : o.already.length
+            ? "Nothing changed"
+            : "Nothing to update";
+  const summary = links.length ? [o.summary.replace(/\s*(The scholarship link was|\d+ scholarship links were) checked\.$/, ""), tally].filter(Boolean).join(" ") : o.summary;
   const about = o.aboutSubject || "your email";
   const subject = /^re:/i.test(about) ? about : `Re: ${about}`;
   const undated = o.undated
@@ -274,12 +371,14 @@ export function intakeDoneEmail(o: {
     : "";
   const sections: { title: string; lines: string[] }[] = [
     { title: "What changed", lines: o.applied },
-    { title: n ? "Left as it was" : "", lines: o.already },
+    { title: o.applied.length || unread.length || links.length ? "Left as it was" : "", lines: o.already },
+    { title: o.applied.length || o.already.length || links.length ? "Not added" : "", lines: unread },
   ].filter((x) => x.lines.length);
   const footer = "Something wrong? Open it in the Inbox and use \u201cSomething off? Teach it\u201d, or fix it on the school page. Replies to this email aren't read.";
 
   const html = [
-    o.summary ? `<p style="margin:0 0 16px;line-height:1.5">${escapeHtml(o.summary)}</p>` : "",
+    summary ? `<p style="margin:0 0 16px;line-height:1.5">${escapeHtml(summary)}</p>` : "",
+    links.length ? linkTable(links, fitFor) : "",
     ...sections.map(
       (x) =>
         `${x.title ? `<p style="margin:16px 0 4px;font-weight:600">${escapeHtml(x.title)}</p>` : ""}<ul style="margin:0;padding-left:20px">${x.lines
@@ -289,7 +388,8 @@ export function intakeDoneEmail(o: {
     undated ? `<p style="margin:16px 0 0;line-height:1.5;color:#b3261e">${escapeHtml(undated)}</p>` : "",
   ].join("");
   const text = [
-    o.summary,
+    summary,
+    links.length ? linkText(links, fitFor) : "",
     ...sections.map((x) => `${x.title ? `${x.title}:\n` : ""}${x.lines.map((l) => `- ${l}`).join("\n")}`),
     undated,
     `See it in the Inbox: ${o.itemLink}`,
