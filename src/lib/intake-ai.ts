@@ -154,8 +154,10 @@ export async function readIntakeWithAI(itemId: string): Promise<void> {
       }
     }
     const fromLinks = links.length ? await readLinks(item.householdId, links, familyWords(item).slice(0, 4000)) : [];
+    // When the words around the links changed nothing, the reply is just the table: the email
+    // reader's account of a message it did nothing with is left out.
     const checked = links.length ? `${links.length === 1 ? "The scholarship link was" : `${links.length} scholarship links were`} checked.` : "";
-    const actions: IntakeActions = { summary: [read.summary, checked].filter(Boolean).join(" "), actions: [...read.actions, ...fromLinks] };
+    const actions: IntakeActions = { summary: [links.length && !read.actions.length ? "" : read.summary, checked].filter(Boolean).join(" "), actions: [...read.actions, ...fromLinks] };
     const out = await applyIntake(itemId, actions, "ai");
     if (!out.ok) throw new Error(out.error);
     // An emailed item was just answered by applyIntake's reply; a paste with nothing in it hears here.
