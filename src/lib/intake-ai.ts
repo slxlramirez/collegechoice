@@ -1,10 +1,10 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { applyIntake, familyLinks, householdContext, lessonsFor, familyWords, notifySender, splitForward } from "./intake";
 import { ReaderActionsSchema, type IntakeActions } from "./intake-schema";
+import { jsonReply } from "./ai-json";
 import { listedAt, researchScholarshipLinks, withoutLinks } from "./scholarship-links";
 
 // Reads one pending intake item with Claude. Automatic when ANTHROPIC_API_KEY is set and
@@ -88,16 +88,10 @@ export async function previewIntakeWithAI(itemId: string): Promise<IntakeReading
   });
 
   const started = Date.now();
-  const res = await new Anthropic().messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    output_config: { effort: "medium", format: zodOutputFormat(ReaderActionsSchema) },
-    system: instructionsWith(lessons.map((l) => l.text)),
-    messages: [{ role: "user", content }],
-  });
-  if (res.stop_reason === "refusal") throw new Error("the model declined to read it");
-  if (!res.parsed_output) throw new Error(`couldn't read it (${res.stop_reason})`);
-  return { actions: res.parsed_output, model: res.model, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, ms: Date.now() - started };
+  // Plain JSON checked against the schema, not the API's structured output: the actions schema is
+  // too big for its grammar (src/lib/ai-json.ts).
+  const res = await jsonReply(ReaderActionsSchema, { model: MODEL, maxTokens: 16000, effort: "medium", system: instructionsWith(lessons.map((l) => l.text)), content });
+  return { actions: res.value, model: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, ms: Date.now() - started };
 }
 
 /**
@@ -105,7 +99,7 @@ export async function previewIntakeWithAI(itemId: string): Promise<IntakeReading
  * actions (what the page reader found) or a skip_link (already on the list by its address, or
  * couldn't be figured out, with why). applyIntake() does the matching and the adding.
  */
-async function readLinks(householdId: string, links: string[]): Promise<IntakeActions["actions"]> {
+async function readLinks(householdId: string, links: string[], said: string): Promise<IntakeActions["actions"]> {
   const db = await getDb();
   const mine = await db
     .select({ id: schema.scholarships.id, name: schema.scholarships.name, provider: schema.scholarships.provider, url: schema.scholarships.url })
@@ -122,7 +116,7 @@ async function readLinks(householdId: string, links: string[]): Promise<IntakeAc
   // 2. research the rest
   try {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-    for (const r of await researchScholarshipLinks(todo, today)) {
+    for (const r of await researchScholarshipLinks(todo, today, said)) {
       if (r.outcome === "scholarship" && r.scholarships.length) {
         for (const scholarship of r.scholarships) actions.push({ type: "add_scholarship", link: r.link, scholarship });
       } else {
@@ -149,8 +143,17 @@ export async function readIntakeWithAI(itemId: string): Promise<void> {
     const files = await db.$count(schema.intakeAttachments, eq(schema.intakeAttachments.itemId, itemId));
     // A message that is nothing but links (the usual case) skips the email reader altogether.
     const onlyLinks = links.length > 0 && !files && withoutLinks(item.source === "email" ? item.body : `${item.note} ${item.body}`).length < 40;
-    const read: IntakeActions = onlyLinks ? { summary: "", actions: [] } : (await previewIntakeWithAI(itemId)).actions;
-    const fromLinks = links.length ? await readLinks(item.householdId, links) : [];
+    let read: IntakeActions = { summary: "", actions: [] };
+    if (!onlyLinks) {
+      try {
+        read = (await previewIntakeWithAI(itemId)).actions;
+      } catch (err) {
+        // With links to check, a failed reading of the words around them doesn't stop the links.
+        if (!links.length) throw err;
+        console.error(`intake ${itemId}: the email reader failed; checking its links anyway`, err);
+      }
+    }
+    const fromLinks = links.length ? await readLinks(item.householdId, links, familyWords(item).slice(0, 4000)) : [];
     const checked = links.length ? `${links.length === 1 ? "The scholarship link was" : `${links.length} scholarship links were`} checked.` : "";
     const actions: IntakeActions = { summary: [read.summary, checked].filter(Boolean).join(" "), actions: [...read.actions, ...fromLinks] };
     const out = await applyIntake(itemId, actions, "ai");

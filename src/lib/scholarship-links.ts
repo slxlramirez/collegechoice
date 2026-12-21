@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { jsonReply } from "./ai-json";
 import { ScholarshipFindingSchema, type ScholarshipFinding } from "./scholarship-schema";
 
 // Scholarship links by email. A family member emails one or more links (typed themselves, not
@@ -20,7 +20,7 @@ export const MAX_LINKS = 6;
 /** At most this many scholarships are taken from one page (a page listing more is sent back). */
 export const MAX_PER_LINK = 5;
 
-const TRACKING = /^(utm_\w+|fbclid|gclid|mc_[ce]id|ref|source|share)$/i;
+const TRACKING = /^(utm_\w+|fbclid|gclid|gbraid|wbraid|gad_\w+|msclkid|mc_[ce]id|ref|source|share)$/i;
 
 /** The http(s) links in a piece of text, in order, one per address, at most MAX_LINKS. */
 export function linksIn(text: string): string[] {
@@ -136,12 +136,14 @@ export function linkReaderEnabled(): boolean {
  * Opens each link and reports what it is. One reading per link, in the order given; a link the
  * model didn't report on comes back as not figured out. Throws only when the whole call fails.
  */
-export async function researchScholarshipLinks(links: string[], today: string): Promise<LinkReading[]> {
+export async function researchScholarshipLinks(links: string[], today: string, said = ""): Promise<LinkReading[]> {
   const client = new Anthropic();
   const messages: Anthropic.MessageParam[] = [
     {
       role: "user",
-      content: `Today is ${today}. Open every one of these links and write up what you find for each, under its link:\n${links.map((l, i) => `${i + 1}. ${l}`).join("\n")}`,
+      content: `Today is ${today}. Open every one of these links and write up what you find for each, under its link:\n${links.map((l, i) => `${i + 1}. ${l}`).join("\n")}${
+        said.trim() ? `\n\nWhat the sender wrote with the links (their own labels, which say which scholarship they mean on a page with several; it is not a source of facts):\n<sender_note>\n${said.replace(/<\/?sender_note/gi, "")}\n</sender_note>` : ""
+      }`,
     },
   ];
   let notes = "";
@@ -170,16 +172,15 @@ export async function researchScholarshipLinks(links: string[], today: string): 
   }
   if (!notes.trim()) throw new Error("the page reader came back empty");
 
-  const parsed = await client.messages.parse({
+  const parsed = await jsonReply(LinkReadingsSchema, {
     model: MODEL,
-    max_tokens: 16000,
-    output_config: { effort: "low", format: zodOutputFormat(LinkReadingsSchema) },
+    maxTokens: 16000,
+    effort: "low",
     system: `Convert notes about scholarship links into the given structure: one entry per link sent, using the link exactly as sent. Use only what the notes say.\n\n${LINK_RULES}\n\nDates are YYYY-MM-DD. amountMin and amountMax are total dollars a winner gets, null when not stated.`,
-    messages: [{ role: "user", content: `Today: ${today}\n\nLinks sent:\n${links.join("\n")}\n\nNotes:\n\n${notes}` }],
+    content: `Today: ${today}\n\nLinks sent:\n${links.join("\n")}\n\nNotes:\n\n${notes}`,
   });
-  if (parsed.stop_reason === "refusal" || !parsed.parsed_output) throw new Error("the page reader's notes couldn't be structured");
 
-  const byKey = new Map(parsed.parsed_output.links.map((r) => [urlKey(r.link), r]));
+  const byKey = new Map(parsed.value.links.map((r) => [urlKey(r.link), r]));
   return links.map(
     (link) =>
       byKey.get(urlKey(link)) ?? { link, outcome: "not_figured_out" as const, reason: "The page reader didn't report on this link.", scholarships: [] },

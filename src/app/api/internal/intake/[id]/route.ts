@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { applyIntake, confirmIntake, ignoreIntake } from "@/lib/intake";
-import { previewIntakeWithAI } from "@/lib/intake-ai";
+import { previewIntakeWithAI, readIntakeWithAI } from "@/lib/intake-ai";
 import { internalAllowed } from "@/lib/internal-auth";
 
 export const dynamic = "force-dynamic";
@@ -38,5 +38,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/internal/intake
       return Response.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 400 });
     }
   }
-  return Response.json({ ok: false, error: 'op must be "apply", "amend", "ignore" or "preview"' }, { status: 400 });
+  if (body?.op === "read") {
+    // Read a failed item again through the API, as if it had just arrived (the sender gets the reply).
+    const db = await getDb();
+    const rows = await db.update(schema.intakeItems).set({ status: "pending", reason: "" }).where(and(eq(schema.intakeItems.id, id), eq(schema.intakeItems.status, "failed"))).returning({ id: schema.intakeItems.id });
+    if (!rows.length) return Response.json({ ok: false, error: "no failed item with that id" }, { status: 400 });
+    await readIntakeWithAI(id);
+    const item = await db.query.intakeItems.findFirst({ where: eq(schema.intakeItems.id, id) });
+    return Response.json({ ok: item?.status !== "failed", status: item?.status, reason: item?.reason, summary: item?.summary, applied: item?.applied, notices: item?.notices });
+  }
+  return Response.json({ ok: false, error: 'op must be "apply", "amend", "ignore", "preview" or "read"' }, { status: 400 });
 }
