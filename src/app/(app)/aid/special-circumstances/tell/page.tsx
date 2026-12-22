@@ -36,8 +36,9 @@ export default async function TellPage() {
           <div>
             <Kicker>Your story</Kicker>
             <p className="mt-1 text-sm text-muted">
-              Say all of it. You don&apos;t have to decide what matters: the next steps sort what moves a number from what doesn&apos;t, and
-              ask about anything that&apos;s missing.
+              This is your first pass, not the letter. Say all of it, the way you&apos;d tell a friend, and don&apos;t polish it. We build the
+              strongest case from it, then walk you through anything that needs a fact, a decision or better wording. You won&apos;t have to
+              come back and rewrite this.
             </p>
           </div>
           <StoryForm initial={appeal.notes} hasCase={Boolean(row) || Boolean(appeal.caseRequestedAt)} auto={auto} />
@@ -133,7 +134,7 @@ export default async function TellPage() {
         {progress.told ? <BuildCaseButton auto={auto} label={row ? "Build it again" : "Build my case"} /> : <p className="text-sm text-muted">Save your story or add a file first.</p>}
       </Card>
 
-      {(row || appeal.caseRequestedAt) && <NextStep href={`${BASE}/interview`}>Next: the interview →</NextStep>}
+      {(row || appeal.caseRequestedAt) && <NextStep href={`${BASE}/interview`}>Next: sort it out →</NextStep>}
     </div>
   );
 }

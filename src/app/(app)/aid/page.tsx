@@ -122,7 +122,7 @@ export default async function AidPage() {
       ? p.requested
         ? "Your story is in. The case is being built, and we'll email you when it's ready."
         : "Your story is in. Build your case next."
-      : [p.openQuestions ? `${p.openQuestions} open in the interview` : "Interview settled", p.proofsTotal ? `${p.proofsDone} of ${p.proofsTotal} documents settled` : null, p.stale ? "case out of date" : null]
+      : [p.openQuestions ? `${p.openQuestions} to sort out` : "Everything sorted out", p.proofsTotal ? `${p.proofsDone} of ${p.proofsTotal} documents settled` : null, p.stale ? "case out of date" : null]
           .filter(Boolean)
           .join(" · ");
 

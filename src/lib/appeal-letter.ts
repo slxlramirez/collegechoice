@@ -239,7 +239,7 @@ export async function schoolPackets(householdId: string): Promise<SchoolPacket[]
     if (!live.length) problems.push("None of the case's requests fit this school's forms.");
     if (!fit.studentId) notes.push("Add the student's ID at this school if you have it. Offices file by it.");
     const figureless = live.filter((r) => /^missing\b/i.test(r.figure.trim()));
-    if (figureless.length) notes.push(`No figure yet for: ${figureless.map((r) => r.label.toLowerCase()).join(", ")}. Answer the interview and rebuild the case.`);
+    if (figureless.length) notes.push(`No figure yet for: ${figureless.map((r) => r.label.toLowerCase()).join(", ")}. Finish Sort it out and rebuild the case.`);
     return {
       school: fit,
       letter: letterRow ? letterFor(letterRow.data, sender, fit, listed) : null,

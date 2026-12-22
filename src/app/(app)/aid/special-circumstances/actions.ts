@@ -9,6 +9,7 @@ import { requireParent } from "@/lib/auth";
 import { APPEAL_TYPES, MAX_APPEAL_FILES, MAX_APPEAL_FILE_BYTES, decideProposal, isDocType } from "@/lib/appeal";
 import { analyzeAppeal, appealAutoEnabled } from "@/lib/appeal-ai";
 import { getCase, saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
+import { settledAnswer, sortItems } from "@/lib/appeal-sort";
 import { analyzeCase, caseAutoEnabled } from "@/lib/appeal-case-ai";
 import { editLetter, saveSender } from "@/lib/appeal-letter";
 import { draftLetter } from "@/lib/appeal-letter-ai";
@@ -85,7 +86,7 @@ export async function decideFact(formData: FormData): Promise<void> {
 }
 
 /**
- * Saves the story. "Save and continue" (intent = continue) then goes on to the interview, building
+ * Saves the story. "Save and continue" (intent = continue) then goes on to Sort it out, building
  * the case on the way when there isn't one yet: right away through the API, else queued for a review.
  */
 export async function saveAppealNotes(_prev: AppealState, formData: FormData): Promise<AppealState> {
@@ -98,7 +99,7 @@ export async function saveAppealNotes(_prev: AppealState, formData: FormData): P
   refresh();
   const hasCase = Boolean(await getCase(me.householdId)) || Boolean(packet?.caseRequestedAt);
   if (formData.get("intent") !== "continue") {
-    return { status: "saved", message: hasCase ? "Saved." : "Saved. Build your case to go on to the interview." };
+    return { status: "saved", message: hasCase ? "Saved." : "Saved. Build your case to go on to Sort it out." };
   }
   if (!hasCase) {
     const built = await buildCase(me);
@@ -183,6 +184,34 @@ export async function answerQuestion(_prev: AppealState, formData: FormData): Pr
   await saveInterviewAnswer(me.householdId, me.id, { id, question: String(formData.get("question") ?? ""), why: String(formData.get("why") ?? ""), answer });
   refresh();
   return { status: "saved", message: answer.trim() ? "Saved." : "Cleared." };
+}
+
+/**
+ * Settles one item on Sort it out (form: id, mode, text; see settledAnswer) and goes on to the next
+ * open one. The wording and options come from the case, never from the form. An empty box settles
+ * nothing and stays on the item.
+ */
+export async function settleItem(formData: FormData): Promise<void> {
+  const me = await requireParent();
+  const id = String(formData.get("id") ?? "");
+  const row = await getCase(me.householdId);
+  const item = row ? sortItems(row.data).find((i) => i.id === id) : undefined;
+  if (!item) redirect(`${PATH}/interview`);
+  const [mode, pick] = String(formData.get("mode") ?? "").split(":");
+  const answer = settledAnswer(item, mode, mode === "pick" ? (pick ?? "") : String(formData.get(`text-${mode}`) ?? ""));
+  if (!answer) redirect(`${PATH}/interview?at=${encodeURIComponent(id)}`);
+  await saveInterviewAnswer(me.householdId, me.id, { id, question: item.title, why: item.fix || item.detail, answer });
+  refresh();
+  redirect(`${PATH}/interview`);
+}
+
+/** Puts a settled item back in the list to settle again, or drops an earlier answer (form: id). */
+export async function reopenItem(formData: FormData): Promise<void> {
+  const me = await requireParent();
+  const id = String(formData.get("id") ?? "");
+  await saveInterviewAnswer(me.householdId, me.id, { id, question: "", why: "", answer: "" });
+  refresh();
+  redirect(`${PATH}/interview?at=${encodeURIComponent(id)}`);
 }
 
 /** Marks a checklist item (form: key, mark = requested | not_needed | clear). */

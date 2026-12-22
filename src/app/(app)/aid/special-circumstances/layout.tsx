@@ -21,7 +21,7 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
     { href: `${BASE}/tell`, label: "Tell it", note: p.told ? "Saved" : "Start here", done: p.told },
     {
       href: `${BASE}/interview`,
-      label: "Interview",
+      label: "Sort it out",
       note: !p.hasCase ? "After your story" : p.openQuestions ? `${p.openQuestions} open` : "Nothing open",
       done: p.hasCase && p.openQuestions === 0,
     },

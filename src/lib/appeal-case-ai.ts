@@ -12,7 +12,7 @@ import { AppealCaseSchema, type AppealCase } from "./appeal-case-schema";
 // Builds the special-circumstances case through the API (Claude Opus 5.5, the same careful read
 // as the plan in appeal-ai.ts). On when APPEAL_AUTO=1 and there's a key; otherwise the request
 // waits and the case is written in a Claude Code session (deploy/appeal.sh case-pending).
-// The interview is a loop (read, answer the questions, read again), so each household gets a
+// Sort it out is a loop (read, settle what's open, read again), so each household gets a
 // monthly number of reads; every read is recorded in ai_requests with its tokens and cost.
 
 const MODEL = "claude-opus-5-5";
@@ -33,8 +33,9 @@ Write the case:
 - points: go through everything the family raised and decide. Lead with recent, dated, documented evidence (for example a return to work that had to stop). Keep what moves a number or proves a claim. Reword anything that could be misread or isn't quite accurate as said (a parent described as healthy who also can't work full-time; "only earner" when a spouse earns part-time). Cut what any family could say (the market, a possible layoff), lifestyle evidence that moves no number (cars, repairs), and repeated gratitude or apology.
 - claims: two to five, each true exactly as written. For each proof say whether it is required (the claim doesn't stand without it: usually the physician's letter, the tax returns, the insurer statements behind a medical figure) or optional (it strengthens the claim, or is only sent if the office asks). Never state a diagnosis or medical conclusion in your own words beyond what the family or a document says; the physician's letter supplies the wording.
 - requests: only ones a claim supports. Give the figure from the documents or answers, or say which number is missing. A savings request needs a bounded figure with a basis. Home equity matters only at schools that use the CSS Profile.
-- conflicts: where two sources disagree (dates, amounts, who works), and any statement that would be untrue if sent as written, with the truthful wording.
-- questions: what is still unknown and would change the letter, a request or the proof list. Ask for one fact each. Never ask something already answered in "interview" or "answers", and keep the id of a question from the previous case if you ask it again.
+- conflicts: where two sources disagree (dates, amounts, who works), and any statement that would be untrue or misread if sent as written. The family settles each one with a click or one short answer, and never has to go back and edit their story, so give each the way to settle it. wording: quote what they wrote in "said" and write the sentence the letter will use in "suggest", true as written, in their voice, from what they or a document said (never a placeholder; if it needs a fact you don't have, make that a separate fact item or question). fact: put the one question in "ask". choice: give two to four answers in "options", each complete on its own. Every "reword" point that changes what the letter says belongs here as a wording item.
+- questions: what is still unknown and would change the letter, a request or the proof list. Ask for one fact each, and never one a conflict already asks.
+- "interview" holds what the family already settled, by id. "Use this wording: ..." and "My wording: ..." are wordings they agreed to: use them in the points and claims and don't raise that item again. "Not right: ..." is their correction: take it as the truth, and raise the item again only with a new proposal that fits it. Never ask something already answered in "interview" or "answers", and keep the id of a conflict or question from the previous case if you raise it again.
 - leaveOut: documents and details this family should not send, with the reason. Government benefits the family isn't seeking, and full medical records, stay out.
 - facts: figures the documents state that fill in the family's answers (adjusted gross income per tax year, yearly medical costs, the year the condition began, its effect on work, who is affected). Only what a document says, with the file name and the line.
 

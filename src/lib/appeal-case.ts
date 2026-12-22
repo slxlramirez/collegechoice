@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { CLAIMS, LEAVE_OUT, OFFICE_BASICS, PROOFS, REQUESTS, proofDef, requestDef, requestFit, usesCssProfile, type FormFit } from "./aid-catalog";
 import { appealContext, getAppeal, offeredFacts } from "./appeal";
 import { AppealCaseSchema, PROOF_MARKS, type AppealCase, type InterviewAnswer, type ProofMark } from "./appeal-case-schema";
+import { sortProgress } from "./appeal-sort";
 
 // The case behind Special circumstances: stored reads, the interview answers that feed the next
 // one, the proof checklist, and how the case's requests land at each school. Parents only (every
@@ -23,6 +24,10 @@ export async function saveCase(householdId: string, input: unknown, source: "ses
   const data = parsed.data;
   const ids = new Set(data.claims.map((c) => c.id));
   if (ids.size !== data.claims.length) return { ok: false, error: "claims: ids must be unique" };
+  const itemIds = [...data.conflicts.map((x) => x.id), ...data.questions.map((q) => q.id)];
+  if (new Set(itemIds).size !== itemIds.length || itemIds.some((id) => !id.trim())) return { ok: false, error: "conflicts and questions: every id must be set and unique across both" };
+  const loose = data.conflicts.find((x) => (x.kind === "wording" && (!x.said.trim() || !x.suggest.trim())) || (x.kind === "fact" && !x.ask.trim()) || (x.kind === "choice" && x.options.length < 2));
+  if (loose) return { ok: false, error: `conflicts: ${loose.id} needs its way to settle it (wording: said and suggest; fact: ask; choice: two or more options)` };
   const orphan = data.requests.find((r) => !r.claimIds.length || r.claimIds.some((id) => !ids.has(id)));
   if (orphan) return { ok: false, error: `requests: ${orphan.key} must name the claims that support it` };
   const db = await getDb();
@@ -193,8 +198,7 @@ export async function caseContext(householdId: string) {
 export async function caseProgress(householdId: string) {
   const [appeal, row] = await Promise.all([getAppeal(householdId), getCase(householdId)]);
   const c = row?.data ?? null;
-  const answered = new Set(appeal.interview.map((a) => a.id));
-  const open = (c?.questions ?? []).filter((q) => !answered.has(q.id)).length;
+  const open = c ? sortProgress(c, appeal.interview).open.length : 0;
   const proofs = c ? proofChecklist(c, appeal.files, appeal.proofStatus) : [];
   const told = appeal.notes.trim() !== "" || Object.keys(appeal.answers).length > 0 || appeal.files.length > 0;
   // anything the family changed after the case was written
@@ -208,7 +212,7 @@ export async function caseProgress(householdId: string) {
     hasCase: Boolean(c),
     stale: Boolean(row) && changedAt > row!.createdAt.getTime() + 2000,
     requested: appeal.caseRequestedAt,
-    openQuestions: open + (c?.conflicts.length ?? 0) + appeal.proposals.filter((p) => p.status === "proposed").length,
+    openQuestions: open + appeal.proposals.filter((p) => p.status === "proposed").length,
     proofsDone: proofs.filter((p) => p.state === "have" || p.state === "not_needed").length,
     proofsTotal: proofs.length,
     requiredOpen: proofs.filter((p) => p.required && p.state !== "have" && p.state !== "not_needed").length,

@@ -23,6 +23,12 @@ export type ProofNeed = (typeof PROOF_NEEDS)[number];
 
 export const DECIDES = ["letter", "request", "proof"] as const;
 
+// How something that doesn't add up gets settled on the Sort it out step (appeal-sort.ts):
+// wording: the letter says it differently, and the family agrees to the new words;
+// fact: one fact is missing, and the family types it; choice: the family picks one of a few answers.
+export const FIX_KINDS = ["wording", "fact", "choice"] as const;
+export type FixKind = (typeof FIX_KINDS)[number];
+
 export const AppealCaseSchema = z.object({
   argument: z.string().describe("One or two sentences: the single point the whole packet makes, in plain words"),
   formsRead: z.string().describe("One sentence: how the aid forms read this family without that context"),
@@ -67,12 +73,18 @@ export const AppealCaseSchema = z.object({
   conflicts: z
     .array(
       z.object({
+        id: z.string().describe("Short slug, unique among conflicts and questions, stable across reads for the same issue"),
         what: z.string().describe("What doesn't agree, or what would be untrue if sent as written"),
         sources: z.string().describe("Where each version comes from, e.g. 'your notes say 2003; the draft letter says 1997'"),
-        fix: z.string().describe("What to confirm or how to word it truthfully"),
+        fix: z.string().describe("One sentence: what settling it does for the letter"),
+        kind: z.enum(FIX_KINDS).describe("wording: the letter should say it differently; fact: one fact settles it; choice: the family picks between a few answers"),
+        said: z.string().describe("wording: the phrase as the family wrote it, quoted exactly; \"\" otherwise"),
+        suggest: z.string().describe("wording: the sentence the letter will use instead, true as written, in the family's voice, using only what they or a document said; \"\" otherwise"),
+        ask: z.string().describe("fact: the one question to answer, in a sentence or a number; \"\" otherwise"),
+        options: z.array(z.string()).describe("choice: two to four short answers to pick from, each a full answer on its own; [] otherwise"),
       }),
     )
-    .describe("Contradictions between sources, and statements that aren't quite true; [] if none"),
+    .describe("Contradictions between sources, and statements that aren't quite true, each with the way to settle it; [] if none"),
   questions: z
     .array(
       z.object({

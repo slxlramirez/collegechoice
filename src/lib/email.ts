@@ -417,7 +417,7 @@ const APPEAL_COPY: Record<AppealKind, { queuedSubject: string; queuedHeading: st
     queued: "We have your story and everything you added to it. Your case is being written from it now, by a person in a review, not on the spot.",
     readySubject: "Your case is ready",
     readyHeading: "Your case is ready",
-    ready: "Your case is built. It starts with a few questions for you: the answers make it stronger. After that come the case itself, the letter and the documents to gather.",
+    ready: "Your case is built. It starts with a short list to sort out, one at a time: a fact here, a choice there, wording to agree to. After that come the case itself, the letter and the documents to gather.",
     cta: "Open your case",
   },
   letter: {

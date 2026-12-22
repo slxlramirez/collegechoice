@@ -58,7 +58,7 @@ export function UploadForm({ docType, label = "Add to the packet" }: { docType?:
 
 /**
  * The story in the family's own words: everything, unedited. Deciding what's worth saying is the
- * case's job. "Save and continue" saves and goes on to the interview, building the case first when
+ * case's job. "Save and continue" saves and goes on to Sort it out, building the case first when
  * there isn't one yet (`hasCase` false); plain "Save" stays on the page.
  */
 export function StoryForm({ initial, hasCase, auto }: { initial: string; hasCase: boolean; auto: boolean }) {
