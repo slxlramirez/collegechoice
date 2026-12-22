@@ -9,7 +9,7 @@ import { requireParent } from "@/lib/auth";
 import { APPEAL_TYPES, MAX_APPEAL_FILES, MAX_APPEAL_FILE_BYTES, decideProposal, isDocType } from "@/lib/appeal";
 import { analyzeAppeal, appealAutoEnabled } from "@/lib/appeal-ai";
 import { getCase, saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
-import { settledAnswer, sortItems } from "@/lib/appeal-sort";
+import { settledAnswer, sortItems, sortProgress } from "@/lib/appeal-sort";
 import { analyzeCase, caseAutoEnabled } from "@/lib/appeal-case-ai";
 import { editLetter, saveSender } from "@/lib/appeal-letter";
 import { draftLetter } from "@/lib/appeal-letter-ai";
@@ -201,6 +201,14 @@ export async function settleItem(formData: FormData): Promise<void> {
   const answer = settledAnswer(item, mode, mode === "pick" ? (pick ?? "") : String(formData.get(`text-${mode}`) ?? ""));
   if (!answer) redirect(`${PATH}/interview?at=${encodeURIComponent(id)}`);
   await saveInterviewAnswer(me.householdId, me.id, { id, question: item.title, why: item.fix || item.detail, answer });
+  // That was the last one: what they settled changes the case, so ask for the rewrite now instead of
+  // leaving a button to find. Through the API the rebuild takes a minute and counts against the
+  // month's reads, so there it stays their click.
+  if (!caseAutoEnabled()) {
+    const db = await getDb();
+    const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
+    if (packet && !packet.caseRequestedAt && sortProgress(row!.data, packet.interview).open.length === 0) await buildCase(me);
+  }
   refresh();
   redirect(`${PATH}/interview`);
 }

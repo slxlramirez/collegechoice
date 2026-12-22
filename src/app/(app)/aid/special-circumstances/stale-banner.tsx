@@ -10,7 +10,8 @@ export function StaleBanner({ builtAt, requested, auto, sorted = false }: { buil
   if (requested && !auto) {
     return (
       <Card className="border-accent/40 text-sm">
-        <strong>Update requested {when(requested)}.</strong> Your case is rebuilt in the next review, with everything you&apos;ve added since.
+        <strong>Your case is being rewritten.</strong> Asked {when(requested)}, with everything you&apos;ve settled and added since it was
+        built. It&apos;s done in a review, not on the spot, and we&apos;ll email you when it&apos;s ready.
       </Card>
     );
   }

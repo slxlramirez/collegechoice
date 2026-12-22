@@ -5,7 +5,7 @@ import { getDb, schema } from "@/db";
 import { CLAIMS, LEAVE_OUT, OFFICE_BASICS, PROOFS, REQUESTS, proofDef, requestDef, requestFit, usesCssProfile, type FormFit } from "./aid-catalog";
 import { appealContext, getAppeal, offeredFacts } from "./appeal";
 import { AppealCaseSchema, PROOF_MARKS, type AppealCase, type InterviewAnswer, type ProofMark } from "./appeal-case-schema";
-import { sortProgress } from "./appeal-sort";
+import { liveAnswers, sortProgress } from "./appeal-sort";
 
 // The case behind Special circumstances: stored reads, the interview answers that feed the next
 // one, the proof checklist, and how the case's requests land at each school. Parents only (every
@@ -180,7 +180,8 @@ export async function caseContext(householdId: string) {
   return {
     story: appeal.notes,
     answers: context.story,
-    interview: appeal.interview.map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
+    // a wording agreed to under an item the latest case dropped no longer stands
+    interview: liveAnswers(previous?.data ?? null, appeal.interview).map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
     files: appeal.files.map((f) => ({ id: f.id, filename: f.filename, docType: f.docType })),
     family: context.family,
     schools: context.schools.map((s) => ({ name: s.name, state: s.state, status: s.status, setting: s.setting, aidFormsRequired: s.aidFormsRequired, usesCssProfile: usesCssProfile(s.aidFormsRequired), meritAidPerYear: s.meritAidPerYear, needAidPerYear: s.needAidPerYear })),

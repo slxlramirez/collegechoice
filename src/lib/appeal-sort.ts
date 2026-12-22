@@ -73,6 +73,18 @@ export function settledAnswer(item: SortItem, mode: string, text: string): strin
   return mode === "answer" ? t : null;
 }
 
+/**
+ * The answers that still stand. A wording the family agreed to belongs to the case that proposed
+ * it: once a newer case no longer lists that item (it was replaced, or the facts changed), the
+ * agreement is dropped, so an out-of-date sentence can't reach the next read or the letter.
+ * Facts and choices are kept whatever the case asks now.
+ */
+export function liveAnswers<A extends { id: string; answer: string }>(c: AppealCase | null, interview: A[]): A[] {
+  if (!c) return interview;
+  const ids = new Set(sortItems(c).map((i) => i.id));
+  return interview.filter((a) => ids.has(a.id) || !(a.answer.startsWith(USE_PREFIX) || a.answer.startsWith(OWN_PREFIX)));
+}
+
 /** Open items first to last, and the settled ones with what was decided. */
 export function sortProgress(c: AppealCase, interview: InterviewAnswer[]) {
   const answers = new Map(interview.map((a) => [a.id, a]));
@@ -82,7 +94,7 @@ export function sortProgress(c: AppealCase, interview: InterviewAnswer[]) {
     open: items.filter((i) => !answers.has(i.id)),
     settled: items.filter((i) => answers.has(i.id)).map((i) => ({ item: i, answer: answers.get(i.id)! })),
     // answers to questions an earlier case asked and this one doesn't
-    earlier: interview.filter((a) => !ids.has(a.id)),
+    earlier: liveAnswers(c, interview).filter((a) => !ids.has(a.id)),
     total: items.length,
   };
 }
