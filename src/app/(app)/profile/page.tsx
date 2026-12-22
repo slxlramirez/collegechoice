@@ -55,12 +55,12 @@ function AppearanceCard({ theme, colorMode }: { theme: string; colorMode: string
 }
 
 /** Which emails this person gets beyond the game plan's due-date reminders. Per person, like Appearance. */
-function EmailsCard({ notifyScholarships, isStudent }: { notifyScholarships: boolean; isStudent: boolean }) {
+function EmailsCard({ notifyScholarships, notifyPlan, isStudent }: { notifyScholarships: boolean; notifyPlan: boolean; isStudent: boolean }) {
   return (
     <Card>
       <h2 className="font-display text-xl font-bold tracking-tight">Emails</h2>
       <p className="mb-4 mt-1 text-sm text-muted">What we email you about.</p>
-      <NotifyForm scholarships={notifyScholarships} isStudent={isStudent} />
+      <NotifyForm scholarships={notifyScholarships} plan={notifyPlan} isStudent={isStudent} />
     </Card>
   );
 }
@@ -91,7 +91,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         <Card>
           <FamilyForm initial={family} studentName={studentFirst} />
         </Card>
-        <EmailsCard notifyScholarships={user.notifyScholarships} isStudent={false} />
+        <EmailsCard notifyScholarships={user.notifyScholarships} notifyPlan={user.notifyPlan} isStudent={false} />
         <AppearanceCard theme={user.theme} colorMode={user.colorMode} />
       </div>
     );
@@ -245,7 +245,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         </p>
         <StudentLoanForm mode={p.studentLoan ?? "off"} perYear={p.studentLoanPerYear ?? null} whose={isStudent ? "your" : `${first}'s`} />
       </Card>
-      {isStudent && <EmailsCard notifyScholarships={user.notifyScholarships} isStudent />}
+      {isStudent && <EmailsCard notifyScholarships={user.notifyScholarships} notifyPlan={user.notifyPlan} isStudent />}
       {isStudent && <AppearanceCard theme={user.theme} colorMode={user.colorMode} />}
     </div>
   );

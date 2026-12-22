@@ -253,6 +253,53 @@ export function scholarshipNoticeEmail(o: {
 }
 
 /**
+ * What changed in the game plan (src/lib/plan-recap.ts), school by school, and what's due next.
+ * Everyone in the family gets the same facts; only the wording and the transcript link differ.
+ */
+export function planRecapEmail(o: {
+  to: string;
+  name: string; // the recipient's first name, may be ""
+  actor: string; // who made the changes, first name; "" when it's the recipient
+  shared: boolean; // someone else in the family got it as well
+  withGuide: boolean; // some of it came from a conversation with the plan guide
+  groups: { school: string; changes: string[] }[]; // school "" = the whole plan
+  next: { title: string; school: string; when: string }[];
+  planLink: string;
+  transcriptLink: string | null;
+}): Mail {
+  const n = o.groups.reduce((t, g) => t + g.changes.length, 0);
+  const count = `${n} change${n === 1 ? "" : "s"}`;
+  const subject = o.actor ? `${o.actor} updated the game plan: ${count}` : `Your game plan recap: ${count}`;
+  const how = o.withGuide ? " with the plan guide" : "";
+  const intro = `${o.name ? `Hi ${o.name}. ` : ""}${o.actor ? `${o.actor} made ${count} to the game plan${how}.` : `You made ${count} to the game plan${how}.${o.shared ? " Your family got this recap too." : ""}`}`;
+  const footer = "You get this when the game plan changes. Turn it off on your Profile page. Replies to this email aren't read.";
+  const head = (t: string) => `<p style="margin:16px 0 4px;font-size:15px;font-weight:700">${escapeHtml(t)}</p>`;
+  const list = (items: string[]) => `<ul style="margin:0 0 12px;padding-left:20px;line-height:1.5">${items.map((i) => `<li style="margin:4px 0">${i}</li>`).join("")}</ul>`;
+  const nextLine = (x: { title: string; school: string; when: string }) => `${x.title}${x.school ? ` (${x.school})` : ""}, ${x.when}`;
+  const blocks = [
+    `<p style="margin:0 0 12px;line-height:1.5">${escapeHtml(intro)}</p>`,
+    ...o.groups.map((g) => head(g.school || "Across the plan") + list(g.changes.map(escapeHtml))),
+    o.next.length ? `<div style="margin:20px 0;padding:4px 16px 4px;background:#faf5ef;border-radius:12px">${head("Coming up next")}${list(o.next.map((x) => escapeHtml(nextLine(x))))}</div>` : "",
+    o.transcriptLink ? `<p style="margin:0 0 20px"><a href="${o.transcriptLink}" style="color:#4a1d45;font-weight:600">Read the conversation</a></p>` : "",
+  ].join("");
+  return {
+    to: o.to,
+    subject,
+    text: [
+      intro,
+      ...o.groups.map((g) => `${g.school || "Across the plan"}\n${g.changes.map((c) => `- ${c}`).join("\n")}`),
+      o.next.length ? `Coming up next\n${o.next.map((x) => `- ${nextLine(x)}`).join("\n")}` : "",
+      `See the plan: ${o.planLink}`,
+      o.transcriptLink ? `Read the conversation: ${o.transcriptLink}` : "",
+      footer,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    html: layoutBlocks("Game plan recap", blocks, o.planLink, "See the plan", escapeHtml(footer)),
+  };
+}
+
+/**
  * The reply to an emailed school email once it's been read: what changed, what was already on file
  * and so not added again, and which new to-dos have no date (those get no reminders). Threads
  * under the forwarded email when its Message-ID is known.

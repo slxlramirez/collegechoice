@@ -29,6 +29,7 @@ const SOURCE_LABEL: Record<string, string> = {
   manual: "by hand",
   review: "fixed in review",
   research: "from research",
+  chat: "with the plan guide",
 };
 
 const AWARD_LABEL = { merit: "Merit", need: "Need-based grant", work_study: "Work-study", loan: "Loan" } as const;
@@ -196,7 +197,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
             <People schoolId={id} contacts={contacts} />
           </Section>
 
-          <Section title="Game plan for this school" aside={<Link href="/plan" className="text-sm text-brand hover:underline">All schools →</Link>}>
+          <Section title="Game plan for this school" aside={<Link href={`/plan/schools#plan-${id}`} className="text-sm text-brand hover:underline">Every step, by school →</Link>}>
             {tasks.length ? (
               <ul className="divide-y divide-line">
                 {tasks.map((t) => (

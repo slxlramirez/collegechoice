@@ -23,7 +23,7 @@ export const INTAKE_SOURCES = ["email", "paste"] as const;
 export const INTAKE_STATUSES = ["pending", "processing", "applied", "held", "ignored", "failed", "duplicate"] as const;
 export type IntakeStatus = (typeof INTAKE_STATUSES)[number];
 
-export const CHANGE_SOURCES = ["email", "paste", "manual", "review", "research"] as const;
+export const CHANGE_SOURCES = ["email", "paste", "manual", "review", "research", "chat"] as const;
 export type ChangeSource = (typeof CHANGE_SOURCES)[number];
 
 export const SCHOLARSHIP_STATUSES = ["new", "interested", "applying", "submitted", "won", "not_selected", "not_eligible", "skipped"] as const;

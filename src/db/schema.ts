@@ -80,6 +80,8 @@ export const users = pgTable(
     colorMode: text("color_mode").notNull().default("system"),
     // Email me when someone else in the family adds a scholarship to the board (src/lib/scholarship-notices.ts).
     notifyScholarships: boolean("notify_scholarships").notNull().default(true),
+    // Email me a recap when the game plan changes, in a chat with the guide or by hand (src/lib/plan-recap.ts).
+    notifyPlan: boolean("notify_plan").notNull().default(true),
     // Finished the first-sign-in welcome (/welcome). Until then every app page sends them there.
     welcomedAt: timestamp("welcomed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -223,6 +225,9 @@ export const tasks = pgTable(
     owner: taskOwnerEnum("owner").notNull().default("both"),
     url: text("url").notNull().default(""),
     source: taskSourceEnum("source").notNull().default("manual"),
+    // The standard game-plan step this to-do is for (src/lib/game-plan-catalog.ts), e.g. "fafsa".
+    // "" when nobody has said; milestoneOf() then reads it from the title.
+    milestone: text("milestone").notNull().default(""),
     done: boolean("done").notNull().default(false),
     doneById: text("done_by_id").references(() => users.id, { onDelete: "set null" }),
     doneAt: timestamp("done_at", { withTimezone: true }),
@@ -230,6 +235,84 @@ export const tasks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("tasks_household_idx").on(t.householdId), index("tasks_school_idx").on(t.schoolId)],
+);
+
+// What a school's game plan holds besides its to-dos (src/lib/game-plan.ts): where the student ranks
+// it and why, standard steps that don't apply there, and notes. The steps themselves are `tasks`.
+export type PlanNote = { id: string; text: string; userId: string; by: string; at: string };
+export const schoolPlans = pgTable(
+  "school_plans",
+  {
+    schoolId: text("school_id")
+      .primaryKey()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    rank: integer("rank"), // 1 = most wanted; null = not ranked yet
+    why: text("why").notNull().default(""), // the reason for its place, in the student's words
+    skipped: jsonb("skipped").$type<string[]>().notNull().default([]), // step keys marked "not needed here"
+    notes: jsonb("notes").$type<PlanNote[]>().notNull().default([]), // the whole family sees these
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("school_plans_household_idx").on(t.householdId)],
+);
+
+// Conversations with the plan guide (src/lib/plan-chat.ts), kept word for word. Parents can read the
+// student's and each other's; the student can read only their own.
+export const planChats = pgTable(
+  "plan_chats",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }), // they pressed "Finish"
+  },
+  (t) => [index("plan_chats_household_idx").on(t.householdId, t.lastMessageAt)],
+);
+
+export const planMessages = pgTable(
+  "plan_messages",
+  {
+    id: text("id").primaryKey(),
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => planChats.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    text: text("text").notNull(),
+    changes: jsonb("changes").$type<string[]>().notNull().default([]), // what this reply changed in the plan
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("plan_messages_chat_idx").on(t.chatId, t.createdAt)],
+);
+
+// Every change to the game plan that the family hasn't been emailed about yet, and those it has
+// (recap_at set). The change log keeps the permanent history; this is the recap's queue.
+export const planChanges = pgTable(
+  "plan_changes",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    chatId: text("chat_id").references(() => planChats.id, { onDelete: "set null" }), // null = made by hand
+    schoolName: text("school_name").notNull().default(""),
+    kind: text("kind", { enum: ["check", "step", "todo", "rank", "status", "note"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    summary: text("summary").notNull(),
+    recapAt: timestamp("recap_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("plan_changes_pending_idx").on(t.recapAt, t.createdAt)],
 );
 
 // Reminder emails already sent (src/lib/reminders.ts): one row per to-do, due date, step and
@@ -327,7 +410,7 @@ export const changeLog = pgTable(
       .references(() => households.id, { onDelete: "cascade" }),
     schoolId: text("school_id"),
     schoolName: text("school_name").notNull().default(""),
-    entity: text("entity", { enum: ["school", "award", "task", "scholarship", "profile", "contact"] }).notNull(),
+    entity: text("entity", { enum: ["school", "award", "task", "scholarship", "profile", "contact", "plan"] }).notNull(),
     entityId: text("entity_id").notNull(),
     summary: text("summary").notNull(),
     before: jsonb("before"),
@@ -586,6 +669,10 @@ export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type Award = typeof awards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+export type SchoolPlanRow = typeof schoolPlans.$inferSelect;
+export type PlanChat = typeof planChats.$inferSelect;
+export type PlanMessage = typeof planMessages.$inferSelect;
+export type PlanChange = typeof planChanges.$inferSelect;
 export type Household = typeof households.$inferSelect;
 export type IntakeItem = typeof intakeItems.$inferSelect;
 export type Scholarship = typeof scholarships.$inferSelect;

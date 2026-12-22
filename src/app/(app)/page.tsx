@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
@@ -114,6 +114,9 @@ export default async function HomePage() {
       }
     : null;
 
+  // Until the schools are in order, Home points at the per-school plan.
+  const planStarted = await db.query.schoolPlans.findFirst({ where: and(eq(schema.schoolPlans.householdId, user.householdId), isNotNull(schema.schoolPlans.rank)) });
+
   const daysLeft = daysUntil(DECISION_DAY);
   const steps = STEPS.filter((s) => isParent || s.who !== "parent");
 
@@ -182,6 +185,22 @@ export default async function HomePage() {
               Keep going →
             </Link>
           )}
+        </Card>
+      )}
+
+      {gapRows.length > 0 && !planStarted && (
+        <Card className="flex flex-col gap-3 border-brand/40 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold">{isParent ? "A game plan for every school" : "Build your game plan"}</p>
+            <p className="text-sm text-muted">
+              {isParent && student
+                ? `${student.name.split(" ")[0]} puts the schools in order and plans each one. You can add to it, and you'll get a recap when it changes.`
+                : "Put the schools in order, then work out what each one needs and by when."}
+            </p>
+          </div>
+          <Link href={isParent ? "/plan/schools" : "/plan/guide"} className="shrink-0 rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-brand-ink">
+            {isParent ? "See the plan" : "Start"}
+          </Link>
         </Card>
       )}
 

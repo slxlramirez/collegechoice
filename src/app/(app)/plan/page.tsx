@@ -9,6 +9,7 @@ import { Card } from "@/components/ui";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { TaskItem } from "@/components/plan";
 import { AddTaskForm } from "@/components/plan-forms";
+import { PlanTabs } from "./tabs";
 
 export const metadata = { title: "Game plan · Keep Your Kidneys" };
 
@@ -72,6 +73,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           </div>
         }
       />
+      <PlanTabs active="dates" />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (

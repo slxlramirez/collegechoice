@@ -14,6 +14,8 @@ import { parseSchoolForm, STATUS_LABELS } from "@/lib/schools";
 import { matchAward } from "@/lib/awards";
 import { scheduleOutlookRefresh } from "@/lib/outlook-refresh";
 import { logChanges } from "@/lib/history";
+import { queueForRecap, syncAidForms } from "@/lib/game-plan";
+import { shortDate } from "@/lib/format";
 import { syncScholarshipFromTask } from "@/lib/scholarship-tracking";
 
 // Schools, aid and the game plan are shared by the whole household: the student and every
@@ -243,8 +245,10 @@ export async function toggleTask(formData: FormData): Promise<void> {
   if (t && !(await syncScholarshipFromTask(me, t.id, done, "checked off on the game plan"))) {
     const school = t.schoolId ? await db.query.schools.findFirst({ where: eq(schema.schools.id, t.schoolId) }) : undefined;
     await logChanges([{ householdId: me.householdId, schoolId: t.schoolId, schoolName: school?.name ?? "", entity: "task", entityId: t.id, summary: `${done ? "Checked off" : "Unchecked"}: ${t.title}`, before: { done: !done }, after: { done }, source: "manual", userId: me.id }]);
+    await syncAidForms(me, t, done);
+    await queueForRecap(me, { kind: "check", entityId: t.id, schoolName: school?.name ?? "", summary: `${done ? "Checked off" : "Unchecked"}: ${t.title}` });
   }
-  revalidatePath("/plan");
+  revalidatePath("/plan", "layout");
   revalidatePath("/schools", "layout");
   revalidatePath("/scholarships");
   revalidatePath("/timeline");
@@ -267,11 +271,13 @@ export async function addTask(_prev: TaskFormState, formData: FormData): Promise
   if (!TASK_OWNERS.includes(owner) || !TASK_CATEGORIES.includes(category)) return { status: "error", message: "Choose who and what kind." };
 
   const db = await getDb();
+  let schoolName = "";
   if (schoolId) {
     const school = await db.query.schools.findFirst({
       where: and(eq(schema.schools.id, schoolId), eq(schema.schools.householdId, me.householdId)),
     });
     if (!school) return { status: "error", message: "That school isn't in your list anymore." };
+    schoolName = school.name;
   }
   const taskId = crypto.randomUUID();
   await logChanges([{ householdId: me.householdId, schoolId, schoolName: "", entity: "task", entityId: taskId, summary: `To-do added: ${title}${dueDate ? ` (due ${dueDate})` : ""}`, after: { title, dueDate: dueDate || null, owner }, source: "manual", userId: me.id }]);
@@ -286,7 +292,8 @@ export async function addTask(_prev: TaskFormState, formData: FormData): Promise
     source: "manual",
     createdById: me.id,
   });
-  revalidatePath("/plan");
+  await queueForRecap(me, { kind: "todo", entityId: taskId, schoolName, summary: `To-do added: ${title}${dueDate ? `, due ${shortDate(dueDate)}` : ""}` });
+  revalidatePath("/plan", "layout");
   revalidatePath("/");
   if (schoolId) revalidatePath(`/schools/${schoolId}`);
   return { status: "saved", message: "Added to the plan." };
@@ -299,7 +306,9 @@ export async function deleteTask(formData: FormData): Promise<void> {
   const [t] = await db.delete(schema.tasks).where(and(eq(schema.tasks.id, taskId), eq(schema.tasks.householdId, me.householdId))).returning();
   if (t) {
     await logChanges([{ householdId: me.householdId, schoolId: t.schoolId, schoolName: "", entity: "task", entityId: t.id, summary: `To-do removed: ${t.title}`, before: { title: t.title, dueDate: t.dueDate, done: t.done }, source: "manual", userId: me.id }]);
+    const school = t.schoolId ? await db.query.schools.findFirst({ where: eq(schema.schools.id, t.schoolId), columns: { name: true } }) : undefined;
+    await queueForRecap(me, { kind: "todo", entityId: t.id, schoolName: school?.name ?? "", summary: `To-do removed: ${t.title}` });
   }
-  revalidatePath("/plan");
+  revalidatePath("/plan", "layout");
   revalidatePath("/");
 }

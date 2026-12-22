@@ -13,3 +13,11 @@ export async function saveNotifyScholarships(on: boolean): Promise<void> {
   revalidatePath("/profile");
   revalidatePath("/");
 }
+
+/** Turns this person's game plan recaps on or off (lib/plan-recap.ts). */
+export async function saveNotifyPlan(on: boolean): Promise<void> {
+  const me = await requireUser();
+  const db = await getDb();
+  await db.update(schema.users).set({ notifyPlan: !!on }).where(eq(schema.users.id, me.id));
+  revalidatePath("/profile");
+}

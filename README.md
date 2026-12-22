@@ -337,6 +337,16 @@ The same email or file sent twice is caught before it's read (`fingerprint`: one
 
 Fix the data for an email that was misread on the school page, then add a lesson so the next one is right.
 
+### Game plan and the plan guide
+
+**Game plan → By school** (`/plan/schools`) shows every school in the student's order with the same standard steps: portal, FAFSA, CSS Profile, aid checklist, scholarships, offer, visit, program, housing, decision, and what follows a yes (`src/lib/game-plan-catalog.ts`; steps start to apply as a school moves from applied to admitted to committed). A planned step is an ordinary to-do tagged with `tasks.milestone`, so reminders, the by-date list, Home and the timeline all agree. The order, the reason for it, steps marked not needed, and notes are in `school_plans`. Only the student sets the order; a parent can while the family has no student account.
+
+**Plan guide** (`/plan/guide`) is a chat with Claude that builds the plan as they talk (`src/lib/plan-chat.ts`). It changes the plan only through a few tools, each checked and scoped to the family in `src/lib/game-plan.ts`: set a step, add or change a to-do, save the order, record a decision, add a note. It can read a school's research and search the family's schools' `.edu` sites, studentaid.gov and collegeboard.org. It can't send email, log in anywhere, or see Finances, the family profile or special circumstances, and what a parent asks it to save is refused if it mentions family money, since the student reads the plan.
+
+- **Transcripts.** Every message is kept in `plan_chats` / `plan_messages` and shown under **Conversations**. Parents can read all of them; the student reads only their own, and the chat tells them their parents can.
+- **Recap.** Each change is queued in `plan_changes`. **Finish and send recap** emails the family what changed and what's due next; otherwise it goes after ten quiet minutes (`src/lib/plan-recap.ts`). Changes made by hand go to everyone else in the family. Each person can turn it off on Profile → **Emails** (`users.notify_plan`), and `NOTICES=0` turns it off for everyone.
+- **Settings.** Needs `ANTHROPIC_API_KEY`; without it the plan still works by hand. `PLAN_MODEL` picks the model (default `claude-opus-5-6`, which needs Anthropic's standard 30-day retention), `PLAN_MONTHLY_USD` caps one family's 30-day cost (default 25), `PLAN_WEB=0` stops web search and `PLAN_CHAT=0` turns the guide off. Each call is recorded in `ai_requests` (feature `plan_chat`) with its tokens and estimated cost.
+
 ### Reminders
 
 The server emails reminders about the student's open to-dos that have a due date: owner **Student** or **Both** (FAFSA, tracked scholarships). Parents are brought in as the date gets close (`src/lib/reminders.ts`):

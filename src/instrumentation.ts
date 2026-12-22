@@ -17,6 +17,13 @@ export function register() {
     } catch (err) {
       console.error("scholarship notices: couldn't start", err);
     }
+    // The family's recap when the game plan changes (src/lib/plan-recap.ts).
+    try {
+      const { startRecapTimer } = await import("@/lib/plan-recap");
+      startRecapTimer();
+    } catch (err) {
+      console.error("plan recaps: couldn't start", err);
+    }
   }, 10_000);
   setTimeout(async () => {
     try {

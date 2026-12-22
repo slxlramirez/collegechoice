@@ -58,6 +58,10 @@ export default function PrivacyPage() {
           include sensitive information, such as health, disability, caregiving or income history. Students can&apos;t see them.
         </li>
         <li>
+          <strong>Plan guide conversations:</strong> everything typed to the plan guide and its replies, and what each reply changed in the
+          game plan.
+        </li>
+        <li>
           <strong>AI answers you ask for:</strong> what was sent, what came back, and what it cost.
         </li>
         <li>
@@ -69,18 +73,22 @@ export default function PrivacyPage() {
 
       <h2>Who in your family sees what</h2>
       <ul>
-        <li>Parents see everything in the family&apos;s account.</li>
+        <li>Parents see everything in the family&apos;s account, including the student&apos;s conversations with the plan guide.</li>
         <li>
           The student sees their own profile and the shared college search. The student doesn&apos;t see the family profile, Finances, or the
           special-circumstances packet. Family money appears in the student&apos;s numbers only if a parent turns on sharing, and then only as
           one combined yearly amount.
+        </li>
+        <li>
+          The student doesn&apos;t see a parent&apos;s conversations with the plan guide. What either of them saves to the game plan is shown to the
+          whole family, and emailed to them in a recap that each person can turn off.
         </li>
       </ul>
 
       <h2>How we use it</h2>
       <p>
         Only to run the app for your family: to show and calculate your numbers, match scholarships, read the emails and documents you send,
-        send you sign-in links and reminders about your to-dos, prepare estimates and plans you ask for, keep the app secure, and fix problems. We don&apos;t sell or rent it,
+        send you sign-in links, reminders about your to-dos and recaps of changes to the game plan, prepare estimates and plans you ask for, keep the app secure, and fix problems. We don&apos;t sell or rent it,
         and we don&apos;t use it for advertising.
       </p>
 
@@ -100,6 +108,11 @@ export default function PrivacyPage() {
             <li>Reading an uploaded resume to fill in the student&apos;s profile, and writing a short read of the profile.</li>
             <li>Matching scholarships to the student&apos;s profile and the family&apos;s answers.</li>
             <li>Reading a special-circumstances packet and writing an appeal plan.</li>
+            <li>
+              The plan guide: the conversation, first names, the student&apos;s intended majors, career goal and what they want in a college,
+              and the game plan (schools and their status, costs and aid, to-dos and notes). Never Finances, the family profile or a
+              special-circumstances packet. It can search your schools&apos; websites and the official aid sites.
+            </li>
             <li>
               &ldquo;Ask AI&rdquo; on the What-if page: the scenario on that page (school costs and aid, slider values and results, intended
               majors), never names or emails. It lists what it sends before you ask.

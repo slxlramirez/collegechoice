@@ -7,7 +7,7 @@ export type ChangeEntry = {
   householdId: string;
   schoolId: string | null;
   schoolName: string;
-  entity: "school" | "award" | "task" | "scholarship" | "profile" | "contact";
+  entity: "school" | "award" | "task" | "scholarship" | "profile" | "contact" | "plan";
   entityId: string;
   summary: string;
   before?: unknown;
