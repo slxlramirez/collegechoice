@@ -63,10 +63,11 @@ export async function setProofMark(householdId: string, userId: string, key: str
   const proofStatus: Record<string, ProofMark> = { ...(packet?.proofStatus ?? {}) };
   if ((PROOF_MARKS as readonly string[]).includes(mark)) proofStatus[key] = mark as ProofMark;
   else delete proofStatus[key];
+  // not updatedAt: a rebuild never reads these marks, so they mustn't make the case look out of date
   await db
     .insert(schema.appealPackets)
     .values({ householdId, proofStatus, updatedById: userId })
-    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { proofStatus, updatedById: userId, updatedAt: new Date() } });
+    .onConflictDoUpdate({ target: schema.appealPackets.householdId, set: { proofStatus, updatedById: userId } });
 }
 
 export type ProofItem = {
