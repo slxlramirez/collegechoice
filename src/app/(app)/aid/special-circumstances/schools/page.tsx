@@ -11,6 +11,8 @@ import { Button, Card, Input } from "@/components/ui";
 import { SectionTitle } from "@/components/brand";
 import { SchoolMark } from "../../../schools/tabs";
 import { saveSchoolAid } from "../actions";
+import { startPacket } from "../../packets/actions";
+import { loadPackets } from "@/lib/packets";
 import { RequestButton } from "../forms";
 import { BASE, Dots, Kicker, NoCaseYet, when } from "../shared";
 
@@ -38,7 +40,7 @@ export default async function SchoolsStepPage() {
   const me = await requireParent();
   const [appeal, row, badges] = await Promise.all([getAppeal(me.householdId), getCase(me.householdId), loadSchoolBadges(me.householdId)]);
   if (!row) return <NoCaseYet requested={appeal.caseRequestedAt} />;
-  const packets = await schoolPackets(me.householdId);
+  const [packets, tailored] = await Promise.all([schoolPackets(me.householdId), loadPackets(me.householdId)]);
   const fits = packets.map((p) => p.school);
   const plan = appeal.plan?.data;
   const planFor = (name: string) => plan?.schools.find((s) => s.school.toLowerCase() === name.toLowerCase());
@@ -62,6 +64,7 @@ export default async function SchoolsStepPage() {
         {packets.map((pk) => {
           const s = pk.school;
           const badge = badges.get(s.id);
+          const own = tailored.find((t) => t.row.schoolId === s.id);
           const complete = pk.problems.length === 0;
           const st = STAGE[s.stage];
           const p = planFor(s.name);
@@ -172,6 +175,22 @@ export default async function SchoolsStepPage() {
                   <Link href={`${BASE}/letter`} className="inline-block text-sm font-semibold text-brand hover:underline">
                     Draft the letter →
                   </Link>
+                )}
+                {own ? (
+                  <p className="rounded-xl bg-paper p-3 text-sm">
+                    You also have a tailored packet for this school, with its own letter and documents.{" "}
+                    <Link href={`/aid/packets/${own.row.id}`} className="font-semibold text-brand hover:underline">
+                      Open it →
+                    </Link>
+                  </p>
+                ) : (
+                  <form action={startPacket}>
+                    <input type="hidden" name="kind" value="school" />
+                    <input type="hidden" name="target" value={s.id} />
+                    <button type="submit" className="text-sm font-semibold text-brand hover:underline">
+                      Word the letter and pick the documents yourself →
+                    </button>
+                  </form>
                 )}
                 <p className="text-xs text-muted">
                   Read it through, sign the letter, and send it the way this office asks (its portal, form or email). Nothing is sent from here.

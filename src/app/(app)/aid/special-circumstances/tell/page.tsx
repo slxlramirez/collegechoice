@@ -91,9 +91,9 @@ export default async function TellPage() {
               <Kicker>Documents you already have</Kicker>
               <p className="mt-1 text-sm text-muted">Tax returns, an old letter, a spreadsheet of income. The Proof step lists what else is needed.</p>
             </div>
-            {appeal.files.length > 0 && (
+            {appeal.readable.length > 0 && (
               <ul className="divide-y divide-line rounded-xl border border-line">
-                {appeal.files.map((f) => (
+                {appeal.readable.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                     <span className="min-w-0">
                       <a href={`${BASE}/files/${f.id}`} className="block truncate font-medium hover:text-brand" title={f.filename}>

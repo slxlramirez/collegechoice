@@ -19,6 +19,7 @@ import type { CoachRead, FamilyProfileData, StudentProfileData } from "@/lib/pro
 import type { AppealAnswers, AppealPlan, FactProposal } from "@/lib/appeal-schema";
 import type { AppealCase, InterviewAnswer, ProofMark } from "@/lib/appeal-case-schema";
 import type { AppealLetter, Sender } from "@/lib/appeal-letter-schema";
+import type { PacketDoc } from "@/lib/packet-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import {
   AWARD_KINDS,
@@ -518,6 +519,9 @@ export const appealPackets = pgTable("appeal_packets", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// The family's financial documents. Read and write the bytes only through src/lib/file-vault.ts:
+// they're encrypted with a key that isn't in the database, and packet-only files must never reach
+// a reader (the AI or a review session).
 export const appealFiles = pgTable(
   "appeal_files",
   {
@@ -530,10 +534,85 @@ export const appealFiles = pgTable(
     docType: text("doc_type").notNull().default("other"), // DOC_TYPES in src/lib/appeal-schema.ts
     size: integer("size").notNull(),
     data: bytea("data").notNull(),
+    title: text("title").notNull().default(""), // how a letter's enclosure list names it; blank = the document type
+    pages: integer("pages"), // PDFs and images we could open
+    sealed: boolean("sealed").notNull().default(false), // `data` is encrypted (false: uploaded before encryption, until the next start)
+    packetOnly: boolean("packet_only").notNull().default(false), // goes in packets only: never read to build the case
+    numbersCovered: boolean("numbers_covered").notNull().default(false), // a parent checked that SSNs and account numbers are blacked out
+    expiresOn: date("expires_on", { mode: "string" }), // deleted by itself on this day; null = kept
+    expiryNoticeAt: timestamp("expiry_notice_at", { withTimezone: true }), // when the parents were emailed that it's about to go
     uploadedById: text("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("appeal_files_household_idx").on(t.householdId)],
+);
+
+// Who opened, downloaded or deleted a document, shown to the parents on /aid/packets. Keeps the
+// document's name, not a reference, so the line outlives the file.
+export const fileEvents = pgTable(
+  "file_events",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    what: text("what").notNull(), // the document's name
+    action: text("action", { enum: ["added", "opened", "packet", "read", "removed", "expired"] }).notNull(),
+    detail: text("detail").notNull().default(""), // which packet it went into, or who read it
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("file_events_household_idx").on(t.householdId, t.at)],
+);
+
+// The letters every packet starts from: one for schools, one for scholarships. A packet follows its
+// shared letter until a parent changes the packet's own copy. Parents only.
+export const sharedLetters = pgTable(
+  "shared_letters",
+  {
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["school", "scholarship"] }).notNull(),
+    subject: text("subject").notNull().default(""),
+    body: text("body").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.kind] })],
+);
+
+// One packet for one school, scholarship or other reader: its letter, the documents picked for it
+// and when it went out. The PDF is built when it's downloaded and never stored. Parents only.
+export const aidPackets = pgTable(
+  "aid_packets",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["school", "scholarship", "other"] }).notNull(),
+    schoolId: text("school_id").references(() => schools.id, { onDelete: "cascade" }),
+    scholarshipId: text("scholarship_id").references(() => scholarships.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default(""), // who it's for, when it's neither
+    voice: text("voice", { enum: ["parents", "student"] }).notNull().default("parents"),
+    withLetter: boolean("with_letter").notNull().default(true),
+    greeting: text("greeting").notNull().default(""), // blank = the usual one for its kind
+    subject: text("subject"), // null = follows the shared letter
+    body: text("body"), // null = follows the shared letter
+    documents: jsonb("documents").$type<PacketDoc[]>().notNull().default([]), // in the order they go in
+    charLimit: integer("char_limit"),
+    pageLimit: integer("page_limit"),
+    notes: text("notes").notNull().default(""), // how this one wants it sent; never printed
+    sentOn: date("sent_on", { mode: "string" }),
+    updatedById: text("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("aid_packets_household_idx").on(t.householdId),
+    uniqueIndex("aid_packets_school_idx").on(t.householdId, t.schoolId),
+    uniqueIndex("aid_packets_scholarship_idx").on(t.householdId, t.scholarshipId),
+  ],
 );
 
 export const appealPlans = pgTable(

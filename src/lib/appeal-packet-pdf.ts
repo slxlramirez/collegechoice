@@ -1,5 +1,5 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { LetterText, Snapshot } from "./appeal-letter";
 
 // One school's packet as a single PDF: the letter, a one-page financial snapshot, then each
@@ -13,7 +13,7 @@ const M = 72; // one-inch margins
 const INK = rgb(0.1, 0.1, 0.12);
 const MUTED = rgb(0.4, 0.4, 0.44);
 
-export type PacketFile = { filename: string; contentType: string; data: Buffer | Uint8Array; label: string };
+export type PacketFile = { filename: string; contentType: string; data: Buffer | Uint8Array; label: string; only?: number[] }; // only: zero-based pages to send, all when left out
 
 /** Lays text down a page and starts a new one when it runs out. */
 class Writer {
@@ -180,17 +180,64 @@ function drawSnapshot(w: Writer, s: Snapshot, school: string) {
   }
 }
 
-/** Builds the PDF. `files` go in as given; pass none for the letter on its own. */
-export async function buildPacketPdf(input: { school: string; letter: LetterText; snapshot: Snapshot | null; files: PacketFile[] }): Promise<{ bytes: Uint8Array; skipped: string[] }> {
+/**
+ * A phone photo's turn, and the photo without its hidden notes. Cameras store pictures sideways with
+ * a tag saying which way is up, and often where they were taken: the packet needs the first and
+ * mustn't pass on the second.
+ */
+export function cleanJpeg(b: Uint8Array): { bytes: Uint8Array; turn: 1 | 3 | 6 | 8 } {
+  const keep: Uint8Array[] = [b.subarray(0, 2)];
+  let turn: 1 | 3 | 6 | 8 = 1;
+  let i = 2;
+  while (i + 4 <= b.length && b[i] === 0xff) {
+    const marker = b[i + 1];
+    if (marker === 0xff) {
+      i++; // padding
+      continue;
+    }
+    if (marker === 0xda) break; // the picture itself starts here
+    const len = (b[i + 2] << 8) | b[i + 3];
+    const end = i + 2 + len;
+    if (len < 2 || end > b.length) break;
+    const seg = b.subarray(i, end);
+    if (marker === 0xe1) turn = exifTurn(seg) ?? turn;
+    // APP0 and APP14 say how to read the colors; every other APP segment and comment is a note about the photo
+    const note = (marker >= 0xe1 && marker <= 0xef && marker !== 0xee) || marker === 0xfe;
+    if (!note) keep.push(seg);
+    i = end;
+  }
+  keep.push(b.subarray(i));
+  return { bytes: new Uint8Array(Buffer.concat(keep)), turn };
+}
+
+function exifTurn(seg: Uint8Array): 1 | 3 | 6 | 8 | null {
+  const d = Buffer.from(seg);
+  if (d.length < 20 || d.toString("latin1", 4, 8) !== "Exif") return null;
+  const t = 10; // where the TIFF header starts
+  const le = d.toString("latin1", t, t + 2) === "II";
+  const u16 = (o: number) => (o + 2 > d.length ? 0 : le ? d.readUInt16LE(o) : d.readUInt16BE(o));
+  const at = t + (le ? d.readUInt32LE(t + 4) : d.readUInt32BE(t + 4));
+  for (let k = 0, n = u16(at); k < n; k++) {
+    const e = at + 2 + k * 12;
+    if (u16(e) === 0x0112) {
+      const v = u16(e + 8);
+      return v === 3 || v === 6 || v === 8 ? v : 1;
+    }
+  }
+  return null;
+}
+
+/** Builds the PDF. `files` go in as given; pass none for the letter on its own, or no letter for the documents alone. */
+export async function buildPacketPdf(input: { school: string; title?: string; letter: LetterText | null; snapshot: Snapshot | null; files: PacketFile[] }): Promise<{ bytes: Uint8Array; skipped: string[] }> {
   const doc = await PDFDocument.create();
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
   const serifBold = await doc.embedFont(StandardFonts.TimesRomanBold);
   const sans = await doc.embedFont(StandardFonts.Helvetica);
   const sansBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const mono = await doc.embedFont(StandardFonts.Courier);
-  doc.setTitle(`Special circumstances: ${input.school}`);
+  doc.setTitle(input.title ?? `Special circumstances: ${input.school}`);
 
-  drawLetter(new Writer(doc, serif, serifBold), input.letter, await letterSize(input.letter));
+  if (input.letter) drawLetter(new Writer(doc, serif, serifBold), input.letter, await letterSize(input.letter));
   if (input.snapshot && (input.snapshot.income.length || input.snapshot.requests.length)) drawSnapshot(new Writer(doc, sans, sansBold), input.snapshot, input.school);
 
   const skipped: string[] = [];
@@ -199,13 +246,23 @@ export async function buildPacketPdf(input: { school: string; letter: LetterText
     try {
       if (f.contentType === "application/pdf") {
         const src = await PDFDocument.load(bytes);
-        for (const p of await doc.copyPages(src, src.getPageIndices())) doc.addPage(p);
+        for (const p of await doc.copyPages(src, f.only ?? src.getPageIndices())) doc.addPage(p);
       } else if (f.contentType === "image/png" || f.contentType === "image/jpeg") {
-        const img = f.contentType === "image/png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+        const photo = f.contentType === "image/jpeg" ? cleanJpeg(bytes) : null;
+        const img = photo ? await doc.embedJpg(photo.bytes) : await doc.embedPng(bytes);
+        const turn = photo?.turn ?? 1;
+        const sideways = turn === 6 || turn === 8;
         const page = doc.addPage([W, H]);
-        const box = img.scaleToFit(W - 2 * 36, H - 2 * 36);
-        const size = img.width <= box.width ? { width: img.width, height: img.height } : box; // never enlarge a small scan
-        page.drawImage(img, { x: (W - size.width) / 2, y: (H - size.height) / 2, ...size });
+        const scale = Math.min(1, (W - 2 * 36) / (sideways ? img.height : img.width), (H - 2 * 36) / (sideways ? img.width : img.height)); // never enlarge a small scan
+        const size = { width: img.width * scale, height: img.height * scale };
+        const [w, h] = sideways ? [size.height, size.width] : [size.width, size.height]; // as it sits on the page
+        const x = (W - w) / 2;
+        const y = (H - h) / 2;
+        // a turned image pivots on its own bottom-left corner, so start from the corner that lands there
+        if (turn === 6) page.drawImage(img, { x, y: y + h, ...size, rotate: degrees(-90) });
+        else if (turn === 8) page.drawImage(img, { x: x + w, y, ...size, rotate: degrees(90) });
+        else if (turn === 3) page.drawImage(img, { x: x + w, y: y + h, ...size, rotate: degrees(180) });
+        else page.drawImage(img, { x, y, ...size });
       } else if (f.contentType === "text/plain") {
         const w = new Writer(doc, sans, sansBold);
         w.text(`${f.label}: ${f.filename}`, { size: 10, color: MUTED });

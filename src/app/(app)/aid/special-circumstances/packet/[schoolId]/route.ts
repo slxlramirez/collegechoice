@@ -1,6 +1,5 @@
-import { inArray } from "drizzle-orm";
-import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
+import { logFiles, openFile } from "@/lib/file-vault";
 import { schoolPackets } from "@/lib/appeal-letter";
 import { buildPacketPdf, type PacketFile } from "@/lib/appeal-packet-pdf";
 
@@ -17,13 +16,11 @@ export async function GET(req: Request, ctx: RouteContext<"/aid/special-circumst
   const files: PacketFile[] = [];
   if (!letterOnly) {
     const wanted = packet.enclosures.flatMap((e) => e.files.map((f) => ({ id: f.id, label: e.label })));
-    const db = await getDb();
-    const rows = wanted.length ? await db.query.appealFiles.findMany({ where: inArray(schema.appealFiles.id, wanted.map((x) => x.id)) }) : [];
     for (const x of wanted) {
-      // schoolPackets only lists this household's files; the check is belt and braces
-      const row = rows.find((r) => r.id === x.id && r.householdId === user.householdId);
+      const row = await openFile(user.householdId, x.id);
       if (row) files.push({ filename: row.filename, contentType: row.contentType, data: row.data, label: x.label });
     }
+    await logFiles(user.householdId, "packet", files.map((f) => f.label), { userId: user.id, detail: packet.school.name });
   }
   // the letter on its own shouldn't promise enclosures that aren't attached to it
   const { bytes } = await buildPacketPdf({ school: packet.school.name, letter: packet.letter, snapshot: letterOnly ? null : packet.snapshot, files });

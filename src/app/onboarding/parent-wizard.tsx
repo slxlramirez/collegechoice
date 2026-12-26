@@ -79,6 +79,7 @@ function DocRow({ doc, files }: { doc: (typeof DOC_TYPES)[number]; files: Packet
         </div>
         <form ref={form} action={action}>
           <input type="hidden" name="docType" value={doc.key} />
+          <input type="hidden" name="readable" value="1" />
           <label className={`inline-flex cursor-pointer items-center rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:bg-paper ${pending ? "opacity-50" : ""}`}>
             {pending ? "Uploading…" : files.length ? "Add more" : "Upload"}
             <input

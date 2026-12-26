@@ -205,6 +205,24 @@ Loans, Payback, What if, Finances and Outlook carry an "educational estimates, n
 
 **/aid** is where each school's aid stands: the forms it asks for and its priority date (from research), whether the FAFSA and CSS Profile are in, whether a need-based offer has come, and where the special-circumstances request is. Each school shows its one next step. Forms come first: a school can't reconsider a need calculation it hasn't made. Parents record dates under **Update**; they're stored in `aid_status` (`src/lib/aid-status.ts`) and never go in the change log.
 
+### Packets (parents only)
+
+**/aid/packets** puts together one PDF for one school, scholarship or other reader: a letter worded for it, then the documents a parent picked. It needs no Special circumstances case. The code is `src/lib/packets.ts` (rules both sides use: `src/lib/packet-schema.ts`).
+
+- **Letters.** `shared_letters` holds one for schools and one for scholarships. A packet (`aid_packets`) follows its shared letter until its own copy is changed (`subject`/`body` null = follows). `{name}` becomes the reader's name; `[[gaps]]` and `[brackets]` are flagged. The date, addresses, signature and enclosure list are added when it prints. A packet can carry a character limit and a page limit.
+- **Documents.** None are picked to start with. Part of a file can go (`pages`, like `1-2`). Health papers in a scholarship packet get a caution. Packets are built on request and never stored.
+- **Sending.** Marking a school's packet sent also updates `aid_status`.
+
+### Stored documents
+
+All document bytes (`appeal_files`, for Packets and Special circumstances) go through `src/lib/file-vault.ts`. Don't read `appeal_files.data` any other way.
+
+- **Encrypted** with AES-256-GCM. The key is `FILES_KEY`, in the server's env file and not in the database, so a database dump can't be read without it. Someone who controls the server can still read the files. Files from before encryption are encrypted at the next start.
+- **Set the key before the first deploy** that has this, and keep a copy in a password manager. Without it uploads are refused; if it's lost or changed, stored files can't be opened. An app version from before encryption can't open encrypted files, so don't roll back past it.
+- **Packets only** (`packet_only`) files are never read by the AI or served to a review session (`deploy/appeal.sh file` gives a 404), and their names aren't listed there either. That's the default everywhere except Tell it and the parent walkthrough, whose files are there to be read.
+- **Deleted by date.** A year after upload unless a parent changes it. Parents are emailed two weeks before, and nothing is deleted until that email is at least a week old. Deleted files stay in backups for up to 14 days, encrypted.
+- **Record.** `file_events` lists who added, opened, packed, read or deleted each document; parents see it on /aid/packets.
+
 ### Special circumstances (parents only)
 
 **/aid/special-circumstances** walks a family through building a case for a financial aid review (an illness, disability, caregiving or job change that limits income). The old address, `/finances/appeal`, redirects there. A case is built as **claim → request → proof**: a claim is something true about the family, a request is the adjustment it supports, and a proof is the document that backs it. Requests and proofs come from a curated catalog (`src/lib/aid-catalog.ts`), so a read can pick an adjustment but never invent one. The catalog also says where each request works: the FAFSA ignores the family home, so a home equity request only applies at schools that use the CSS Profile.

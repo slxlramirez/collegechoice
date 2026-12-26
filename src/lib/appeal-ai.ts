@@ -1,8 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@/db";
+import { filesForReading } from "./file-vault";
 import { appealContext, getAppeal, saveAppealPlan } from "./appeal";
 import { AppealPlanSchema, type AppealPlan } from "./appeal-schema";
 
@@ -31,9 +30,8 @@ Be factual, warm and practical. Don't promise outcomes. Use the colleges' and sc
 
 /** Reads the household's packet and stores a plan. Throws with a family-readable message. */
 export async function analyzeAppeal(householdId: string): Promise<AppealPlan> {
-  const db = await getDb();
   const appeal = await getAppeal(householdId);
-  const files = await db.query.appealFiles.findMany({ where: eq(schema.appealFiles.householdId, householdId) });
+  const files = await filesForReading(householdId);
   if (!files.length && !appeal.notes.trim()) throw new Error("Add the packet (a file or notes) first.");
 
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];

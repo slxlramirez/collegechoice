@@ -1,14 +1,14 @@
 "use server";
 
-import crypto from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db";
 import { requireParent } from "@/lib/auth";
-import { APPEAL_TYPES, MAX_APPEAL_FILES, MAX_APPEAL_FILE_BYTES, decideProposal, isDocType } from "@/lib/appeal";
+import { decideProposal, isDocType } from "@/lib/appeal";
 import { analyzeAppeal, appealAutoEnabled } from "@/lib/appeal-ai";
 import { getCase, saveInterviewAnswer, setProofMark } from "@/lib/appeal-case";
+import { deleteFile, storeFiles } from "@/lib/file-vault";
 import { settledAnswer, sortItems, sortProgress } from "@/lib/appeal-sort";
 import { analyzeCase, caseAutoEnabled } from "@/lib/appeal-case-ai";
 import { editLetter, saveSender } from "@/lib/appeal-letter";
@@ -25,7 +25,7 @@ const PATH = "/aid/special-circumstances";
 // every step reads the same packet, and so do the parent walkthrough and the Financial aid page
 const refresh = () => {
   revalidatePath(PATH, "layout");
-  revalidatePath("/aid");
+  revalidatePath("/aid", "layout"); // and the packets under it
   revalidatePath("/onboarding");
 };
 
@@ -40,41 +40,19 @@ async function touch(householdId: string, userId: string, set: { notes?: string;
 export async function uploadAppealFiles(_prev: AppealState, formData: FormData): Promise<AppealState> {
   const me = await requireParent();
   const files = formData.getAll("files").filter((f): f is File => typeof f === "object" && "arrayBuffer" in f && f.size > 0);
-  const docTypeRaw = String(formData.get("docType") ?? "other");
-  const docType = isDocType(docTypeRaw) ? docTypeRaw : "other";
-  if (!files.length) return { status: "error", message: "Pick at least one file." };
-  const db = await getDb();
-  const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(eq(schema.appealFiles.householdId, me.householdId));
-  if (n + files.length > MAX_APPEAL_FILES) return { status: "error", message: `Up to ${MAX_APPEAL_FILES} files in the packet. Remove one first, or combine pages into one PDF.` };
-  for (const f of files) {
-    const type = f.type === "image/jpg" ? "image/jpeg" : f.type;
-    if (!(APPEAL_TYPES as readonly string[]).includes(type)) {
-      return { status: "error", message: `${f.name}: use a PDF, an image (PNG/JPG) or a .txt file. Save Word documents as PDF.` };
-    }
-    if (f.size > MAX_APPEAL_FILE_BYTES) return { status: "error", message: `${f.name} is over 15 MB.` };
-  }
-  for (const f of files) {
-    await db.insert(schema.appealFiles).values({
-      id: crypto.randomUUID(),
-      householdId: me.householdId,
-      filename: f.name.slice(0, 200) || "file",
-      contentType: f.type === "image/jpg" ? "image/jpeg" : f.type,
-      docType,
-      size: f.size,
-      data: Buffer.from(await f.arrayBuffer()),
-      uploadedById: me.id,
-    });
-  }
-  await touch(me.householdId, me.id);
+  const docType = String(formData.get("docType") ?? "other");
+  const readable = formData.get("readable") === "1";
+  const res = await storeFiles(me, files, { docType: isDocType(docType) ? docType : "other", packetOnly: !readable });
+  if (!res.ok) return { status: "error", message: res.error };
+  if (readable) await touch(me.householdId, me.id); // a packet-only file changes nothing the case was built from
   refresh();
-  return { status: "saved", message: `Added ${files.length} file${files.length === 1 ? "" : "s"}.` };
+  if (res.warning) return { status: "error", message: `Added, but check it: ${res.warning}` };
+  return { status: "saved", message: `Added ${res.count} file${res.count === 1 ? "" : "s"}.` };
 }
 
 export async function removeAppealFile(formData: FormData): Promise<void> {
   const me = await requireParent();
-  const id = String(formData.get("id") ?? "");
-  const db = await getDb();
-  await db.delete(schema.appealFiles).where(and(eq(schema.appealFiles.id, id), eq(schema.appealFiles.householdId, me.householdId)));
+  await deleteFile(me, String(formData.get("id") ?? ""));
   refresh();
 }
 
@@ -112,7 +90,7 @@ export async function saveAppealNotes(_prev: AppealState, formData: FormData): P
 export async function requestAppealAnalysis(): Promise<AppealState> {
   const me = await requireParent();
   const db = await getDb();
-  const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(eq(schema.appealFiles.householdId, me.householdId));
+  const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(and(eq(schema.appealFiles.householdId, me.householdId), eq(schema.appealFiles.packetOnly, false)));
   const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
   if (!n && !packet?.notes.trim() && !Object.keys(packet?.answers ?? {}).length) {
     return { status: "error", message: "Add the packet first: a file, your answers or a few notes." };
@@ -146,7 +124,7 @@ export async function requestCase(): Promise<AppealState> {
 
 async function buildCase(me: { id: string; householdId: string }): Promise<AppealState> {
   const db = await getDb();
-  const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(eq(schema.appealFiles.householdId, me.householdId));
+  const [{ n }] = await db.select({ n: count() }).from(schema.appealFiles).where(and(eq(schema.appealFiles.householdId, me.householdId), eq(schema.appealFiles.packetOnly, false)));
   const packet = await db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, me.householdId) });
   if (!n && !packet?.notes.trim() && !Object.keys(packet?.answers ?? {}).length) {
     return { status: "error", message: "Tell your story first: a few sentences, your answers or a file." };

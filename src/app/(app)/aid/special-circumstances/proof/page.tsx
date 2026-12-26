@@ -126,7 +126,7 @@ export default async function ProofPage() {
         <Card className="space-y-3">
           <div>
             <Kicker>Also in the packet</Kicker>
-            <p className="mt-1 text-sm text-muted">These don&apos;t prove a claim in the case. They stay with your story and are read, but may not need to go out.</p>
+            <p className="mt-1 text-sm text-muted">These don&apos;t prove a claim in the case, so they may not need to go out.</p>
           </div>
           <ul className="divide-y divide-line rounded-xl border border-line">
             {others.map((f) => (

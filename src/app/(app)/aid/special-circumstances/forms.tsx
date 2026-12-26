@@ -47,7 +47,15 @@ export function UploadForm({ docType, label = "Add to the packet" }: { docType?:
         </Select>
       )}
       <input type="file" name="files" multiple accept="application/pdf,image/png,image/jpeg,image/webp,text/plain" className={filePick} />
-      {!docType && <p className="text-xs text-muted">PDF, PNG/JPG or .txt, up to 15 MB per upload. Save Word documents as PDF.</p>}
+      {docType ? (
+        <label className="flex items-start gap-2 text-xs text-muted">
+          <input type="checkbox" name="readable" value="1" className="mt-0.5" />
+          <span>Also read it to build my case. Unticked, it only goes in packets and nobody reads it.</span>
+        </label>
+      ) : (
+        <input type="hidden" name="readable" value="1" />
+      )}
+      {!docType && <p className="text-xs text-muted">Files added here are read to build your case. PDF, PNG/JPG or .txt, up to 15 MB per upload. Save Word documents as PDF.</p>}
       <Status state={state} />
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "Uploading…" : label}

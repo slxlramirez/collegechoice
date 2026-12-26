@@ -531,3 +531,15 @@ export function appealOpsEmail(to: string, kind: AppealKind, householdId: string
     html: `<p>${escapeHtml(body)}</p><p>Household: <code>${escapeHtml(householdId)}</code></p><pre>${escapeHtml(command)}</pre><p>Storing the result emails the parents.</p>`,
   };
 }
+
+/** Uploaded documents are close to the date they delete themselves. A count only: names can say a lot. */
+export function documentsExpiringEmail(to: string, n: number, link: string): Mail {
+  const what = n === 1 ? "A document" : `${n} documents`;
+  const body = `${what} you uploaded for aid packets will be deleted in about two weeks. That's on purpose: we don't keep tax and medical papers longer than you need them. To keep ${n === 1 ? "it" : "any of them"}, set a later date.`;
+  return {
+    to,
+    subject: `Keep Your Kidneys: ${n === 1 ? "a document is" : "documents are"} about to be deleted`,
+    text: `${body}\n\nSee your documents: ${link}\n\n${APPEAL_PRIVATE} Replies to this email aren't read.`,
+    html: layout("About to be deleted", body, link, "See your documents", `${APPEAL_PRIVATE} Replies to this email aren't read.`),
+  };
+}

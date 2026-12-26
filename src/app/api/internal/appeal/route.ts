@@ -22,7 +22,7 @@ export async function GET(req: Request) {
       householdId: p.householdId,
       requestedAt: p.requestedAt,
       notes: a.notes,
-      files: a.files,
+      files: a.readable.map((f) => ({ id: f.id, filename: f.filename, contentType: f.contentType, docType: f.docType, size: f.size })),
       context: await appealContext(p.householdId),
       previousPlan: a.plan?.data ?? null,
       instructions: APPEAL_INSTRUCTIONS,

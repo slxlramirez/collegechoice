@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { and, count, eq, gte } from "drizzle-orm";
+import { filesForReading } from "./file-vault";
 import { getDb, schema } from "@/db";
 import { getAppeal } from "./appeal";
 import { appealAutoEnabled } from "./appeal-ai";
@@ -56,7 +57,7 @@ export async function caseReadsLeft(householdId: string): Promise<number> {
 export async function analyzeCase(householdId: string, userId: string): Promise<AppealCase> {
   const db = await getDb();
   const appeal = await getAppeal(householdId);
-  const files = await db.query.appealFiles.findMany({ where: eq(schema.appealFiles.householdId, householdId) });
+  const files = await filesForReading(householdId);
   if (!files.length && !appeal.notes.trim() && !Object.keys(appeal.answers).length) throw new Error("Tell your story first: a few sentences, your answers or a file.");
   if ((await caseReadsLeft(householdId)) <= 0) throw new Error(`You've used this month's ${CASE_READS_PER_MONTH} reads. Answer what's open and the next read will cover it all.`);
 

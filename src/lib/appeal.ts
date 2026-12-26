@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import {
   AppealAnswersSchema,
@@ -11,32 +11,18 @@ import {
   type FactProposal,
 } from "./appeal-schema";
 import { PROOF_KEYS } from "./aid-catalog";
+import { listFiles } from "./file-vault";
 import { getFamilyProfile } from "./profile";
 import { gapOf } from "./school-data";
 
 // Special circumstances packet: storage, what a reader needs, and the plan it writes.
 // Parents only (every caller checks); never logged to the change log or shown to students.
 
-export const APPEAL_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain"] as const;
-export const MAX_APPEAL_FILES = 30; // the proof checklist runs to a couple of dozen items
-export const MAX_APPEAL_FILE_BYTES = 15 * 1024 * 1024;
-
 export async function getAppeal(householdId: string) {
   const db = await getDb();
   const [packet, files, plan] = await Promise.all([
     db.query.appealPackets.findFirst({ where: eq(schema.appealPackets.householdId, householdId) }),
-    db
-      .select({
-        id: schema.appealFiles.id,
-        filename: schema.appealFiles.filename,
-        contentType: schema.appealFiles.contentType,
-        docType: schema.appealFiles.docType,
-        size: schema.appealFiles.size,
-        createdAt: schema.appealFiles.createdAt,
-      })
-      .from(schema.appealFiles)
-      .where(eq(schema.appealFiles.householdId, householdId))
-      .orderBy(asc(schema.appealFiles.createdAt)),
+    listFiles(householdId),
     db.query.appealPlans.findFirst({ where: eq(schema.appealPlans.householdId, householdId), orderBy: [desc(schema.appealPlans.createdAt)] }),
   ]);
   return {
@@ -50,6 +36,7 @@ export async function getAppeal(householdId: string) {
     letterRequestedAt: packet?.letterRequestedAt ?? null,
     updatedAt: packet?.updatedAt ?? null,
     files,
+    readable: files.filter((f) => !f.packetOnly), // what a reader may know about: packet-only files stay out, names included
     plan: plan ?? null,
   };
 }
@@ -119,14 +106,6 @@ export async function decideProposal(householdId: string, userId: string, id: st
     .update(schema.appealPackets)
     .set({ answers, proposals, updatedById: userId, updatedAt: new Date() })
     .where(eq(schema.appealPackets.householdId, householdId));
-}
-
-/** One file's bytes, only within its household. */
-export async function appealFile(householdId: string | null, id: string) {
-  const db = await getDb();
-  return db.query.appealFiles.findFirst({
-    where: householdId ? and(eq(schema.appealFiles.id, id), eq(schema.appealFiles.householdId, householdId)) : eq(schema.appealFiles.id, id),
-  });
 }
 
 /**

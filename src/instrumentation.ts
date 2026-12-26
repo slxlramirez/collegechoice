@@ -24,6 +24,13 @@ export function register() {
     } catch (err) {
       console.error("plan recaps: couldn't start", err);
     }
+    // Documents: encrypt any older ones, and delete the ones past their date (src/lib/file-vault.ts).
+    try {
+      const { startVaultTimer } = await import("@/lib/file-vault");
+      startVaultTimer();
+    } catch (err) {
+      console.error("documents: couldn't start", err);
+    }
   }, 10_000);
   setTimeout(async () => {
     try {

@@ -182,7 +182,7 @@ export async function caseContext(householdId: string) {
     answers: context.story,
     // a wording agreed to under an item the latest case dropped no longer stands
     interview: liveAnswers(previous?.data ?? null, appeal.interview).map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
-    files: appeal.files.map((f) => ({ id: f.id, filename: f.filename, docType: f.docType })),
+    files: appeal.readable.map((f) => ({ id: f.id, filename: f.filename, docType: f.docType })),
     family: context.family,
     schools: context.schools.map((s) => ({ name: s.name, state: s.state, status: s.status, setting: s.setting, aidFormsRequired: s.aidFormsRequired, usesCssProfile: usesCssProfile(s.aidFormsRequired), meritAidPerYear: s.meritAidPerYear, needAidPerYear: s.needAidPerYear })),
     catalog: {
@@ -201,11 +201,11 @@ export async function caseProgress(householdId: string) {
   const c = row?.data ?? null;
   const open = c ? sortProgress(c, appeal.interview).open.length : 0;
   const proofs = c ? proofChecklist(c, appeal.files, appeal.proofStatus) : [];
-  const told = appeal.notes.trim() !== "" || Object.keys(appeal.answers).length > 0 || appeal.files.length > 0;
+  const told = appeal.notes.trim() !== "" || Object.keys(appeal.answers).length > 0 || appeal.readable.length > 0;
   // anything the family changed after the case was written
   const changedAt = Math.max(
     appeal.updatedAt?.getTime() ?? 0,
-    ...appeal.files.map((f) => f.createdAt.getTime()),
+    ...appeal.readable.map((f) => f.createdAt.getTime()),
     ...appeal.interview.map((a) => Date.parse(a.answeredAt) || 0),
   );
   return {

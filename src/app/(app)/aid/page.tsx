@@ -142,6 +142,14 @@ export default async function AidPage() {
         <span className="shrink-0 text-sm font-semibold text-brand">{p.told ? "Continue →" : "Start →"}</span>
       </Link>
 
+      <Link href="/aid/packets" className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40 sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          <span className="block font-semibold">Packets</span>
+          <span className="block text-sm text-muted">A letter worded for one school or scholarship, the documents you pick for it, and one PDF to send.</span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-brand">Open →</span>
+      </Link>
+
       <section>
         <SectionTitle count={rows.length}>Forms and offers</SectionTitle>
         {waiting > 0 && (

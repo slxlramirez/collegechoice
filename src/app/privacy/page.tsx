@@ -54,8 +54,11 @@ export default function PrivacyPage() {
           <strong>Emails and documents you send us:</strong> school emails you forward or paste, with their attachments.
         </li>
         <li>
-          <strong>Special-circumstances packets (parents only):</strong> letters and documents you upload for a financial aid appeal. These can
-          include sensitive information, such as health, disability, caregiving or income history. Students can&apos;t see them.
+          <strong>Aid packets and documents (parents only):</strong> letters you write, and documents you upload for a financial aid appeal or
+          a scholarship, such as tax returns, W-2s, medical letters and insurance statements. These can include sensitive information, such
+          as health, disability, caregiving or income history. Students can&apos;t see them. Black out Social Security and bank account
+          numbers before you upload; the app reminds you but can&apos;t check. We also keep a list of who opened or deleted each document,
+          which you can see.
         </li>
         <li>
           <strong>Plan guide conversations:</strong> everything typed to the plan guide and its replies, and what each reply changed in the
@@ -107,7 +110,10 @@ export default function PrivacyPage() {
             <li>Reading forwarded or pasted school emails and their attachments, to turn them into updates.</li>
             <li>Reading an uploaded resume to fill in the student&apos;s profile, and writing a short read of the profile.</li>
             <li>Matching scholarships to the student&apos;s profile and the family&apos;s answers.</li>
-            <li>Reading a special-circumstances packet and writing an appeal plan.</li>
+            <li>
+              Reading your special-circumstances story and the documents you chose to have read, to build your case, letter and plan. Never a
+              document marked &ldquo;Packets only&rdquo;, or the letters you write under Packets.
+            </li>
             <li>
               The plan guide: the conversation, first names, the student&apos;s intended majors, career goal and what they want in a college,
               and the game plan (schools and their status, costs and aid, to-dos and notes). Never Finances, the family profile or a
@@ -131,7 +137,12 @@ export default function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>For as long as your family uses the app.</li>
+        <li>For as long as your family uses the app, except uploaded aid documents.</li>
+        <li>
+          <strong>Aid documents</strong> are deleted a year after you upload them, unless you choose another date or to keep them. We email
+          you about two weeks before. You can delete one, or all of them, at any time. Documents uploaded before December 25, 2026 have no
+          date until you set one. The packets you download are put together on the spot and we don&apos;t keep a copy.
+        </li>
         <li>
           When you ask us to delete your family&apos;s information, we delete it from the app within 30 days. Copies in backups disappear as
           backups roll off, within 14 days after that.
@@ -159,7 +170,8 @@ export default function PrivacyPage() {
       <h2>Security</h2>
       <p>
         The app uses encrypted connections (HTTPS), one-time sign-in links instead of passwords, and stores sign-in sessions only in hashed
-        form. Only the operator can reach the server and database. No system is perfectly secure. If we learn of a breach affecting your
+        form. Aid documents are also encrypted, with a key kept apart from the database and its backups. The operator, who runs the server,
+        could still open them. Only the operator can reach the server and database. No system is perfectly secure. If we learn of a breach affecting your
         information, we&apos;ll tell you.
       </p>
 
