@@ -547,7 +547,7 @@ export const appealFiles = pgTable(
   (t) => [index("appeal_files_household_idx").on(t.householdId)],
 );
 
-// Who opened, downloaded or deleted a document, shown to the parents on /aid/packets. Keeps the
+// Who opened, downloaded or deleted a document, shown to the parents on /aid/special-circumstances/packets. Keeps the
 // document's name, not a reference, so the line outlives the file.
 export const fileEvents = pgTable(
   "file_events",

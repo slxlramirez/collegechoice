@@ -269,7 +269,7 @@ export async function expireFiles(today = todayIso(), now = new Date()): Promise
     const fresh = mine.filter((f) => !f.expiryNoticeAt);
     if (fresh.length) {
       const parents = await db.query.users.findMany({ where: and(eq(schema.users.householdId, householdId), eq(schema.users.role, "parent"), isNotNull(schema.users.lastLoginAt)) });
-      const link = `${appUrl()}/aid/packets#documents`;
+      const link = `${appUrl()}/aid/special-circumstances/packets#documents`;
       let sent = 0;
       for (const p of parents) {
         try {

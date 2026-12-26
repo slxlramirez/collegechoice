@@ -3,7 +3,7 @@ import { packetPdf } from "@/lib/packets";
 
 // One packet as a PDF (?only=letter for the letter alone). Built on request and never stored.
 // Parents of the household only.
-export async function GET(req: Request, ctx: RouteContext<"/aid/packets/[id]/pdf">) {
+export async function GET(req: Request, ctx: RouteContext<"/aid/special-circumstances/packets/[id]/pdf">) {
   const { id } = await ctx.params;
   const user = await getCurrentUser();
   if (!user || user.role !== "parent") return new Response("Not found", { status: 404 });

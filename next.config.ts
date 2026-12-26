@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
   // the Inbox paste form takes award-letter PDFs (intake keeps up to 15 MB of attachments)
   experimental: { serverActions: { bodySizeLimit: "16mb" } },
+  // where Packets lived for its first day
+  redirects: async () => [{ source: "/aid/packets/:path*", destination: "/aid/special-circumstances/packets/:path*", permanent: false }],
   turbopack: {
     rules: {
       "*.css": {

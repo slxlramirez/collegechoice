@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireParent } from "@/lib/auth";
-import { caseProgress, schoolFits } from "@/lib/appeal-case";
+import { caseProgress } from "@/lib/appeal-case";
 import { caseAutoEnabled } from "@/lib/appeal-case-ai";
 import { letterProgress } from "@/lib/appeal-letter";
+import { packetProgress } from "@/lib/packets";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 import { StepNav, type Step } from "./step-nav";
@@ -14,8 +15,7 @@ const BASE = "/aid/special-circumstances";
 // Parents only: the packet is about the family's health and income. Every step shares this frame.
 export default async function SpecialCircumstancesLayout({ children }: LayoutProps<"/aid/special-circumstances">) {
   const me = await requireParent();
-  const [p, schools, letter] = await Promise.all([caseProgress(me.householdId), schoolFits(me.householdId, null), letterProgress(me.householdId)]);
-  const sent = schools.filter((s) => s.stage === "sent" || s.stage === "decided").length;
+  const [p, packets, letter] = await Promise.all([caseProgress(me.householdId), packetProgress(me.householdId), letterProgress(me.householdId)]);
   const letterOpen = letter.gaps.length + letter.senderMissing.length;
   const steps: Step[] = [
     { href: `${BASE}/tell`, label: "Tell it", note: p.told ? "Saved" : "Start here", done: p.told },
@@ -48,7 +48,13 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
       note: !p.proofsTotal ? "After your case" : p.requiredOpen ? `${p.requiredOpen} required to get` : `${p.proofsDone} of ${p.proofsTotal} settled`,
       done: p.proofsTotal > 0 && p.requiredOpen === 0,
     },
-    { href: `${BASE}/schools`, label: "Send", note: schools.length ? `${sent} of ${schools.length} sent` : "No schools yet", done: schools.length > 0 && sent === schools.length },
+    {
+      href: `${BASE}/packets`,
+      also: `${BASE}/schools`, // what to ask each aid office, reached from Packets
+      label: "Packets",
+      note: packets.total ? `${packets.sent} of ${packets.total} sent` : "Put one together",
+      done: packets.total > 0 && packets.sent === packets.total,
+    },
   ];
   return (
     <div className="space-y-6">
@@ -59,7 +65,7 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
           <>
             When an illness, a job change or caregiving limits what your family earns, a college&apos;s aid office can use{" "}
             <em>professional judgment</em> to reconsider. Tell the whole story here. The steps find its strongest angle, write the letter, list the
-            documents that prove it, and put together a packet for each school.
+            documents that prove it, and put together a packet for each school or scholarship.
           </>
         }
         aside={
@@ -71,7 +77,7 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
       <StepNav steps={steps} />
       <Card className="border-brand/30 bg-brand-soft/40 text-sm">
         <strong>Private.</strong> Only parents can open these pages. Students never see your story, the documents or the case, and none of it
-        is in the shared timeline. It is read only to build your case{caseAutoEnabled() ? " (through Claude, Anthropic's AI)" : " (in a review session)"}.
+        is in the shared timeline. Your story, and the documents you choose to have read, are read only to build your case{caseAutoEnabled() ? " (through Claude, Anthropic's AI)" : " (in a review session)"}. A document marked &ldquo;Packets only&rdquo; is never read.
       </Card>
       {children}
     </div>

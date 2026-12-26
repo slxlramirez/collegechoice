@@ -11,9 +11,9 @@ import { docTitle, listFiles, logFiles, openFile, type FileMeta } from "./file-v
 import { HEALTH_DOCS, MAX_BODY, fillName, letterKind, openBlanks, parsePages, splitParagraphs, type LetterKind, type PacketDoc, type PacketKind } from "./packet-schema";
 import { DISMISSED, isTracked } from "./scholarship-status";
 
-// Packets (/aid/packets): a letter worded for one school or scholarship, the documents a parent picks
-// for it, and one PDF. Separate from the Special circumstances steps: it needs no case, and nothing
-// here is read by the AI. Parents only (every caller checks); never in the change log.
+// Packets (/aid/special-circumstances/packets): a letter worded for one school or scholarship, the documents a parent picks
+// for it, and one PDF. The last step of Special circumstances, but it needs no case, and nothing here
+// is read by the AI. Parents only (every caller checks); never in the change log.
 
 type Actor = { id: string; householdId: string };
 export type PacketRow = typeof schema.aidPackets.$inferSelect;
@@ -265,6 +265,13 @@ export async function loadPacket(householdId: string, id: string): Promise<{ pac
   if (!row) return null;
   const all = await load(householdId);
   return { packet: view(row, all), files: all.files };
+}
+
+/** How many packets there are and how many went out, for the step bar and the Financial aid page. */
+export async function packetProgress(householdId: string): Promise<{ total: number; sent: number }> {
+  const db = await getDb();
+  const rows = await db.select({ sentOn: schema.aidPackets.sentOn }).from(schema.aidPackets).where(eq(schema.aidPackets.householdId, householdId));
+  return { total: rows.length, sent: rows.filter((r) => r.sentOn).length };
 }
 
 const longDate = (d: Date) => d.toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric", month: "long", day: "numeric" });

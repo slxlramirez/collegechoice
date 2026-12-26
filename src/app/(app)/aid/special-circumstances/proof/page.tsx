@@ -149,7 +149,7 @@ export default async function ProofPage() {
         </Card>
       )}
 
-      <NextStep href={`${BASE}/schools`}>Next: put the packets together →</NextStep>
+      <NextStep href={`${BASE}/packets`}>Next: put the packets together →</NextStep>
     </div>
   );
 }

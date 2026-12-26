@@ -1,6 +1,6 @@
 import { gapsIn } from "./appeal-letter-schema";
 
-// Packets (/aid/packets): plain values and rules both the server and the editor use.
+// Packets (/aid/special-circumstances/packets): plain values and rules both the server and the editor use.
 
 /** A document in a packet, and which of its pages go ("" = all of them). */
 export type PacketDoc = { fileId: string; pages: string };

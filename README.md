@@ -205,9 +205,9 @@ Loans, Payback, What if, Finances and Outlook carry an "educational estimates, n
 
 **/aid** is where each school's aid stands: the forms it asks for and its priority date (from research), whether the FAFSA and CSS Profile are in, whether a need-based offer has come, and where the special-circumstances request is. Each school shows its one next step. Forms come first: a school can't reconsider a need calculation it hasn't made. Parents record dates under **Update**; they're stored in `aid_status` (`src/lib/aid-status.ts`) and never go in the change log.
 
-### Packets (parents only)
+### Packets (parents only; the last step of Special circumstances)
 
-**/aid/packets** puts together one PDF for one school, scholarship or other reader: a letter worded for it, then the documents a parent picked. It needs no Special circumstances case. The code is `src/lib/packets.ts` (rules both sides use: `src/lib/packet-schema.ts`).
+**/aid/special-circumstances/packets** puts together one PDF for one school, scholarship or other reader: a letter worded for it, then the documents a parent picked. It needs no case, so a parent can start here. The code is `src/lib/packets.ts` (rules both sides use: `src/lib/packet-schema.ts`).
 
 - **Letters.** `shared_letters` holds one for schools and one for scholarships. A packet (`aid_packets`) follows its shared letter until its own copy is changed (`subject`/`body` null = follows). `{name}` becomes the reader's name; `[[gaps]]` and `[brackets]` are flagged. The date, addresses, signature and enclosure list are added when it prints. A packet can carry a character limit and a page limit.
 - **Documents.** None are picked to start with. Part of a file can go (`pages`, like `1-2`). Health papers in a scholarship packet get a caution. Packets are built on request and never stored.
@@ -221,7 +221,7 @@ All document bytes (`appeal_files`, for Packets and Special circumstances) go th
 - **Set the key before the first deploy** that has this, and keep a copy in a password manager. Without it uploads are refused; if it's lost or changed, stored files can't be opened. An app version from before encryption can't open encrypted files, so don't roll back past it.
 - **Packets only** (`packet_only`) files are never read by the AI or served to a review session (`deploy/appeal.sh file` gives a 404), and their names aren't listed there either. That's the default everywhere except Tell it and the parent walkthrough, whose files are there to be read.
 - **Deleted by date.** A year after upload unless a parent changes it. Parents are emailed two weeks before, and nothing is deleted until that email is at least a week old. Deleted files stay in backups for up to 14 days, encrypted.
-- **Record.** `file_events` lists who added, opened, packed, read or deleted each document; parents see it on /aid/packets.
+- **Record.** `file_events` lists who added, opened, packed, read or deleted each document; parents see it on /aid/special-circumstances/packets.
 
 ### Special circumstances (parents only)
 
@@ -234,7 +234,7 @@ The six steps share one packet (`appeal_packets`, `appeal_files`):
 3. **The case.** The angle: the one-sentence argument, the claims, what to ask for and where it works, and a keep-or-cut verdict on everything the family raised.
 4. **The letter.** The case told professionally (`AppealLetterSchema` in `src/lib/appeal-letter-schema.ts`, stored in `appeal_letters`): an opening, the story, one paragraph per request and a closing. Parents edit every part, and say who signs it (`appeal_packets.sender`). A fact the draft doesn't have is written `[[like this]]`, shown highlighted, and counted as a gap until it's filled in.
 5. **Proof.** The documents the claims need, **required** first and **optional** after (each proof in the case says which; older cases fall back to the catalog), each with what this family's copy has to show. Files uploaded here are filed under their item (`appeal_files.doc_type`); an item can also be marked requested or not needed (`appeal_packets.proof_status`).
-6. **Send.** One packet per school (`schoolPackets` in `src/lib/appeal-letter.ts`): the letter with only the requests that school's forms can act on, a one-page financial snapshot, and the proof those requests rest on. It lists what still stands in the way, and downloads as one PDF from `/aid/special-circumstances/packet/<school id>` (`?only=letter` for the letter alone), built by `src/lib/appeal-packet-pdf.ts` with pdf-lib. The app doesn't send anything: parents send it the way each office asks and mark it sent. The questions for each aid office and the student's ID there (`aid_status.student_id`) are on this step too.
+6. **Packets** (see above). **What to ask each school** (`/aid/special-circumstances/schools`), linked from it, has one ready-made packet per school (`schoolPackets` in `src/lib/appeal-letter.ts`): the letter with only the requests that school's forms can act on, a one-page financial snapshot, and the proof those requests rest on. It lists what still stands in the way, and downloads as one PDF from `/aid/special-circumstances/packet/<school id>` (`?only=letter` for the letter alone), built by `src/lib/appeal-packet-pdf.ts` with pdf-lib. The app doesn't send anything: parents send it the way each office asks and mark it sent. The questions for each aid office and the student's ID there (`aid_status.student_id`) are on this step too.
 
 The case is `AppealCaseSchema` (`src/lib/appeal-case-schema.ts`), stored in `appeal_cases`; the latest row wins, and the pages flag it as out of date when the story, answers or files change after it was built. The school-by-school likelihood read from before (`AppealPlanSchema`, `appeal_plans`) is still there, on the Schools step. Students can't open any of it, and none of it goes in the change log or timeline.
 

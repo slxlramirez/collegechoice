@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { loadAidRows, type AidRow } from "@/lib/aid-status";
 import { caseProgress } from "@/lib/appeal-case";
+import { packetProgress } from "@/lib/packets";
 import { money, shortDate } from "@/lib/format";
 import { loadSchoolBadges } from "@/lib/school-data";
 import { Button, Card, Input, Label, Select } from "@/components/ui";
@@ -114,17 +115,26 @@ function SchoolAid({ r, image }: { r: AidRow; image: "icon" | "logo" | null }) {
 // Parents only: where each school's aid stands, and the way into Special circumstances.
 export default async function AidPage() {
   const me = await requireParent();
-  const [rows, badges, p] = await Promise.all([loadAidRows(me.householdId), loadSchoolBadges(me.householdId), caseProgress(me.householdId)]);
+  const [rows, badges, p, packets] = await Promise.all([
+    loadAidRows(me.householdId),
+    loadSchoolBadges(me.householdId),
+    caseProgress(me.householdId),
+    packetProgress(me.householdId),
+  ]);
   const waiting = rows.filter((r) => !r.fafsaFiledOn || (r.css && !r.cssFiledOn)).length;
-  const sc = !p.told
-    ? "Not started. Tell your story and the steps build the case."
+  // the one next thing to do in Special circumstances
+  const next = !p.told
+    ? { step: "tell", cta: "Start with your story", where: "Not started yet." }
     : !p.hasCase
       ? p.requested
-        ? "Your story is in. The case is being built, and we'll email you when it's ready."
-        : "Your story is in. Build your case next."
-      : [p.openQuestions ? `${p.openQuestions} to sort out` : "Everything sorted out", p.proofsTotal ? `${p.proofsDone} of ${p.proofsTotal} documents settled` : null, p.stale ? "case out of date" : null]
-          .filter(Boolean)
-          .join(" · ");
+        ? { step: "packets", cta: "Get your packets ready", where: "Your case is being built, and we'll email you when it's ready." }
+        : { step: "tell", cta: "Build your case", where: "Your story is in." }
+      : p.openQuestions
+        ? { step: "interview", cta: "Sort it out", where: `${p.openQuestions} thing${p.openQuestions === 1 ? "" : "s"} left to sort out in your case.` }
+        : p.requiredOpen
+          ? { step: "proof", cta: "Gather your documents", where: `${p.requiredOpen} required document${p.requiredOpen === 1 ? "" : "s"} still to get.` }
+          : { step: "packets", cta: packets.total ? "Finish your packets" : "Put together a packet", where: "Your case and documents are ready." };
+  const allSent = packets.total > 0 && packets.sent === packets.total;
 
   return (
     <div className="space-y-8">
@@ -134,21 +144,29 @@ export default async function AidPage() {
         lede="Need-based aid starts with the forms. Each school works out what your family can pay from them, and only then is there an offer to accept, compare or ask to have reconsidered."
       />
 
-      <Link href="/aid/special-circumstances" className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40 sm:flex-row sm:items-center sm:justify-between">
-        <span>
-          <span className="block font-semibold">Special circumstances</span>
-          <span className="block text-sm text-muted">An illness, a job change or caregiving the forms can&apos;t show. {sc}</span>
-        </span>
-        <span className="shrink-0 text-sm font-semibold text-brand">{p.told ? "Continue →" : "Start →"}</span>
-      </Link>
-
-      <Link href="/aid/packets" className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40 sm:flex-row sm:items-center sm:justify-between">
-        <span>
-          <span className="block font-semibold">Packets</span>
-          <span className="block text-sm text-muted">A letter worded for one school or scholarship, the documents you pick for it, and one PDF to send.</span>
-        </span>
-        <span className="shrink-0 text-sm font-semibold text-brand">Open →</span>
-      </Link>
+      <section className="flex flex-col gap-5 rounded-2xl border border-brand/40 bg-brand-soft/50 p-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="max-w-xl">
+          <h2 className="font-display text-2xl font-bold tracking-tight">{p.told || packets.total ? "Your special circumstances" : "Is there something the forms can't show?"}</h2>
+          <p className="mt-2 text-sm">
+            An illness, a job change or caregiving can change what your family can pay. You can ask a school to look again, or tell a scholarship
+            why it matters, with a letter and documents to back it up.
+          </p>
+          <p className="mt-2 text-sm font-medium">
+            {next.where}
+            {packets.total > 0 && ` ${packets.sent} of ${packets.total} packet${packets.total === 1 ? "" : "s"} sent.`}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-3">
+          <Link href={`/aid/special-circumstances/${allSent ? "packets" : next.step}`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink hover:opacity-90">
+            {allSent ? "See your packets" : next.cta} →
+          </Link>
+          {!allSent && next.step !== "packets" && (
+            <Link href="/aid/special-circumstances/packets" className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
+              Go to packets
+            </Link>
+          )}
+        </div>
+      </section>
 
       <section>
         <SectionTitle count={rows.length}>Forms and offers</SectionTitle>

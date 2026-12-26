@@ -5,12 +5,12 @@ import { docTitle, listFiles, recentFileEvents, vaultReady, type FileAction } fr
 import { shortDate } from "@/lib/format";
 import { loadPackets, packetTargets, sharedLetters, type PacketView } from "@/lib/packets";
 import { Button, Card, Input, Select } from "@/components/ui";
-import { PageHeader, SectionTitle } from "@/components/brand";
-import { fileSize, when } from "../special-circumstances/shared";
+import { SectionTitle } from "@/components/brand";
+import { BASE, fileSize, when } from "../shared";
 import { removeAllDocuments, removeDocument, startPacket } from "./actions";
 import { DocumentForm, UploadDocument } from "./forms";
 
-export const metadata = { title: "Packets · Keep Your Kidneys" };
+export const metadata = { title: "Packets · Special circumstances · Keep Your Kidneys" };
 
 const ACTION: Record<FileAction, string> = { added: "Added", opened: "Opened", packet: "Put in a packet", read: "Read", removed: "Deleted", expired: "Deleted on its date" };
 const KIND = { school: "School", scholarship: "Scholarship", other: "Other" } as const;
@@ -18,7 +18,7 @@ const KIND = { school: "School", scholarship: "Scholarship", other: "Other" } as
 function PacketCard({ p }: { p: PacketView }) {
   const n = p.documents.length;
   return (
-    <Link href={`/aid/packets/${p.row.id}`} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40">
+    <Link href={`/aid/special-circumstances/packets/${p.row.id}`} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/40">
       <span className="flex items-start justify-between gap-3">
         <span className="font-semibold">{p.name}</span>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${p.row.sentOn ? "bg-brand-soft text-ink" : p.problems.length ? "bg-accent-soft text-accent" : "bg-good-soft text-good"}`}>
@@ -52,16 +52,15 @@ export default async function PacketsPage() {
 
   return (
     <div className="space-y-10">
-      <PageHeader
-        eyebrow="Financial aid · Parents only"
-        title="Packets"
-        lede="A letter worded for one school or scholarship, the documents you pick for it, and one PDF to send. Nothing is sent from here."
-        aside={
-          <Link href="/aid" className="text-sm font-medium text-muted hover:text-ink">
-            ← Financial aid
-          </Link>
-        }
-      />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm text-muted">
+          A letter worded for one school or scholarship, the documents you pick for it, and one PDF to send. You can start here even if the
+          earlier steps aren&apos;t done. Nothing is sent from the app.
+        </p>
+        <Link href={`${BASE}/schools`} className="text-sm font-semibold text-brand hover:underline">
+          What to ask each school →
+        </Link>
+      </div>
 
       <section>
         <SectionTitle count={packets.length}>Your packets</SectionTitle>
@@ -120,7 +119,7 @@ export default async function PacketsPage() {
             Each packet starts from a shared letter, one for schools and one for scholarships. {letters.school.body ? "The school letter is in." : "The school letter isn't written yet."}{" "}
             {letters.scholarship.body ? "The scholarship letter is in." : "The scholarship letter isn't written yet."}
           </p>
-          <Link href="/aid/packets/letters" className="text-sm font-semibold text-brand hover:underline">
+          <Link href="/aid/special-circumstances/packets/letters" className="text-sm font-semibold text-brand hover:underline">
             Edit letters and who signs →
           </Link>
         </Card>

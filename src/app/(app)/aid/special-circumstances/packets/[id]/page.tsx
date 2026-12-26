@@ -6,14 +6,13 @@ import { shortDate } from "@/lib/format";
 import { HEALTH_DOCS } from "@/lib/packet-schema";
 import { loadPacket, usualGreeting } from "@/lib/packets";
 import { Card } from "@/components/ui";
-import { PageHeader } from "@/components/brand";
-import { Kicker, fileSize } from "../../special-circumstances/shared";
+import { Kicker, fileSize } from "../../shared";
 import { removePacket, setPacketSent } from "../actions";
 import { PacketEditor } from "../forms";
 
 export const metadata = { title: "Packet · Keep Your Kidneys" };
 
-export default async function PacketPage({ params }: PageProps<"/aid/packets/[id]">) {
+export default async function PacketPage({ params }: PageProps<"/aid/special-circumstances/packets/[id]">) {
   const me = await requireParent();
   const { id } = await params;
   const found = await loadPacket(me.householdId, id);
@@ -22,15 +21,12 @@ export default async function PacketPage({ params }: PageProps<"/aid/packets/[id
   const r = p.row;
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Packet · Parents only"
-        title={p.name}
-        aside={
-          <Link href="/aid/packets" className="text-sm font-medium text-muted hover:text-ink">
-            ← Packets
-          </Link>
-        }
-      />
+      <div>
+        <Link href="/aid/special-circumstances/packets" className="text-sm font-medium text-muted hover:text-ink">
+          ← All packets
+        </Link>
+        <h2 className="mt-1 font-display text-3xl font-bold tracking-tight">{p.name}</h2>
+      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <PacketEditor
           key={r.id}

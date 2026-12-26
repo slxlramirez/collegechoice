@@ -254,7 +254,7 @@ export function PacketEditor({ packet, shared, docs, school }: { packet: EditorP
 
       <section className="space-y-4 rounded-2xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-bold">The letter</h2>
+          <h3 className="font-display text-xl font-bold">The letter</h3>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="withLetter" value="1" checked={p.withLetter} onChange={(e) => set("withLetter", e.target.checked)} />
             Put it in the PDF
@@ -306,7 +306,7 @@ export function PacketEditor({ packet, shared, docs, school }: { packet: EditorP
 
       <section className="space-y-4 rounded-2xl border border-line bg-surface p-6">
         <div>
-          <h2 className="font-display text-xl font-bold">Documents in this packet</h2>
+          <h3 className="font-display text-xl font-bold">Documents in this packet</h3>
           <p className="mt-1 text-sm text-muted">Only what&apos;s listed here goes out, in this order. To send part of one, give its pages.</p>
         </div>
         {picked.length > 0 ? (
@@ -391,11 +391,11 @@ export function PacketEditor({ packet, shared, docs, school }: { packet: EditorP
           <span className="text-sm text-muted">{dirty ? "Save to download it." : "Add a letter or a document to download it."}</span>
         ) : (
           <>
-            <a href={`/aid/packets/${p.id}/pdf`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink hover:opacity-90">
+            <a href={`/aid/special-circumstances/packets/${p.id}/pdf`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink hover:opacity-90">
               Download the packet (PDF)
             </a>
             {p.body.trim() && (
-              <a href={`/aid/packets/${p.id}/pdf?only=letter`} className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
+              <a href={`/aid/special-circumstances/packets/${p.id}/pdf?only=letter`} className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-paper">
                 Letter only
               </a>
             )}

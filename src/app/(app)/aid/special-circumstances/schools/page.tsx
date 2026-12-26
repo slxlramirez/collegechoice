@@ -11,7 +11,7 @@ import { Button, Card, Input } from "@/components/ui";
 import { SectionTitle } from "@/components/brand";
 import { SchoolMark } from "../../../schools/tabs";
 import { saveSchoolAid } from "../actions";
-import { startPacket } from "../../packets/actions";
+import { startPacket } from "../packets/actions";
 import { loadPackets } from "@/lib/packets";
 import { RequestButton } from "../forms";
 import { BASE, Dots, Kicker, NoCaseYet, when } from "../shared";
@@ -48,6 +48,9 @@ export default async function SchoolsStepPage() {
 
   return (
     <div className="space-y-8">
+      <Link href={`${BASE}/packets`} className="text-sm font-medium text-muted hover:text-ink">
+        ← Packets
+      </Link>
       <p className="max-w-2xl text-sm text-muted">
         The same story goes to every school. The requests differ: schools that use the CSS Profile count your home and savings, so only they
         can act on those. Each packet below is one PDF: your letter with that school&apos;s requests, a one-page snapshot of the figures, then
@@ -179,7 +182,7 @@ export default async function SchoolsStepPage() {
                 {own ? (
                   <p className="rounded-xl bg-paper p-3 text-sm">
                     You also have a tailored packet for this school, with its own letter and documents.{" "}
-                    <Link href={`/aid/packets/${own.row.id}`} className="font-semibold text-brand hover:underline">
+                    <Link href={`/aid/special-circumstances/packets/${own.row.id}`} className="font-semibold text-brand hover:underline">
                       Open it →
                     </Link>
                   </p>

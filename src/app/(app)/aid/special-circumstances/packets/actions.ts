@@ -25,7 +25,7 @@ export async function startPacket(fd: FormData): Promise<void> {
   if (!["school", "scholarship", "other"].includes(kind)) return;
   const id = await createPacket(me, kind as PacketKind, text(fd, "target"));
   refresh();
-  redirect(id ? `/aid/packets/${id}` : "/aid/packets");
+  redirect(id ? `/aid/special-circumstances/packets/${id}` : "/aid/special-circumstances/packets");
 }
 
 export async function savePacketForm(_prev: PacketState, fd: FormData): Promise<PacketState> {
@@ -56,7 +56,7 @@ export async function removePacket(fd: FormData): Promise<void> {
   const me = await requireParent();
   await deletePacket(me.householdId, text(fd, "id"));
   refresh();
-  redirect("/aid/packets");
+  redirect("/aid/special-circumstances/packets");
 }
 
 /** form: id, sent = 1 (today) | 0 */
