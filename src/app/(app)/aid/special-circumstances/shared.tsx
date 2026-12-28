@@ -30,10 +30,10 @@ export function Dots({ items }: { items: string[] }) {
 export function NoCaseYet({ requested }: { requested: Date | null }) {
   return (
     <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center">
-      <p className="font-display text-xl font-bold">{requested ? "Your case is being built" : "This step needs your case"}</p>
+      <p className="font-display text-xl font-bold">{requested ? "This step opens when your case is ready" : "This step needs your case"}</p>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted">
         {requested
-          ? `Requested ${when(requested)}. It's written in a review, not on the spot. We'll email you when it's ready.`
+          ? `Nothing to do here yet. You asked for your case ${when(requested)}, and we'll email you when it's ready.`
           : "Tell your story first, then build your case. Everything here is drawn from it."}
       </p>
       {!requested && (

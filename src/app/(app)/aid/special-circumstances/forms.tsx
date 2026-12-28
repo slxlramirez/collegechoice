@@ -102,6 +102,7 @@ export function BuildCaseButton({ label, auto }: { label: string; auto: boolean 
       <Button type="submit" disabled={pending}>
         {pending ? (auto ? "Building your case… (about a minute)" : "Requesting…") : label}
       </Button>
+      {!auto && state.status === "idle" && <p className="max-w-64 text-xs text-muted">Done by hand in a review, so not on the spot. We&apos;ll email you.</p>}
       <Status state={state} />
     </form>
   );
@@ -145,6 +146,7 @@ export function DraftLetterButton({ label, auto, secondary = false }: { label: s
       <Button type="submit" variant={secondary ? "secondary" : undefined} disabled={pending}>
         {pending ? (auto ? "Writing your letter… (about a minute)" : "Requesting…") : label}
       </Button>
+      {!auto && state.status === "idle" && <p className="max-w-64 text-xs text-muted">Done by hand in a review, so not on the spot. We&apos;ll email you.</p>}
       <Status state={state} />
     </form>
   );

@@ -256,6 +256,15 @@ export async function requestLetter(): Promise<AppealState> {
   return { status: "saved", message: "Requested. Your letter is drafted in a review. We'll email you when it's ready." };
 }
 
+/** Takes a waiting request back out of the queue (form: kind = case | letter). What's already built stays. */
+export async function cancelRequest(formData: FormData): Promise<void> {
+  const me = await requireParent();
+  const set = formData.get("kind") === "letter" ? { letterRequestedAt: null } : { caseRequestedAt: null };
+  const db = await getDb();
+  await db.update(schema.appealPackets).set(set).where(eq(schema.appealPackets.householdId, me.householdId));
+  refresh();
+}
+
 /** A parent's own wording (form: subject, opening, body, closing, request:<key>). */
 export async function saveLetterText(_prev: AppealState, formData: FormData): Promise<AppealState> {
   const me = await requireParent();

@@ -7,6 +7,7 @@ import { packetProgress } from "@/lib/packets";
 import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/brand";
 import { StepNav, type Step } from "./step-nav";
+import { WaitingCard } from "./waiting-card";
 
 export const metadata = { title: "Special circumstances · Keep Your Kidneys" };
 
@@ -17,6 +18,10 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
   const me = await requireParent();
   const [p, packets, letter] = await Promise.all([caseProgress(me.householdId), packetProgress(me.householdId), letterProgress(me.householdId)]);
   const letterOpen = letter.gaps.length + letter.senderMissing.length;
+  // without the API a request sits in a queue until someone reviews it, so say whose turn it is
+  const auto = caseAutoEnabled();
+  const caseWaiting = Boolean(p.requested) && !auto;
+  const letterWaiting = Boolean(letter.requested) && !auto;
   const steps: Step[] = [
     { href: `${BASE}/tell`, label: "Tell it", note: p.told ? "Saved" : "Start here", done: p.told },
     {
@@ -25,22 +30,29 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
       note: !p.hasCase ? "After your story" : p.openQuestions ? `${p.openQuestions} open` : "Nothing open",
       done: p.hasCase && p.openQuestions === 0,
     },
-    { href: `${BASE}/case`, label: "The case", note: !p.hasCase ? (p.requested ? "Requested" : "Not built yet") : p.stale ? "Out of date" : "Ready", done: p.hasCase && !p.stale },
+    {
+      href: `${BASE}/case`,
+      label: "The case",
+      note: caseWaiting ? "Waiting on us" : !p.hasCase ? "Not built yet" : p.stale ? "Needs an update" : "Ready",
+      done: p.hasCase && !p.stale && !caseWaiting,
+      state: caseWaiting ? "waiting" : p.stale ? "attention" : undefined,
+    },
     {
       href: `${BASE}/letter`,
       label: "The letter",
-      note: !p.hasCase
-        ? "After your case"
-        : !letter.hasLetter
-          ? letter.requested
-            ? "Requested"
-            : "Not drafted yet"
-          : letter.mismatch
-            ? "Out of date"
-            : letterOpen
-              ? `${letterOpen} to fill in`
-              : "Ready",
-      done: letter.hasLetter && !letter.mismatch && letterOpen === 0,
+      note: letterWaiting
+        ? "Waiting on us"
+        : !p.hasCase
+          ? "After your case"
+          : !letter.hasLetter
+            ? "Not drafted yet"
+            : letter.mismatch
+              ? "Needs a new draft"
+              : letterOpen
+                ? `${letterOpen} to fill in`
+                : "Ready",
+      done: letter.hasLetter && !letter.mismatch && letterOpen === 0 && !letterWaiting,
+      state: letterWaiting ? "waiting" : letter.hasLetter && letter.mismatch ? "attention" : undefined,
     },
     {
       href: `${BASE}/proof`,
@@ -75,9 +87,17 @@ export default async function SpecialCircumstancesLayout({ children }: LayoutPro
         }
       />
       <StepNav steps={steps} />
+      {(caseWaiting || letterWaiting) && (
+        <WaitingCard
+          caseAt={caseWaiting ? p.requested : null}
+          letterAt={letterWaiting ? letter.requested : null}
+          hasCase={p.hasCase}
+          oldCase={letterWaiting && p.stale && !caseWaiting ? p.builtAt : null}
+        />
+      )}
       <Card className="border-brand/30 bg-brand-soft/40 text-sm">
         <strong>Private.</strong> Only parents can open these pages. Students never see your story, the documents or the case, and none of it
-        is in the shared timeline. Your story, and the documents you choose to have read, are read only to build your case{caseAutoEnabled() ? " (through Claude, Anthropic's AI)" : " (in a review session)"}. A document marked &ldquo;Packets only&rdquo; is never read.
+        is in the shared timeline. Your story, and the documents you choose to have read, are read only to build your case{auto ? " (through Claude, Anthropic's AI)" : " (in a review session)"}. A document marked &ldquo;Packets only&rdquo; is never read.
       </Card>
       {children}
     </div>

@@ -44,17 +44,18 @@ export default async function LetterPage() {
   if (!row) {
     return (
       <div className="space-y-6">
-        <Card className="flex flex-wrap items-center justify-between gap-4">
-          <div className="max-w-xl">
-            <p className="font-display text-xl font-bold">{waiting ? "Your letter is being written" : "Turn your case into the letter"}</p>
-            <p className="mt-1 text-sm text-muted">
-              {waiting
-                ? `Requested ${when(progress.requested!)}. It's drafted in a review, not on the spot. We'll email you when it's ready to read.`
-                : "The letter leads with your strongest evidence, states each figure once, and asks for each adjustment in its own paragraph. It leaves out what your case marked to cut. You edit every word before anything goes out."}
-            </p>
-          </div>
-          {!waiting && <DraftLetterButton auto={auto} label="Draft my letter" />}
-        </Card>
+        {!waiting && (
+          <Card className="flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-xl">
+              <p className="font-display text-xl font-bold">Turn your case into the letter</p>
+              <p className="mt-1 text-sm text-muted">
+                The letter leads with your strongest evidence, states each figure once, and asks for each adjustment in its own paragraph. It leaves
+                out what your case marked to cut. You edit every word before anything goes out.
+              </p>
+            </div>
+            <DraftLetterButton auto={auto} label="Draft my letter" />
+          </Card>
+        )}
         <Card className="space-y-3">
           <Kicker>It will argue</Kicker>
           <p className="font-display text-lg font-bold leading-snug">{caseRow.data.argument}</p>
@@ -121,7 +122,7 @@ export default async function LetterPage() {
           <Card className="space-y-3">
             <div>
               <Kicker>Who&apos;s writing</Kicker>
-              <p className="mt-1 text-sm text-muted">Goes at the top of the letter and under the signature. The student&apos;s ID at each school is added on the Send step.</p>
+              <p className="mt-1 text-sm text-muted">Goes at the top of the letter and under the signature. The student&apos;s ID at each school is added under Packets.</p>
             </div>
             <SenderForm signers={sender.signers ?? ""} student={sender.student ?? ""} address={sender.address ?? ""} phone={sender.phone ?? ""} email={sender.email ?? ""} />
           </Card>

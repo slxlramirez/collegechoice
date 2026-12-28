@@ -2,33 +2,28 @@ import { Card } from "@/components/ui";
 import { BuildCaseButton } from "./forms";
 import { when } from "./shared";
 
+const list = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
 /**
- * Shown when the family has added to their story, answers or documents since the case was built:
- * the button to rebuild it, or, once they've asked and it waits for a review, when they asked.
+ * Shown when the family has changed something since the case was built: what, and the button to
+ * rebuild it. Once they've asked and it waits for a review, the card above the steps says so instead.
  */
-export function StaleBanner({ builtAt, requested, auto, sorted = false }: { builtAt: Date; requested: Date | null; auto: boolean; sorted?: boolean }) {
-  if (requested && !auto) {
-    return (
-      <Card className="border-accent/40 text-sm">
-        <strong>Your case is being rewritten.</strong> Asked {when(requested)}, with everything you&apos;ve settled and added since it was
-        built. It&apos;s done in a review, not on the spot, and we&apos;ll email you when it&apos;s ready.
-      </Card>
-    );
-  }
+export function StaleBanner({ builtAt, changes, requested, auto, sorted = false }: { builtAt: Date; changes: string[]; requested: Date | null; auto: boolean; sorted?: boolean }) {
+  if (requested && !auto) return null;
   return (
     <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/40">
       <p className="max-w-xl text-sm">
         {sorted ? (
           <>
-            <strong>That&apos;s everything.</strong> Rebuild your case so it, and the letter, use what you just settled. A few new items may
-            follow; most cases settle in two or three rounds.
+            <strong>That&apos;s everything.</strong> Update your case so it, and the letter, use what you just settled.
           </>
         ) : (
           <>
-            <strong>Your case is out of date.</strong> You&apos;ve added to your story, answers or documents since it was built on{" "}
-            {when(builtAt)}. Build it again to take that in. New questions may follow; most cases settle in two or three rounds.
+            <strong>Your case needs an update.</strong> Since it was built on {when(builtAt)}, you changed {list(changes)}. The case below doesn&apos;t
+            have that yet.
           </>
-        )}
+        )}{" "}
+        A few new questions may follow; most cases settle in two or three rounds.
       </p>
       <BuildCaseButton auto={auto} label="Update my case" />
     </Card>

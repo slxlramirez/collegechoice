@@ -36,7 +36,7 @@ export default async function CasePage() {
 
   return (
     <div className="space-y-8">
-      {progress.stale && <StaleBanner builtAt={row.createdAt} requested={appeal.caseRequestedAt} auto={caseAutoEnabled()} />}
+      {progress.stale && <StaleBanner changes={progress.changes} builtAt={row.createdAt} requested={appeal.caseRequestedAt} auto={caseAutoEnabled()} />}
 
       <section className="space-y-4">
         <Card className="space-y-3 border-brand/40">

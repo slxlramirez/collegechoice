@@ -151,7 +151,7 @@ export default async function SortItOutPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-8">
-      {progress.stale && open.length === 0 && <StaleBanner builtAt={row.createdAt} requested={appeal.caseRequestedAt} auto={auto} sorted />}
+      {progress.stale && open.length === 0 && <StaleBanner changes={progress.changes} builtAt={row.createdAt} requested={appeal.caseRequestedAt} auto={auto} sorted />}
 
       {total > 0 && (
         <div>

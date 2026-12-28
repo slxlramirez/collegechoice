@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireParent } from "@/lib/auth";
 import { loadAidRows, type AidRow } from "@/lib/aid-status";
 import { caseProgress } from "@/lib/appeal-case";
+import { caseAutoEnabled } from "@/lib/appeal-case-ai";
+import { letterProgress } from "@/lib/appeal-letter";
 import { packetProgress } from "@/lib/packets";
 import { money, shortDate } from "@/lib/format";
 import { loadSchoolBadges } from "@/lib/school-data";
@@ -115,11 +117,12 @@ function SchoolAid({ r, image }: { r: AidRow; image: "icon" | "logo" | null }) {
 // Parents only: where each school's aid stands, and the way into Special circumstances.
 export default async function AidPage() {
   const me = await requireParent();
-  const [rows, badges, p, packets] = await Promise.all([
+  const [rows, badges, p, packets, letter] = await Promise.all([
     loadAidRows(me.householdId),
     loadSchoolBadges(me.householdId),
     caseProgress(me.householdId),
     packetProgress(me.householdId),
+    letterProgress(me.householdId),
   ]);
   const waiting = rows.filter((r) => !r.fafsaFiledOn || (r.css && !r.cssFiledOn)).length;
   // the one next thing to do in Special circumstances
@@ -134,6 +137,9 @@ export default async function AidPage() {
         : p.requiredOpen
           ? { step: "proof", cta: "Gather your documents", where: `${p.requiredOpen} required document${p.requiredOpen === 1 ? "" : "s"} still to get.` }
           : { step: "packets", cta: packets.total ? "Finish your packets" : "Put together a packet", where: "Your case and documents are ready." };
+  const auto = caseAutoEnabled();
+  const waitingFor = auto ? [] : [p.hasCase && p.requested && "your updated case", letter.requested && "your letter"].filter(Boolean);
+  const onUs = waitingFor.length ? `Waiting on us for ${waitingFor.join(" and ")}.` : null;
   const allSent = packets.total > 0 && packets.sent === packets.total;
 
   return (
@@ -153,6 +159,7 @@ export default async function AidPage() {
           </p>
           <p className="mt-2 text-sm font-medium">
             {next.where}
+            {onUs && ` ${onUs}`}
             {packets.total > 0 && ` ${packets.sent} of ${packets.total} packet${packets.total === 1 ? "" : "s"} sent.`}
           </p>
         </div>

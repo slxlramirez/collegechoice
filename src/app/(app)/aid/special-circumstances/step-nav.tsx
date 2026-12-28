@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type Step = { href: string; also?: string; label: string; note: string; done: boolean };
+export type Step = { href: string; also?: string; label: string; note: string; done: boolean; state?: "waiting" | "attention" }; // waiting: on a review, not on them
 
 /** The steps across the top of Special circumstances, each with where it stands. */
 export function StepNav({ steps }: { steps: Step[] }) {
@@ -21,13 +21,13 @@ export function StepNav({ steps }: { steps: Step[] }) {
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <span
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${s.done ? "bg-good text-white" : active ? "bg-brand text-brand-ink" : "bg-paper text-muted"}`}
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${s.done ? "bg-good text-white" : s.state ? "bg-accent text-surface" : active ? "bg-brand text-brand-ink" : "bg-paper text-muted"}`}
               >
-                {s.done ? "✓" : i + 1}
+                {s.done ? "✓" : s.state === "waiting" ? "…" : s.state === "attention" ? "!" : i + 1}
               </span>
               {s.label}
             </span>
-            <span className="mt-0.5 block pl-7 text-xs text-muted">{s.note}</span>
+            <span className={`mt-0.5 block pl-7 text-xs ${s.state && !s.done ? "font-semibold text-accent" : "text-muted"}`}>{s.note}</span>
           </Link>
         );
       })}

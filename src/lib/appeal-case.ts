@@ -196,6 +196,18 @@ export async function caseContext(householdId: string) {
   };
 }
 
+/** What the family changed after `since`, in words: "2 answers in Sort it out", "a document". */
+function changesSince(appeal: Awaited<ReturnType<typeof getAppeal>>, since: number): string[] {
+  const answers = appeal.interview.map((a) => Date.parse(a.answeredAt) || 0).filter((t) => t > since);
+  const files = appeal.readable.filter((f) => f.createdAt.getTime() > since).length;
+  const out: string[] = [];
+  if (answers.length) out.push(answers.length === 1 ? "an answer in Sort it out" : `${answers.length} answers in Sort it out`);
+  if (files) out.push(files === 1 ? "a document" : `${files} documents`);
+  // the packet keeps one date for everything else, so this is as exact as it gets
+  if ((appeal.updatedAt?.getTime() ?? 0) > Math.max(since, ...answers) + 2000 || !out.length) out.push("something in your story or answers");
+  return out;
+}
+
 /** Where the walkthrough stands, for the step bar. */
 export async function caseProgress(householdId: string) {
   const [appeal, row] = await Promise.all([getAppeal(householdId), getCase(householdId)]);
@@ -209,10 +221,14 @@ export async function caseProgress(householdId: string) {
     ...appeal.readable.map((f) => f.createdAt.getTime()),
     ...appeal.interview.map((a) => Date.parse(a.answeredAt) || 0),
   );
+  const since = (row?.createdAt.getTime() ?? 0) + 2000;
+  const stale = Boolean(row) && changedAt > since;
   return {
     told,
     hasCase: Boolean(c),
-    stale: Boolean(row) && changedAt > row!.createdAt.getTime() + 2000,
+    builtAt: row?.createdAt ?? null,
+    stale,
+    changes: stale ? changesSince(appeal, since) : [],
     requested: appeal.caseRequestedAt,
     openQuestions: open + appeal.proposals.filter((p) => p.status === "proposed").length,
     proofsDone: proofs.filter((p) => p.state === "have" || p.state === "not_needed").length,
