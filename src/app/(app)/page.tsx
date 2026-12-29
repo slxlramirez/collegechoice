@@ -5,12 +5,15 @@ import { requireUser } from "@/lib/auth";
 import { Badge, Card } from "@/components/ui";
 import { TaskItem } from "@/components/plan";
 import { loadSchoolBadges, loadSchoolRows } from "@/lib/school-data";
-import { money } from "@/lib/format";
+import { money, todayIso } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/schools";
 import { SchoolMark } from "./schools/tabs";
 import { FocusCard, type ScholarshipPick } from "@/components/focus-card";
 import { noticeRecipientsOf } from "@/lib/scholarship-notices";
 import { todaysFocus } from "@/lib/focus";
+import { BigRocks } from "@/components/big-rocks";
+import { pickRocks } from "@/lib/big-rocks";
+import { loadRockItems } from "@/lib/big-rocks-data";
 import { ONBOARDING_STEPS, getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { LEAN_COPY, buildPath, leanOf } from "@/lib/parent-path";
 import { pathFacts } from "@/lib/parent-path-facts";
@@ -89,7 +92,11 @@ export default async function HomePage() {
   const schoolOf = await loadSchoolBadges(user.householdId);
   const student = user.role === "student" ? user : await householdStudent(user.householdId);
   const studentProfile = student ? await getStudentProfile(student.id) : undefined;
-  const [rows, today] = await Promise.all([loadSchoolRows(user.householdId, user), todaysFocus(user)]);
+  const rockItems = await loadRockItems(user.householdId);
+  const [rows, today] = await Promise.all([loadSchoolRows(user.householdId, user), todaysFocus(user, rockItems)]);
+  // The three biggest things ahead of the family, apart from the to-do that is already today's one thing.
+  const focusTaskId = today.focus && !today.focus.doneAt && today.focus.key.startsWith("task:") ? today.focus.key.slice("task:".length) : null;
+  const rocks = pickRocks(rockItems, todayIso(), { skipTaskId: focusTaskId });
   const inHand = (st: string) => st === "admitted" || st === "committed";
   const gapRows = rows
     .filter((r) => r.status !== "denied")
@@ -152,6 +159,8 @@ export default async function HomePage() {
       )}
 
       <FocusCard focus={today.focus} next={today.next} streak={today.streak} scholarship={scholarshipPick} />
+
+      <BigRocks rocks={rocks} role={user.role} />
 
       {family && pathLeft > 0 && (
         <section>
