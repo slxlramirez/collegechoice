@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { docTitle, sharedFiles } from "@/lib/file-vault";
 import { getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { profileAiEnabled } from "@/lib/profile-ai";
+import { loadHelpers } from "@/lib/scholarship-helper";
 import { IN_PROGRESS, isTracked } from "@/lib/scholarship-status";
 import { Card } from "@/components/ui";
 import { ScholarshipList } from "./scholarship-list";
@@ -35,9 +36,10 @@ export default async function ScholarshipsPage() {
       })
     : [];
   const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const helpers = await loadHelpers(user.householdId, all.filter((s) => isTracked(s.status)).map((s) => s.id));
   const rows: Row[] = all.map((s) => {
     const t = s.taskId ? taskById.get(s.taskId) : undefined;
-    return { ...s, task: t ? { done: t.done } : null };
+    return { ...s, task: t ? { done: t.done } : null, helper: helpers.get(s.id) ?? null };
   });
   const tracked = rows.filter((r) => isTracked(r.status));
   const found = rows.filter((r) => !isTracked(r.status));
@@ -52,7 +54,8 @@ export default async function ScholarshipsPage() {
         lede={
           <>
             Outside money that goes with {isStudent ? "you" : first} to any school. <strong className="text-ink">Track</strong> the ones worth
-            applying for: each lands on the game plan with its deadline and shows up in today&apos;s one thing. Check off its
+            applying for: each lands on the game plan with its deadline and shows up in today&apos;s one thing, and its row opens an
+            application helper for the essays. Check off its
             &ldquo;Apply&rdquo; to-do and it&apos;s marked submitted; mark it <strong className="text-ink">Won</strong> and it closes the gap at every school.
           </>
         }
@@ -85,7 +88,7 @@ export default async function ScholarshipsPage() {
       <section>
         <SectionTitle count={tracked.length}>Going for</SectionTitle>
         <NextUp rows={tracked.filter((r) => IN_PROGRESS.includes(r.status))} role={user.role} student={first} docs={docs} />
-        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} role={user.role} docs={docs} />
+        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} role={user.role} student={first} docs={docs} />
       </section>
 
       <section>

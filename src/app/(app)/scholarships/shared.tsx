@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { Scholarship } from "@/db/schema";
 import { DATE_STATUS_LABEL, docFor, isMine, stepDone, type VetItem } from "@/lib/scholarship-check-schema";
+import type { HelperView } from "@/lib/scholarship-helper-schema";
+import { ApplicationHelper } from "./helper";
 import { confirmScholarshipDate, saveScholarshipNotes, setVetItem } from "./actions";
 
 // Pieces both scholarship tables use: the "Going for" grid and the list of everything found.
@@ -17,6 +19,8 @@ export type Row = Pick<
 > & {
   /** Its "Apply" to-do on the game plan, if it has one. */
   task: { done: boolean } | null;
+  /** The application helper (helper.tsx): only for scholarships the family is going for. */
+  helper: HelperView | null;
 };
 
 export const FIT_STYLE = {
@@ -186,7 +190,7 @@ export function askWon(r: Row): { annualAmount: number; years: number } | undefi
 }
 
 /** The expanded row: who can apply, what it needs, the official page and the family's notes. */
-export function Details({ r, colSpan, role, docs }: { r: Row; colSpan: number; role: string; docs: SharedDoc[] }) {
+export function Details({ r, colSpan, role, docs, student = "the student" }: { r: Row; colSpan: number; role: string; docs: SharedDoc[]; student?: string }) {
   const [, start] = useTransition();
   return (
     <tr className="bg-paper/40">
@@ -242,6 +246,7 @@ export function Details({ r, colSpan, role, docs }: { r: Row; colSpan: number; r
           onBlur={(e) => e.target.value !== r.notes && start(() => saveScholarshipNotes(r.id, e.target.value))}
           className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand"
         />
+        {r.helper && <ApplicationHelper id={r.id} name={r.name} helper={r.helper} role={role} student={student} />}
       </td>
     </tr>
   );

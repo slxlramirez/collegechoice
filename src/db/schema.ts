@@ -22,6 +22,7 @@ import type { AppealLetter, Sender } from "@/lib/appeal-letter-schema";
 import type { PacketDoc } from "@/lib/packet-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
 import { DATE_STATUSES, type VetItem } from "@/lib/scholarship-check-schema";
+import type { Brief, Feedback, Framing } from "@/lib/scholarship-helper-schema";
 import {
   AWARD_KINDS,
   INTAKE_SOURCES,
@@ -505,6 +506,51 @@ export const scholarships = pgTable(
   (t) => [index("scholarships_household_idx").on(t.householdId)],
 );
 
+// The application helper (src/lib/scholarship-helper.ts): what the official page says about one
+// tracked scholarship, read against the student's profile. One per scholarship; researching again
+// replaces it.
+export const scholarshipBriefs = pgTable("scholarship_briefs", {
+  scholarshipId: text("scholarship_id")
+    .primaryKey()
+    .references(() => scholarships.id, { onDelete: "cascade" }),
+  householdId: text("household_id")
+    .notNull()
+    .references(() => households.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<Brief>().notNull(),
+  model: text("model").notNull().default(""),
+  researchedById: text("researched_by_id").references(() => users.id, { onDelete: "set null" }),
+  researchedAt: timestamp("researched_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One essay prompt's workspace. `draft` is the student's own writing: only the student's typing
+// ever goes into it, and parents can read it. Framing, feedback and the example are the app's
+// help, kept apart from it. The example is educational only and is never the thing to submit.
+export const scholarshipEssays = pgTable(
+  "scholarship_essays",
+  {
+    id: text("id").primaryKey(),
+    scholarshipId: text("scholarship_id")
+      .notNull()
+      .references(() => scholarships.id, { onDelete: "cascade" }),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    promptId: text("prompt_id").notNull(), // from the prompt's words, so a draft survives new research
+    prompt: text("prompt").notNull(),
+    wordLimit: integer("word_limit"),
+    limitText: text("limit_text").notNull().default(""),
+    custom: boolean("custom").notNull().default(false), // typed in by the family
+    draft: text("draft").notNull().default(""),
+    draftSavedAt: timestamp("draft_saved_at", { withTimezone: true }),
+    framing: jsonb("framing").$type<Framing>(),
+    example: text("example"),
+    feedback: jsonb("feedback").$type<Feedback>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("scholarship_essays_prompt_idx").on(t.scholarshipId, t.promptId), index("scholarship_essays_household_idx").on(t.householdId)],
+);
+
 // Special circumstances packet (parents only): what the family wants financial aid offices to
 // reconsider. Notes plus files (letter, doctor's letter, income history…), read into an
 // AppealPlan (src/lib/appeal-schema.ts). Never shown to students; nothing here goes in the
@@ -764,6 +810,7 @@ export type PlanChange = typeof planChanges.$inferSelect;
 export type Household = typeof households.$inferSelect;
 export type IntakeItem = typeof intakeItems.$inferSelect;
 export type Scholarship = typeof scholarships.$inferSelect;
+export type ScholarshipEssay = typeof scholarshipEssays.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
 

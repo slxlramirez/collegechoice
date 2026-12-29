@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { IN_PROGRESS, SCHOLARSHIP_LABEL } from "@/lib/scholarship-status";
 import { DueChip } from "@/components/brand";
 import { setScholarshipStatus } from "./actions";
+import { HelperChip } from "./helper";
 import { DateStatusNote, Details, FitChip, VetChip, amountValue, askWon, useOpenFromHash, type Row, type SharedDoc } from "./shared";
 
 // The scholarships the family is going for, like the Schools table: where each one stands, its
@@ -22,7 +23,7 @@ const STAGE_STYLE: Partial<Record<ScholarshipStatus, string>> = {
 };
 const ORDER = (s: ScholarshipStatus) => STAGES.indexOf(s);
 
-export function TrackedGrid({ rows, whose, role, docs }: { rows: Row[]; whose: string; role: string; docs: SharedDoc[] }) {
+export function TrackedGrid({ rows, whose, role, docs, student }: { rows: Row[]; whose: string; role: string; docs: SharedDoc[]; student: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState("");
@@ -100,6 +101,7 @@ export function TrackedGrid({ rows, whose, role, docs }: { rows: Row[]; whose: s
                       <span>{r.provider}</span>
                       <FitChip r={r} />
                       {IN_PROGRESS.includes(r.status) && <VetChip r={r} docs={docs} />}
+                      {IN_PROGRESS.includes(r.status) && r.helper && <HelperChip h={r.helper} />}
                     </p>
                   </td>
                   <td className="px-3 py-2.5 text-right">
@@ -159,7 +161,7 @@ export function TrackedGrid({ rows, whose, role, docs }: { rows: Row[]; whose: s
                     </button>
                   </td>
                 </tr>
-                {open === r.id && <Details r={r} colSpan={6} role={role} docs={docs} />}
+                {open === r.id && <Details r={r} colSpan={6} role={role} docs={docs} student={student} />}
               </Fragment>
             ))}
             {shown.length === 0 && (

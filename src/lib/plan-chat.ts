@@ -9,6 +9,7 @@ import type { PlanChat, User } from "@/db/schema";
 import { todayIso } from "./format";
 import { addPlanNote, addPlanTodo, canRank, loadGamePlan, rankSchools, setSchoolStatus, setStep, updatePlanTodo, type Actor, type ChangeResult } from "./game-plan";
 import { PLAN_STEPS, STEP_KEYS, STEP_PHASES } from "./game-plan-catalog";
+import { PRICES, SEARCH_MICROS } from "./ai-cost";
 import { familyMoneyHits } from "./outlook-privacy";
 import { MAX_MESSAGE, splitChoices, type ChatEvent } from "./plan-chat-format";
 import { getStudentProfile, householdStudent } from "./profile";
@@ -35,14 +36,6 @@ const HISTORY = 40; // messages of the conversation sent back
 const MESSAGES_PER_DAY = 100; // per person
 const MONTHLY_USD = Number(process.env.PLAN_MONTHLY_USD) || 25; // per family
 export const CHAT_IDLE_HOURS = 12; // after this, opening the guide starts a new conversation
-
-// $ per million tokens = millionths of a dollar per token: [input, output, cache read]
-const PRICES: Record<string, [number, number, number]> = {
-  "claude-opus-5-6": [4, 20, 0.2],
-  "claude-sonnet-5-6": [2, 10, 0.1],
-  "claude-haiku-5-5": [0.1, 0.5, 0.01],
-};
-const SEARCH_MICROS = 10_000; // $10 per 1,000 web searches
 
 export function planChatEnabled(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY) && process.env.PLAN_CHAT !== "0";

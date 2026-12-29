@@ -7,6 +7,7 @@ import type { AppealCase, InterviewAnswer } from "@/lib/appeal-case-schema";
 import type { AppealLetter } from "@/lib/appeal-letter-schema";
 import type { AppealAnswers, FactProposal } from "@/lib/appeal-schema";
 import type { SchoolProfile } from "@/lib/research-schema";
+import type { Brief, Feedback, Framing } from "@/lib/scholarship-helper-schema";
 
 // Test data for local development. Uses the reserved `.test` domain so
 // nothing here can ever be a real address. As features land (student
@@ -357,7 +358,7 @@ export const FIXTURE_HISTORY = () => {
 
 /**
  * Example outside scholarships (made-up names): mostly untracked, one being applied for (with its
- * "Apply" to-do), one submitted, one won, one skipped, and one only for women so the gender
+ * "Apply" to-do and its application helper, below), one submitted, one won, one skipped, and one only for women so the gender
  * question has something to rule out.
  */
 export const FIXTURE_SCHOLARSHIPS = () => {
@@ -380,6 +381,71 @@ export const FIXTURE_SCHOLARSHIPS = () => {
     { ...base, id: "fixture-sch-7", name: "Example Need-Based Grant", provider: "Example Community Fund", amountText: "Up to $3,000", amountMin: null, amountMax: 3000, deadline: inDays(28), level: "local" as const, region: "San Antonio", eligibility: "Families under $60,000 a year.", meritBased: false, needBased: true, fields: ["Any"], status: "skipped" as const, fit: "unlikely" as const, fitReason: "Need-based; the family prefers merit", taskId: null },
   ];
 };
+
+/**
+ * The application helper for the scholarship being applied for (made-up wording): a brief whose
+ * rules ban AI-written essays, so the strongest notice shows, and two prompts. The first has
+ * framing, the start of a draft, feedback and an example; the second is untouched.
+ */
+const HELPER_PROMPTS = [
+  { id: "fixture-prompt-1", prompt: "Describe a time you led others through a setback. What did you do, and what did it change about how you lead?", wordLimit: 500, limitText: "500 words or fewer" },
+  { id: "fixture-prompt-2", prompt: "How will you use your education to serve Bexar County?", wordLimit: 250, limitText: "250 words" },
+];
+export const FIXTURE_BRIEF: Brief = {
+  verdict: "likely",
+  verdictWhy: "A Bexar County senior headed to a four-year college: nothing rules Sam out. The 3.0 GPA rule can't be checked until the GPA is on the profile.",
+  checks: [
+    { requirement: "Graduating senior at a Bexar County high school", status: "met", why: "Class of 2027; the school's county isn't on the profile, so confirm it" },
+    { requirement: "Cumulative GPA of 3.0 or higher", status: "unclear", why: "No GPA on the profile yet" },
+    { requirement: "Enrolling full time at an accredited college in fall 2027", status: "met", why: "Three four-year colleges on the list" },
+    { requirement: "Demonstrated financial need is considered", status: "ask_parent", why: "The form asks for family financial information" },
+  ],
+  rewards: [
+    "Leadership shown through one sustained commitment, not a long list (40% of the score)",
+    "Service that stays in Bexar County: past winners all named a local project",
+    "A clear plan for the degree (20%)",
+  ],
+  donor: "The Example Area Foundation was started by local business owners to keep graduates working in the county. Its pages talk about neighbors investing in neighbors.",
+  aiRule: "banned",
+  aiRuleQuote: "Essays written in whole or in part with AI tools will not be considered.",
+  aiRuleUrl: "https://example.test/scholarship/rules",
+  prompts: HELPER_PROMPTS,
+  essayNote: "These are last year's prompts; this year's application isn't open yet.",
+  sources: [
+    { title: "Scholarship page", url: "https://example.test/scholarship" },
+    { title: "Rules and FAQ", url: "https://example.test/scholarship/rules" },
+  ],
+};
+const FIXTURE_FRAMING: Framing = {
+  reading: "They want one real setback and what you did while other people were counting on you. The second half matters most: how you lead differently now.",
+  angles: [
+    { title: "The season something broke", why: "A single sustained commitment is what this committee scores highest.", experiences: ["Your main activity, once it's on the profile"] },
+    { title: "Leading without the title", why: "Shows leadership as something you did, not a position you held.", experiences: [] },
+  ],
+  structure: ["Open inside the setback: the moment it went wrong", "What others needed from you, and the choice you made", "What happened next, honestly, including what didn't work", "How you lead now, with one recent example", "One line that ties it to Bexar County"],
+  questions: ["What exactly went wrong, and who was watching?", "What did you say to the group first?", "What do you do now that you didn't do before?"],
+  avoid: ["Listing every activity", "A setback that was really someone else's fault", "Ending on a quote"],
+};
+const FIXTURE_FEEDBACK: Feedback = {
+  overall: "A real start: the setback is specific. It stops before the part the prompt cares most about, which is what changed in how you lead.",
+  promptFit: "It answers the first half. Nothing yet on what the setback changed.",
+  working: ["The first sentence drops the reader into the moment"],
+  fixes: [{ where: "We had three weeks left", issue: "This tells us the deadline but not what you did.", direction: "What was the first thing you asked the team to do, and why that?" }],
+  at: "2026-12-27T18:00:00.000Z",
+  words: 46,
+};
+export const FIXTURE_ESSAYS = [
+  {
+    ...HELPER_PROMPTS[0],
+    id: "fixture-essay-1",
+    draft: "We had three weeks left when the design we had spent all fall on stopped working. Everyone looked at me, and I did not have an answer. That night I wrote down what we still knew for sure and what we were only hoping was true. It was a short list.",
+    draftSavedAt: new Date("2026-12-27T17:30:00Z"),
+    framing: FIXTURE_FRAMING,
+    feedback: FIXTURE_FEEDBACK,
+    example: "The afternoon [the thing that failed, and how you found out], I was the one everybody turned to.\n\n[What you decided to do first, and why.] It was not a popular call. [Who pushed back, and what you said.]\n\nWhat I learned is that leading is mostly asking the next useful question. [One example from this year of you doing that.]\n\nI plan to study mechanical engineering and bring that habit home to Bexar County. [The local problem you want to work on.]",
+  },
+  { ...HELPER_PROMPTS[1], id: "fixture-essay-2", draft: "", draftSavedAt: null, framing: null, feedback: null, example: null },
+].map((e) => ({ ...e, promptId: HELPER_PROMPTS.find((p) => p.prompt === e.prompt)!.id }));
 
 /** Inserts the fixture family if it isn't there. Safe to call repeatedly. */
 export async function seedFixtures(): Promise<void> {
@@ -425,6 +491,14 @@ export async function seedFixtures(): Promise<void> {
   await db
     .insert(schema.scholarships)
     .values(sch.map((x) => ({ ...x, householdId: FIXTURE_HOUSEHOLD.id })))
+    .onConflictDoNothing();
+  await db
+    .insert(schema.scholarshipBriefs)
+    .values({ scholarshipId: "fixture-sch-1", householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_BRIEF, model: "fixture", researchedById: "fixture-student", researchedAt: new Date("2026-12-27T16:00:00Z") })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.scholarshipEssays)
+    .values(FIXTURE_ESSAYS.map((e) => ({ ...e, scholarshipId: "fixture-sch-1", householdId: FIXTURE_HOUSEHOLD.id })))
     .onConflictDoNothing();
   await db.insert(schema.changeLog).values(FIXTURE_HISTORY()).onConflictDoNothing();
   await db.insert(schema.familyProfiles).values({ householdId: FIXTURE_HOUSEHOLD.id, data: FIXTURE_FAMILY, updatedById: "fixture-parent" }).onConflictDoNothing();
