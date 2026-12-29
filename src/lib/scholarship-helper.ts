@@ -236,7 +236,7 @@ const listing = (s: Scholarship) =>
     `Who can apply (from earlier research): ${s.eligibility}`,
     s.restrictions.length ? `Limits: ${s.restrictions.join("; ")}` : "",
     s.requirements.length ? `An application takes: ${s.requirements.join(", ")}` : "",
-    s.deadline ? `Deadline: ${s.deadline}` : "",
+    s.deadline ? `Deadline in the app: ${s.deadline}${s.dateStatus === "confirmed" ? " (confirmed on the official page)" : " (not confirmed: don't state it as the deadline)"}` : "",
   ]
     .filter(Boolean)
     .join("\n");
