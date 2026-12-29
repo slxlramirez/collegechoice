@@ -38,7 +38,7 @@ export default async function WalkPage({ params }: PageProps<"/plan/schools/[id]
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          <Link href={`/plan/schools/${plan.id}`} className="hover:underline">
+          <Link href={`/schools/${plan.id}#game-plan`} className="hover:underline">
             ← {plan.name} timeline
           </Link>
         }

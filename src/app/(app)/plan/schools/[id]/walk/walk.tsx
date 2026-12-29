@@ -256,7 +256,7 @@ export function Walk({ schoolId, school, steps, expects, found }: { schoolId: st
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-            <Link href={`/plan/schools/${schoolId}`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink">
+            <Link href={`/schools/${schoolId}#game-plan`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink">
               See {school}&apos;s timeline
             </Link>
             <span className="flex-1" />

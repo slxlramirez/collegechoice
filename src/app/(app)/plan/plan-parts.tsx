@@ -70,19 +70,14 @@ export function SchoolPlanCard({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-4 text-sm">
             {plan.why && <p className="min-w-0 flex-1 basis-64 text-muted">Why it&apos;s here: &ldquo;{plan.why}&rdquo;</p>}
             {move && <MoveButtons schoolId={plan.id} name={plan.name} first={move.first} last={move.last} />}
-            {!compact && (
-              <Link href={`/plan/schools/${plan.id}`} className="font-semibold text-brand hover:underline">
-                Timeline
-              </Link>
-            )}
             {guide && !compact && (
               <Link href={`/plan/guide?school=${plan.id}`} className="font-semibold text-brand hover:underline">
                 Work on it with the guide
               </Link>
             )}
             {!compact && (
-              <Link href={`/schools/${plan.id}`} className="font-medium text-brand hover:underline">
-                School page
+              <Link href={`/schools/${plan.id}#game-plan`} className="font-semibold text-brand hover:underline">
+                Timeline and school page
               </Link>
             )}
           </div>

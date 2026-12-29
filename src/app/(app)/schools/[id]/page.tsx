@@ -19,6 +19,8 @@ import { deleteAward, researchAgain } from "../actions";
 import { SchoolMark } from "../tabs";
 import { AddAwardForm } from "./award-form";
 import { People } from "./people";
+import { loadGamePlan } from "@/lib/game-plan";
+import { SchoolTimeline } from "../../plan/schools/[id]/school-timeline";
 import { DueChip } from "@/components/brand";
 
 export const metadata = { title: "School · Keep Your Kidneys" };
@@ -117,6 +119,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
   const aidOverFour = awards.filter((a) => a.kind !== "loan").reduce((t, a) => t + a.annualAmount * Math.min(a.years, 4), 0);
   const gapOverFour = coa == null ? null : Math.max(0, coa * 4 - aidOverFour - outside * 4 - support.overFour - studentLoan.overFour);
   const gap = gapOf(coa, merit, need, outside + support.perYear + studentLoan.year1);
+  // The school's game plan in time. A school that said no has none; its old to-dos stay listed below.
+  const plan = (await loadGamePlan(user.householdId)).find((x) => x.id === id);
 
   return (
     <div className="space-y-6">
@@ -174,6 +178,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
         )}
       </div>
 
+      {plan && <SchoolTimeline plan={plan} />}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
           {p && (
@@ -197,20 +203,22 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[id]">)
             <People schoolId={id} contacts={contacts} />
           </Section>
 
-          <Section title="Game plan for this school" aside={<Link href={`/plan/schools#plan-${id}`} className="text-sm text-brand hover:underline">Every step, by school →</Link>}>
-            {tasks.length ? (
-              <ul className="divide-y divide-line">
-                {tasks.map((t) => (
-                  <TaskItem key={t.id} task={t} />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">{busy ? "The checklist appears when research finishes." : "Nothing here yet."}</p>
-            )}
-            <div className="mt-4 border-t border-line pt-4">
-              <AddTaskForm schoolId={id} />
-            </div>
-          </Section>
+          {!plan && (
+            <Section title="To-dos for this school">
+              {tasks.length ? (
+                <ul className="divide-y divide-line">
+                  {tasks.map((t) => (
+                    <TaskItem key={t.id} task={t} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted">{busy ? "The checklist appears when research finishes." : "Nothing here yet."}</p>
+              )}
+              <div className="mt-4 border-t border-line pt-4">
+                <AddTaskForm schoolId={id} />
+              </div>
+            </Section>
+          )}
 
           {p && p.applicationDeadlines.length > 0 && (
             <Section title="Application deadlines">
