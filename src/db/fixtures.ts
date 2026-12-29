@@ -55,7 +55,7 @@ function daysAgo(n: number, hour = 10): Date {
 }
 
 /** When each fixture school joined the list. */
-const ADDED_DAYS_AGO: Record<string, number> = { "fixture-school-1": 58, "fixture-school-2": 52, "fixture-school-3": 21 };
+const ADDED_DAYS_AGO: Record<string, number> = { "fixture-school-1": 58, "fixture-school-2": 52, "fixture-school-3": 21, "fixture-school-4": 40 };
 
 /** A complete research profile with example numbers (not researched), so school pages render. */
 function exampleProfile(name: string, costOfAttendance: number, tuition: number, merit: { name: string; amount: string }, forms = ["FAFSA", "CSS Profile"]): SchoolProfile {
@@ -87,6 +87,7 @@ export const FIXTURE_SCHOOLS = [
   { id: "fixture-school-1", name: "Rice University", program: "", city: "Houston", state: "TX", website: "https://www.rice.edu/", status: "admitted" as const, notes: "Loved the residential colleges on the visit.", addedById: "fixture-student", profile: exampleProfile("Rice University", 82000, 62000, { name: "Trustee Distinction Scholarship", amount: "Up to $20,000/yr" }) },
   { id: "fixture-school-2", name: "Purdue University", program: "College of Engineering", city: "West Lafayette", state: "IN", website: "https://www.purdue.edu/", status: "applied" as const, notes: "", addedById: "fixture-parent", profile: exampleProfile("Purdue University", 49000, 31000, { name: "Presidential Scholarship", amount: "$4,000–$12,000/yr" }, ["FAFSA"]) },
   { id: "fixture-school-3", name: "Baylor University", program: "", city: "Waco", state: "TX", website: "https://www.baylor.edu/", status: "considering" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Baylor University", 76000, 56000, { name: "Regents Gold Scholarship", amount: "Up to $26,000/yr" }) },
+  { id: "fixture-school-4", name: "Texas A&M University", program: "College of Engineering", city: "College Station", state: "TX", website: "https://www.tamu.edu/", status: "admitted" as const, notes: "", addedById: "fixture-student", profile: exampleProfile("Texas A&M University", 33000, 13500, { name: "President's Endowed Scholarship", amount: "$4,000/yr" }, ["FAFSA"]) },
 ].map((s) => ({ ...s, createdAt: daysAgo(ADDED_DAYS_AGO[s.id]), researchStatus: "done" as const, researchedAt: new Date("2026-12-01T12:00:00Z") }));
 
 /**

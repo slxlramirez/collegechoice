@@ -5,6 +5,7 @@ import type { Task, User } from "@/db/schema";
 import { appUrl } from "./auth";
 import { reminderEmail, sendMail, type ReminderLine } from "./email";
 import { todayIso } from "./format";
+import { beginFor, milestoneOf } from "./game-plan-catalog";
 
 // Reminder emails for the student's to-dos, escalating to the parents as the due date gets close.
 //
@@ -23,7 +24,7 @@ import { todayIso } from "./format";
 // Central time, so it sends once a day in practice. On in production; REMINDERS=0 turns it off,
 // REMINDERS=1 turns it on in development.
 
-export const REMINDER_STEPS = ["d14", "d7", "d3", "d1", "d0", "late1", "late7"] as const;
+export const REMINDER_STEPS = ["begin", "d14", "d7", "d3", "d1", "d0", "late1", "late7"] as const;
 export type ReminderStep = (typeof REMINDER_STEPS)[number];
 const PARENT_STEPS: ReminderStep[] = ["d3", "d1", "d0", "late1", "late7"];
 const LAST_HOUR = 21;
@@ -37,6 +38,18 @@ export function stepFor(days: number): ReminderStep | null {
   if (days === 1) return "d1";
   if (days === 0) return "d0";
   return days >= -6 ? "late1" : "late7";
+}
+
+/**
+ * The day to begin a to-do: the one someone set, else a standard step's usual prep time. A "begin"
+ * reminder goes to the student on that day (or up to three days late), and only when the due date is
+ * still more than two weeks off: closer than that, the ordinary ladder is already talking.
+ */
+function beginStep(task: Task, today: string, days: number): boolean {
+  if (days <= 14) return false;
+  const key = milestoneOf(task);
+  const begin = task.startDate ?? (key ? beginFor(key, task.dueDate!) : null);
+  return !!begin && begin <= today && today <= shiftIso(begin, 3);
 }
 
 function daysBetween(fromIso: string, toIso: string): number {
@@ -84,7 +97,7 @@ export async function planReminders(today = todayIso()): Promise<ReminderDigest[
       eq(schema.tasks.done, false),
       inArray(schema.tasks.owner, ["student", "both"]),
       gte(schema.tasks.dueDate, shiftIso(today, -14)),
-      lte(schema.tasks.dueDate, shiftIso(today, 14)),
+      lte(schema.tasks.dueDate, shiftIso(today, 300)), // far-off ones only for their day to begin
     ),
   });
   if (!tasks.length) return [];
@@ -104,7 +117,7 @@ export async function planReminders(today = todayIso()): Promise<ReminderDigest[
   const byUser = new Map<string, Pending[]>();
   for (const task of tasks) {
     const days = daysBetween(today, task.dueDate!);
-    const step = stepFor(days);
+    const step = stepFor(days) ?? (beginStep(task, today, days) ? "begin" : null);
     if (!step) continue;
     const family = users.filter((u) => u.householdId === task.householdId);
     const students = family.filter((u) => u.role === "student");
@@ -131,11 +144,11 @@ export async function planReminders(today = todayIso()): Promise<ReminderDigest[
         studentName,
         hasStudent: students.length > 0,
         planLink: link,
-        lines: some.map(({ task, days }): ReminderLine => ({
+        lines: some.map(({ task, days, step }): ReminderLine => ({
           title: task.title,
           school: task.schoolId ? (schoolName.get(task.schoolId) ?? "") : "",
           due: dueLabel(task.dueDate!, today),
-          when: whenLabel(days),
+          when: step === "begin" ? `time to begin, ${whenLabel(days)}` : whenLabel(days),
           days,
           together: task.owner === "both",
         })),

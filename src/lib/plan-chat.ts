@@ -7,8 +7,9 @@ import { getDb, schema } from "@/db";
 import { SCHOOL_STATUSES, TASK_CATEGORIES, TASK_OWNERS } from "@/db/enums";
 import type { PlanChat, User } from "@/db/schema";
 import { todayIso } from "./format";
-import { addPlanNote, addPlanTodo, canRank, loadGamePlan, rankSchools, setSchoolStatus, setStep, updatePlanTodo, type Actor, type ChangeResult } from "./game-plan";
-import { PLAN_STEPS, STEP_KEYS, STEP_PHASES } from "./game-plan-catalog";
+import { addPlanNote, addPlanTodo, canRank, loadGamePlan, rankSchools, setExpect, setSchoolStatus, setStep, updatePlanTodo, type Actor, type ChangeResult, type SchoolPlan } from "./game-plan";
+import { EXPECT_KEYS, PLAN_STEPS, STEP_KEYS, STEP_PHASES, stepsFor } from "./game-plan-catalog";
+import { templateFor } from "./plan-templates";
 import { familyMoneyHits } from "./outlook-privacy";
 import { MAX_MESSAGE, splitChoices, type ChatEvent } from "./plan-chat-format";
 import { getStudentProfile, householdStudent } from "./profile";
@@ -117,9 +118,10 @@ ${STEPS_TEXT}
 Move through this in order, but follow the person if they want something else first.
 1. Where each school stands. If a decision may have arrived, ask. Record admissions, waitlists and denials.
 2. ${ranks ? "The order, most wanted to least. Get a first order quickly, then one honest reason for each of the top schools in their own words. Don't argue for a school or let cost decide for them; if cost changes things later, they can reorder." : "The order of schools is the student's, and you can't change it. If the parent sees it differently, offer to save that as a note, worded so it's fair for the student to read."}
-3. One school at a time, from the top of the order. Go through its unplanned and open steps, phase by phase: is it done, is it needed here, by when, and who does it.
-4. When a school has no unplanned steps left, say so in a line and move to the next.
-5. To finish, give the next three things to do with their dates, and tell them to press "Finish and send recap", which emails the family what changed.
+3. One school at a time, from the top of the order. Go through its unplanned and open steps, phase by phase: is it done, is it needed here, by when, when to begin, and who does it.
+4. Then what they are waiting to hear from that school: the financial aid offer, merit aid, any scholarship they applied for. Save when each is expected with set_expected, so they know when to stop waiting and call.
+5. When a school has no unplanned steps left, say so in a line and move to the next.
+6. To finish, give the next three things to do with their dates, and tell them to press "Finish and send recap", which emails the family what changed.
 
 # How to write
 - Short: one to three sentences, then one question. Ask one thing at a time. Use a short list only when comparing schools or listing dates.
@@ -132,6 +134,9 @@ Move through this in order, but follow the person if they want something else fi
 - Save only what they said or agreed to. If you suggest a date or a to-do, wait for a yes.
 - Give a step a date whenever there is one. "suggested" is a date the app already knows, with its reason. Otherwise use look_up_school${webOn() ? ", then the school's own site with web_search," : ""} or help them pick a sensible working date, and say that it's their own target and not the school's deadline.
 - When a date or requirement comes from a web page, link that page in your reply as [page name](address), say if it's for another campus or year, and pass its address as the step's url if you save it.
+- Every dated step has a day to begin ("begin"). The app fills in the step's usual prep time; pass start only when this school or this family needs longer or shorter, and say why. Lead with the begin date when it is sooner than they'd think.
+- Pass firm true only for a deadline the school itself sets, where missing it loses something (admission, priority aid, a housing place). A date the family picked is not firm.
+- "foundDates" on a school are dates the app looked up on the school's own pages for this entering class, each marked confirmed, estimated (last year's) or target (the school sets none). Offer them as you reach each step, saying which kind it is, and save one only after a yes.
 - Never invent a deadline, amount or requirement. If you can't confirm one, say so and add a to-do to check the portal or ask the office. Schools change dates: send them to the portal for the final word.
 - Remove a to-do, or mark a school denied or committed, only when they have clearly said so.
 - Forms: the FAFSA needs both the student and a parent as contributors; the CSS Profile is mostly the parents' work. Don't assume a form reached a school because it was filed. The portal is where they see it was received.
@@ -186,16 +191,37 @@ async function snapshot(user: User, focusId: string | null): Promise<string> {
           step: x.key,
           state: x.state,
           due: x.due ?? undefined,
+          begin: x.start ?? undefined,
+          firm: x.firm || undefined,
           who: x.state === "open" ? x.owner : undefined,
           suggested: x.suggested ?? undefined,
           todos: x.tasks.filter((t) => !t.done).map((t) => ({ id: t.id, title: t.title, due: t.dueDate })),
         })),
-        otherTodos: s.others.filter((t) => !t.done).slice(0, 15).map((t) => ({ id: t.id, title: t.title, due: t.dueDate, who: t.owner })),
+        otherTodos: s.others.filter((t) => !t.done).slice(0, 15).map((t) => ({ id: t.id, title: t.title, due: t.dueDate, begin: t.startDate ?? undefined, firm: t.firm || undefined, who: t.owner })),
+        waitingToHear: s.expects.map((e) => ({ id: e.id, kind: e.kind, title: e.title, from: e.from, to: e.to, basis: e.basis, heardOn: e.heardOn ?? undefined })),
+        foundDates: foundDates(s),
       };
     }),
     todosForNoOneSchool: general.map((t) => ({ id: t.id, title: t.title, due: t.dueDate, who: t.owner })),
   };
   return `The plan right now (JSON):\n${JSON.stringify(data)}`;
+}
+
+/** The school's looked-up dates the family hasn't put on the plan yet, for the guide to offer. */
+function foundDates(s: SchoolPlan) {
+  const tpl = templateFor(s);
+  if (!tpl) return undefined;
+  const open = new Set(s.steps.filter((x) => x.state === "unplanned" || (x.state === "open" && !x.due)).map((x) => x.key as string));
+  const have = new Set([...s.steps.flatMap((x) => x.tasks), ...s.others].map((t) => t.title.toLowerCase()));
+  const waiting = new Set(s.expects.map((e) => e.title.toLowerCase()));
+  const reached = new Set(stepsFor(s.status, s.css).map((d) => d.from));
+  return {
+    entering: tpl.entering,
+    checkedOn: tpl.checkedOn,
+    steps: Object.entries(tpl.steps).filter(([k]) => open.has(k)).map(([step, d]) => ({ step, ...d })),
+    otherMilestones: tpl.extras.filter((x) => reached.has(x.from) && !have.has(x.title.toLowerCase())),
+    waitingToHear: tpl.expects.filter((e) => !waiting.has(e.title.toLowerCase())),
+  };
 }
 
 /** What research found on one school: for dates and requirements the snapshot leaves out. */
@@ -223,6 +249,9 @@ const due = z.string().nullable().optional().describe("YYYY-MM-DD, or null for n
 const text = (max: number) => z.string().trim().min(1).max(max);
 const link = z.url({ protocol: /^https?$/ }).max(500).optional().describe("The official page for it, only if you have seen the address");
 
+const start = z.string().nullable().optional().describe("YYYY-MM-DD: the day to begin. Leave out to use the step's usual prep time");
+const firm = z.boolean().optional().describe("true only when the due date is the school's own deadline");
+
 const TOOLS = {
   set_step: {
     description: "Update one standard step at one school: put it on the plan with a date and an owner (todo), check it off (done), or mark it not needed there (not_needed, which also removes its open to-dos). Call it once per step.",
@@ -231,6 +260,8 @@ const TOOLS = {
       step: z.enum(STEP_KEYS),
       state: z.enum(["todo", "done", "not_needed"]).optional().describe("Leave out to change only the date, owner or detail of an open step"),
       due,
+      start,
+      firm,
       owner: z.enum(TASK_OWNERS).optional(),
       detail: text(500).optional().describe("Specifics worth keeping, e.g. where to find it in the portal"),
       url: link,
@@ -238,11 +269,27 @@ const TOOLS = {
   },
   add_todo: {
     description: "Add a to-do that isn't one of the standard steps, or a separate piece of one (e.g. a particular scholarship application, with step 'scholarships'). Leave school_id null if it isn't about one school.",
-    input: z.object({ school_id: z.string().nullable(), title: text(200), detail: text(500).optional(), due, owner: z.enum(TASK_OWNERS), category: z.enum(TASK_CATEGORIES), step: z.enum(STEP_KEYS).optional(), url: link }),
+    input: z.object({ school_id: z.string().nullable(), title: text(200), detail: text(500).optional(), due, start, firm, owner: z.enum(TASK_OWNERS), category: z.enum(TASK_CATEGORIES), step: z.enum(STEP_KEYS).optional(), url: link }),
   },
   update_todo: {
     description: "Change, check off or remove a to-do by its id.",
-    input: z.object({ todo_id: z.string(), title: text(200).optional(), detail: text(500).optional(), due, owner: z.enum(TASK_OWNERS).optional(), done: z.boolean().optional(), remove: z.boolean().optional() }),
+    input: z.object({ todo_id: z.string(), title: text(200).optional(), detail: text(500).optional(), due, start, firm, owner: z.enum(TASK_OWNERS).optional(), done: z.boolean().optional(), remove: z.boolean().optional() }),
+  },
+  set_expected: {
+    description: "News the family is waiting on from a school, with when it's expected: the financial aid offer, merit aid, a scholarship decision, a housing assignment. Pass id to change one, heard_on when it has arrived, remove to drop it. This is not a to-do.",
+    input: z.object({
+      school_id: z.string(),
+      id: z.string().optional().describe("From waitingToHear, to change an existing one"),
+      kind: z.enum(EXPECT_KEYS).optional(),
+      title: text(200).optional(),
+      from: z.string().nullable().optional().describe("YYYY-MM-DD: the earliest it could come"),
+      to: z.string().nullable().optional().describe("YYYY-MM-DD: the latest, when it's a window"),
+      basis: z.enum(["confirmed", "estimated"]).optional().describe("confirmed only if the school states it for this year"),
+      note: text(300).optional(),
+      url: link,
+      heard_on: z.string().nullable().optional().describe("YYYY-MM-DD: the day it arrived"),
+      remove: z.boolean().optional(),
+    }),
   },
   rank_schools: {
     description: "Save the student's order of schools, most wanted first. Include every school they placed.",
@@ -267,6 +314,7 @@ const WORKING: Record<ToolName, string> = {
   set_step: "Updating the plan",
   add_todo: "Adding a to-do",
   update_todo: "Updating a to-do",
+  set_expected: "Noting what you're waiting on",
   rank_schools: "Saving your order",
   set_school_status: "Updating the school",
   add_note: "Saving a note",
@@ -312,17 +360,22 @@ async function runTool(user: User, me: Actor, name: string, raw: unknown): Promi
   switch (tool) {
     case "set_step": {
       const a = parsed.data as z.infer<(typeof TOOLS)["set_step"]["input"]>;
-      r = await setStep(me, a.school_id, a.step, { state: a.state, due: a.due, owner: a.owner, detail: a.detail, url: a.url });
+      r = await setStep(me, a.school_id, a.step, { state: a.state, due: a.due, start: a.start, firm: a.firm, owner: a.owner, detail: a.detail, url: a.url });
       break;
     }
     case "add_todo": {
       const a = parsed.data as z.infer<(typeof TOOLS)["add_todo"]["input"]>;
-      r = await addPlanTodo(me, { schoolId: a.school_id, title: a.title, detail: a.detail, due: a.due, owner: a.owner, category: a.category, step: a.step, url: a.url });
+      r = await addPlanTodo(me, { schoolId: a.school_id, title: a.title, detail: a.detail, due: a.due, start: a.start, firm: a.firm, owner: a.owner, category: a.category, step: a.step, url: a.url });
       break;
     }
     case "update_todo": {
       const a = parsed.data as z.infer<(typeof TOOLS)["update_todo"]["input"]>;
-      r = await updatePlanTodo(me, a.todo_id, { title: a.title, detail: a.detail, due: a.due, owner: a.owner, done: a.done, remove: a.remove });
+      r = await updatePlanTodo(me, a.todo_id, { title: a.title, detail: a.detail, due: a.due, start: a.start, firm: a.firm, owner: a.owner, done: a.done, remove: a.remove });
+      break;
+    }
+    case "set_expected": {
+      const a = parsed.data as z.infer<(typeof TOOLS)["set_expected"]["input"]>;
+      r = await setExpect(me, a.school_id, { id: a.id, kind: a.kind, title: a.title, from: a.from, to: a.to, basis: a.basis, note: a.note, url: a.url, heardOn: a.heard_on, remove: a.remove });
       break;
     }
     case "rank_schools": {

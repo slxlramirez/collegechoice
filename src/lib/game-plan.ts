@@ -3,10 +3,10 @@ import crypto from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolStatus, TaskOwner } from "@/db/enums";
-import type { PlanNote, Task, User } from "@/db/schema";
+import type { PlanExpect, PlanNote, Task, User } from "@/db/schema";
 import { usesCssProfile } from "./aid-catalog";
 import { shortDate, todayIso } from "./format";
-import { milestoneOf, stepDef, stepsFor, type StepKey, type StepPhase } from "./game-plan-catalog";
+import { beginFor, expectLabel, milestoneOf, stepDef, stepsFor, type ExpectKind, type StepKey, type StepPhase } from "./game-plan-catalog";
 import { logChanges } from "./history";
 import { DECISION_DAY, addDays } from "./roadmap";
 import { loadSchoolBadges } from "./school-data";
@@ -21,7 +21,7 @@ import { STATUS_LABELS } from "./schools";
 // Every function is scoped to the signed-in person's household.
 
 export type StepState = "done" | "open" | "unplanned" | "skipped";
-export type PlanTask = Pick<Task, "id" | "title" | "detail" | "dueDate" | "owner" | "done" | "url">;
+export type PlanTask = Pick<Task, "id" | "title" | "detail" | "dueDate" | "startDate" | "firm" | "owner" | "done" | "url" | "category">;
 export type PlanStep = {
   key: StepKey;
   phase: StepPhase;
@@ -30,6 +30,9 @@ export type PlanStep = {
   owner: TaskOwner;
   state: StepState;
   due: string | null; // its earliest open to-do's date
+  start: string | null; // when to begin: the date someone set, else the step's usual prep time before `due`
+  startSet: boolean; // someone chose `start`
+  firm: boolean; // `due` is the school's own deadline
   suggested: { date: string; why: string } | null; // a known date worth using when none is set
   tasks: PlanTask[];
 };
@@ -38,10 +41,13 @@ export type SchoolPlan = {
   name: string;
   program: string;
   status: SchoolStatus;
+  website: string;
+  css: boolean; // its aid forms include the CSS Profile
   image: "icon" | "logo" | null;
   rank: number | null;
   why: string;
   notes: PlanNote[];
+  expects: PlanExpect[]; // news we're waiting on, soonest first
   steps: PlanStep[];
   others: PlanTask[]; // this school's to-dos that aren't a standard step
   done: number;
@@ -49,7 +55,7 @@ export type SchoolPlan = {
   next: { title: string; due: string | null } | null;
 };
 
-const slim = (t: Task): PlanTask => ({ id: t.id, title: t.title, detail: t.detail, dueDate: t.dueDate, owner: t.owner, done: t.done, url: t.url });
+const slim = (t: Task): PlanTask => ({ id: t.id, title: t.title, detail: t.detail, dueDate: t.dueDate, startDate: t.startDate, firm: t.firm, owner: t.owner, done: t.done, url: t.url, category: t.category });
 const byDue = (a: { dueDate: string | null }, b: { dueDate: string | null }) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
 
 /** Every school still in play with its plan: the student's order first, then admitted, then by name. */
@@ -71,7 +77,8 @@ export async function loadGamePlan(householdId: string): Promise<SchoolPlan[]> {
       const skipped = row?.skipped ?? [];
       const filed = aid.find((a) => a.schoolId === s.id);
       const mine = tasks.filter((t) => t.schoolId === s.id).sort(byDue);
-      const defs = stepsFor(s.status, usesCssProfile(s.profile?.financialAid.formsRequired));
+      const css = usesCssProfile(s.profile?.financialAid.formsRequired);
+      const defs = stepsFor(s.status, css);
       const priority = s.profile?.financialAid.priorityDeadline ?? null;
       const scholarshipDate = (s.profile?.scholarships ?? [])
         .filter((x) => x.deadline && x.deadline >= today && x.automatic !== true)
@@ -99,7 +106,11 @@ export async function loadGamePlan(householdId: string): Promise<SchoolPlan[]> {
           what: d.what,
           owner: open[0]?.owner ?? d.owner,
           state,
-          due: open.find((t) => t.dueDate)?.dueDate ?? null,
+          ...(() => {
+            const dated = open.find((t) => t.dueDate);
+            const due = dated?.dueDate ?? null;
+            return { due, start: dated?.startDate ?? (due ? beginFor(key, due) : null), startSet: Boolean(dated?.startDate), firm: Boolean(dated?.firm) };
+          })(),
           suggested: state === "unplanned" && known && known.date >= today ? known : null,
           tasks: own.map(slim),
         };
@@ -120,10 +131,13 @@ export async function loadGamePlan(householdId: string): Promise<SchoolPlan[]> {
         name: s.name,
         program: s.program,
         status: s.status,
+        website: s.website,
+        css,
         image: badges.get(s.id)?.image ?? null,
         rank: row?.rank ?? null,
         why: row?.why ?? "",
         notes: row?.notes ?? [],
+        expects: [...(row?.expects ?? [])].sort((a, b) => (a.from ?? "9999").localeCompare(b.from ?? "9999")),
         steps,
         others,
         done: counted.filter((x) => x.state === "done").length,
@@ -213,14 +227,19 @@ export async function syncAidForms(me: Actor, t: { schoolId: string | null; mile
   await db.insert(schema.aidStatus).values({ schoolId: t.schoolId, householdId: me.householdId, ...set }).onConflictDoUpdate({ target: schema.aidStatus.schoolId, set });
 }
 
-export type StepChange = { state?: "todo" | "done" | "not_needed"; due?: string | null; owner?: TaskOwner; detail?: string; url?: string };
+export type StepChange = { state?: "todo" | "done" | "not_needed"; due?: string | null; start?: string | null; firm?: boolean; owner?: TaskOwner; detail?: string; url?: string };
+
+/** A begin date has to come on or before the due date it's for. */
+function startProblem(start: string | null | undefined, due: string | null | undefined): string | null {
+  return dateProblem(start) ?? (start && due && start > due ? `The begin date (${start}) is after the due date (${due}).` : null);
+}
 
 /** Puts a standard step on a school's plan, dates it, checks it off, or marks it not needed there. */
 export async function setStep(me: Actor, schoolId: string, key: StepKey, c: StepChange): Promise<ChangeResult> {
   const school = await schoolOf(me, schoolId);
   const def = stepDef(key);
   if (!school || !def) return no("That school or step isn't in the plan.");
-  const bad = dateProblem(c.due);
+  const bad = dateProblem(c.due) ?? dateProblem(c.start);
   if (bad) return no(bad);
   const db = await getDb();
   const row = await planRow(me, schoolId);
@@ -261,7 +280,7 @@ export async function setStep(me: Actor, schoolId: string, key: StepKey, c: Step
   }
 
   // on the plan, not done yet
-  if (open.length > 1 && (c.due !== undefined || c.owner || c.detail)) {
+  if (open.length > 1 && (c.due !== undefined || c.start !== undefined || c.firm !== undefined || c.owner || c.detail)) {
     return no(`This step has ${open.length} open to-dos here. Change one with update_todo: ${open.map((t) => `${t.id} "${t.title}"`).join("; ")}`);
   }
   const target = open[0] ?? own.at(-1);
@@ -278,6 +297,21 @@ export async function setStep(me: Actor, schoolId: string, key: StepKey, c: Step
       set.dueDate = c.due;
       words.push(c.due ? (target.dueDate ? `due ${shortDate(target.dueDate)} → ${shortDate(c.due)}` : `due ${shortDate(c.due)}`) : "no due date");
     }
+    const dueNow = c.due !== undefined ? c.due : target.dueDate;
+    const startNow = c.start !== undefined ? c.start : target.startDate;
+    const late = startProblem(startNow, dueNow);
+    if (late) {
+      // A due date moved ahead of a begin date nobody is changing: go back to the usual prep time.
+      if (c.start !== undefined) return no(late);
+      set.startDate = null;
+    } else if (c.start !== undefined && c.start !== target.startDate) {
+      set.startDate = c.start;
+      words.push(c.start ? `begin ${shortDate(c.start)}` : "begin date cleared");
+    }
+    if (c.firm !== undefined && c.firm !== target.firm) {
+      set.firm = c.firm;
+      words.push(c.firm ? "the school's hard deadline" : "not a hard deadline");
+    }
     if (c.owner && c.owner !== target.owner) {
       set.owner = c.owner;
       words.push(ownerWords(c.owner));
@@ -291,24 +325,27 @@ export async function setStep(me: Actor, schoolId: string, key: StepKey, c: Step
     if (!words.length) return { ok: true, changes: [] };
     return { ok: true, changes: [await record(me, { kind: "step", entity: "task", entityId: target.id, school: at, summary: `${def.title}: ${words.join(", ")}`, before: { dueDate: target.dueDate, owner: target.owner, done: target.done }, after: { dueDate: set.dueDate ?? target.dueDate, owner: set.owner ?? target.owner } })] };
   }
+  const late = startProblem(c.start, c.due);
+  if (late) return no(late);
   const id = crypto.randomUUID();
   const owner = c.owner ?? def.owner;
   await db.insert(schema.tasks).values({
-    id, householdId: me.householdId, schoolId, title: def.title, detail: c.detail || def.what, url: c.url ?? "", dueDate: c.due ?? null,
+    id, householdId: me.householdId, schoolId, title: def.title, detail: c.detail || def.what, url: c.url ?? "", dueDate: c.due ?? null, startDate: c.start ?? null, firm: c.firm ?? false,
     category: def.category, owner, milestone: key, source: "manual", createdById: me.id,
   });
-  return { ok: true, changes: [await record(me, { kind: "step", entity: "task", entityId: id, school: at, summary: `On the plan: ${def.title}${c.due ? `, due ${shortDate(c.due)}` : ""} (${ownerWords(owner)})`, after: { title: def.title, dueDate: c.due ?? null, owner } })] };
+  const when = [c.start ? `begin ${shortDate(c.start)}` : "", c.due ? `due ${shortDate(c.due)}` : ""].filter(Boolean).join(", ");
+  return { ok: true, changes: [await record(me, { kind: "step", entity: "task", entityId: id, school: at, summary: `On the plan: ${def.title}${when ? `, ${when}` : ""} (${ownerWords(owner)})`, after: { title: def.title, dueDate: c.due ?? null, startDate: c.start ?? null, owner } })] };
 }
 
 const ownerWords = (o: TaskOwner) => (o === "both" ? "student and parents" : o === "student" ? "student" : "parents");
 
 export async function addPlanTodo(
   me: Actor,
-  t: { schoolId: string | null; title: string; detail?: string; due?: string | null; owner: TaskOwner; category: Task["category"]; step?: StepKey; url?: string },
+  t: { schoolId: string | null; title: string; detail?: string; due?: string | null; start?: string | null; firm?: boolean; owner: TaskOwner; category: Task["category"]; step?: StepKey; url?: string },
 ): Promise<ChangeResult> {
   const school = t.schoolId ? await schoolOf(me, t.schoolId) : undefined;
   if (t.schoolId && !school) return no("That school isn't on the list.");
-  const bad = dateProblem(t.due);
+  const bad = dateProblem(t.due) ?? startProblem(t.start, t.due);
   if (bad) return no(bad);
   const db = await getDb();
   const same = (await db.query.tasks.findMany({ where: and(eq(schema.tasks.householdId, me.householdId), eq(schema.tasks.done, false), sql`lower(${schema.tasks.title}) = ${t.title.toLowerCase()}`) })).find(
@@ -317,7 +354,7 @@ export async function addPlanTodo(
   if (same) return no(`Already on the plan as ${same.id}${same.dueDate ? `, due ${same.dueDate}` : ""}. Change it with update_todo.`);
   const id = crypto.randomUUID();
   await db.insert(schema.tasks).values({
-    id, householdId: me.householdId, schoolId: school?.id ?? null, title: t.title, detail: t.detail ?? "", url: t.url ?? "", dueDate: t.due ?? null,
+    id, householdId: me.householdId, schoolId: school?.id ?? null, title: t.title, detail: t.detail ?? "", url: t.url ?? "", dueDate: t.due ?? null, startDate: t.start ?? null, firm: t.firm ?? false,
     owner: t.owner, category: t.category, milestone: school ? (t.step ?? "") : "", source: "manual", createdById: me.id,
   });
   const summary = `To-do added: ${t.title}${t.due ? `, due ${shortDate(t.due)}` : ""} (${ownerWords(t.owner)})`;
@@ -327,12 +364,12 @@ export async function addPlanTodo(
 export async function updatePlanTodo(
   me: Actor,
   todoId: string,
-  c: { title?: string; detail?: string; due?: string | null; owner?: TaskOwner; done?: boolean; remove?: boolean },
+  c: { title?: string; detail?: string; due?: string | null; start?: string | null; firm?: boolean; owner?: TaskOwner; done?: boolean; remove?: boolean },
 ): Promise<ChangeResult> {
   const db = await getDb();
   const t = await db.query.tasks.findFirst({ where: and(eq(schema.tasks.id, todoId), eq(schema.tasks.householdId, me.householdId)) });
   if (!t) return no("That to-do isn't on the plan anymore.");
-  const bad = dateProblem(c.due);
+  const bad = dateProblem(c.due) ?? (c.start !== undefined ? startProblem(c.start, c.due !== undefined ? c.due : t.dueDate) : null);
   if (bad) return no(bad);
   // A scholarship's "Apply" to-do moves with the scholarship board (scholarship-tracking.ts).
   const award = await db.query.scholarships.findFirst({ where: and(eq(schema.scholarships.taskId, t.id), eq(schema.scholarships.householdId, me.householdId)) });
@@ -357,6 +394,15 @@ export async function updatePlanTodo(
   if (c.due !== undefined && c.due !== t.dueDate) {
     set.dueDate = c.due;
     words.push(c.due ? `due ${t.dueDate ? `${shortDate(t.dueDate)} → ` : ""}${shortDate(c.due)}` : "no due date");
+    if (c.start === undefined && t.startDate && (!c.due || t.startDate > c.due)) set.startDate = null; // the old begin date no longer fits
+  }
+  if (c.start !== undefined && c.start !== t.startDate) {
+    set.startDate = c.start;
+    words.push(c.start ? `begin ${shortDate(c.start)}` : "begin date cleared");
+  }
+  if (c.firm !== undefined && c.firm !== t.firm) {
+    set.firm = c.firm;
+    words.push(c.firm ? "the school's hard deadline" : "not a hard deadline");
   }
   if (c.owner && c.owner !== t.owner) {
     set.owner = c.owner;
@@ -421,4 +467,66 @@ export async function addPlanNote(me: Actor, schoolId: string, text: string): Pr
   const db = await getDb();
   await db.update(schema.schoolPlans).set({ notes: [...row.notes, note].slice(-MAX_NOTES), updatedAt: new Date() }).where(eq(schema.schoolPlans.schoolId, schoolId));
   return { ok: true, changes: [await record(me, { kind: "note", entity: "plan", entityId: note.id, school: { id: school.id, name: school.name }, summary: `Note: ${text}`, after: { note: text } })] };
+}
+
+const MAX_EXPECTS = 20;
+
+export type ExpectChange = { id?: string; kind?: ExpectKind; title?: string; from?: string | null; to?: string | null; basis?: "confirmed" | "estimated"; note?: string; url?: string; heardOn?: string | null; remove?: boolean };
+
+/** "Mar 1", "Mar 1 to Apr 15", or "no date yet". */
+export function windowWords(e: Pick<PlanExpect, "from" | "to">): string {
+  if (!e.from) return "no date yet";
+  return e.to && e.to !== e.from ? `${shortDate(e.from)} to ${shortDate(e.to)}` : shortDate(e.from);
+}
+
+/** Adds, changes or removes something the family is waiting to hear from a school, or records the day it came. */
+export async function setExpect(me: Actor, schoolId: string, c: ExpectChange): Promise<ChangeResult> {
+  const school = await schoolOf(me, schoolId);
+  if (!school) return no("That school isn't on the list.");
+  const bad = dateProblem(c.from) ?? dateProblem(c.to) ?? (c.heardOn && c.heardOn > todayIso() ? "The day you heard can't be in the future." : dateProblem(c.heardOn));
+  if (bad) return no(bad);
+  const row = await planRow(me, schoolId);
+  const at = { id: school.id, name: school.name };
+  const db = await getDb();
+  const save = (expects: PlanExpect[]) => db.update(schema.schoolPlans).set({ expects, updatedAt: new Date() }).where(eq(schema.schoolPlans.schoolId, schoolId));
+  const old = c.id ? row.expects.find((e) => e.id === c.id) : undefined;
+  if (c.id && !old) return no("That isn't on the waiting list anymore.");
+
+  if (old && c.remove) {
+    await save(row.expects.filter((e) => e.id !== old.id));
+    return { ok: true, changes: [await record(me, { kind: "expect", entity: "plan", entityId: old.id, school: at, summary: `No longer waiting on: ${old.title}`, before: old })] };
+  }
+  if (!old) {
+    const title = c.title?.trim() || (c.kind ? expectLabel(c.kind) : "");
+    if (!title) return no("Say what you're waiting to hear.");
+    const twin = row.expects.find((e) => e.title.toLowerCase() === title.toLowerCase());
+    if (twin) return no(`Already on the waiting list as ${twin.id} (${windowWords(twin)}). Change that one.`);
+    if (row.expects.length >= MAX_EXPECTS) return no("That's a lot to wait on. Remove one that has come first.");
+    const next: PlanExpect = { id: crypto.randomUUID(), kind: c.kind ?? "other", title, from: c.from ?? null, to: c.to ?? null, basis: c.basis ?? "estimated", note: c.note ?? "", url: c.url ?? "", heardOn: c.heardOn ?? null };
+    if (next.from && next.to && next.to < next.from) return no("The window ends before it starts.");
+    await save([...row.expects, next]);
+    const summary = `Expecting to hear: ${title}, ${windowWords(next)}${next.from ? (next.basis === "confirmed" ? " (the school's date)" : " (estimate)") : ""}`;
+    return { ok: true, changes: [await record(me, { kind: "expect", entity: "plan", entityId: next.id, school: at, summary, after: next })] };
+  }
+  const next: PlanExpect = {
+    ...old,
+    kind: c.kind ?? old.kind,
+    title: c.title?.trim() || old.title,
+    from: c.from !== undefined ? c.from : old.from,
+    to: c.to !== undefined ? c.to : old.to,
+    basis: c.basis ?? old.basis,
+    note: c.note ?? old.note,
+    url: c.url ?? old.url,
+    heardOn: c.heardOn !== undefined ? c.heardOn : old.heardOn,
+  };
+  if (next.from && next.to && next.to < next.from) return no("The window ends before it starts.");
+  if (JSON.stringify(next) === JSON.stringify(old)) return { ok: true, changes: [] };
+  await save(row.expects.map((e) => (e.id === old.id ? next : e)));
+  const summary =
+    next.heardOn && !old.heardOn
+      ? `Heard back: ${next.title}, ${shortDate(next.heardOn)}`
+      : !next.heardOn && old.heardOn
+        ? `Still waiting on: ${next.title}`
+        : `${next.title}: expected ${windowWords(next)}${next.basis === "confirmed" ? " (the school's date)" : " (estimate)"}`;
+  return { ok: true, changes: [await record(me, { kind: "expect", entity: "plan", entityId: next.id, school: at, summary, before: old, after: next })] };
 }
