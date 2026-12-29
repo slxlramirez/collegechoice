@@ -224,6 +224,10 @@ export const tasks = pgTable(
     title: text("title").notNull(),
     detail: text("detail").notNull().default(""),
     dueDate: date("due_date", { mode: "string" }),
+    // When to begin so the due date is met without a scramble. null = use the step's usual prep time.
+    startDate: date("start_date", { mode: "string" }),
+    // The due date is the school's own deadline (miss it and something is lost), not the family's target.
+    firm: boolean("firm").notNull().default(false),
     category: taskCategoryEnum("category").notNull().default("other"),
     owner: taskOwnerEnum("owner").notNull().default("both"),
     url: text("url").notNull().default(""),
@@ -243,6 +247,19 @@ export const tasks = pgTable(
 // What a school's game plan holds besides its to-dos (src/lib/game-plan.ts): where the student ranks
 // it and why, standard steps that don't apply there, and notes. The steps themselves are `tasks`.
 export type PlanNote = { id: string; text: string; userId: string; by: string; at: string };
+// News the family is waiting on from a school: when it's expected (one day, or a window), how sure
+// that is, and the day it came. Nothing to do but watch for it, so it isn't a to-do.
+export type PlanExpect = {
+  id: string;
+  kind: "aid_offer" | "merit" | "scholarship" | "housing" | "other";
+  title: string;
+  from: string | null; // earliest day it could come (YYYY-MM-DD)
+  to: string | null; // latest; null when it's one day
+  basis: "confirmed" | "estimated"; // the school said so, or it's last year's pattern
+  note: string;
+  url: string;
+  heardOn: string | null;
+};
 export const schoolPlans = pgTable(
   "school_plans",
   {
@@ -256,6 +273,7 @@ export const schoolPlans = pgTable(
     why: text("why").notNull().default(""), // the reason for its place, in the student's words
     skipped: jsonb("skipped").$type<string[]>().notNull().default([]), // step keys marked "not needed here"
     notes: jsonb("notes").$type<PlanNote[]>().notNull().default([]), // the whole family sees these
+    expects: jsonb("expects").$type<PlanExpect[]>().notNull().default([]), // what we're waiting to hear, and when
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("school_plans_household_idx").on(t.householdId)],
@@ -309,7 +327,7 @@ export const planChanges = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     chatId: text("chat_id").references(() => planChats.id, { onDelete: "set null" }), // null = made by hand
     schoolName: text("school_name").notNull().default(""),
-    kind: text("kind", { enum: ["check", "step", "todo", "rank", "status", "note"] }).notNull(),
+    kind: text("kind", { enum: ["check", "step", "todo", "rank", "status", "note", "expect"] }).notNull(),
     entityId: text("entity_id").notNull(),
     summary: text("summary").notNull(),
     recapAt: timestamp("recap_at", { withTimezone: true }),
@@ -327,7 +345,7 @@ export const taskReminders = pgTable(
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     dueDate: date("due_date", { mode: "string" }).notNull(),
-    step: text("step").notNull(), // ReminderStep: "d14" | "d7" | "d3" | "d1" | "d0" | "late1" | "late7"
+    step: text("step").notNull(), // ReminderStep: "begin" | "d14" | "d7" | "d3" | "d1" | "d0" | "late1" | "late7"
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),

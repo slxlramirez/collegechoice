@@ -46,7 +46,9 @@ export function StepRow({ schoolId, step }: { schoolId: string; step: PlanStep }
             {step.state === "open" && (
               <>
                 <DueText date={step.due} />
-                {step.due && ` · ${shortDate(step.due)}`} · {WHO[step.owner]}
+                {step.due && ` · ${shortDate(step.due)}`}
+                {step.firm && " · hard deadline"}
+                {step.start && step.due && step.start < step.due && ` · begin ${shortDate(step.start)}`} · {WHO[step.owner]}
                 {several && ` · ${step.tasks.filter((t) => !t.done).length} to-dos`}
               </>
             )}
@@ -83,16 +85,25 @@ export function StepRow({ schoolId, step }: { schoolId: string; step: PlanStep }
           ) : (
             !done && (
               <form
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-end gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
-                  save({ due: String(f.get("due") ?? "") || null, owner: String(f.get("owner")), state: "todo" });
+                  const due = String(f.get("due") ?? "") || null;
+                  const begin = String(f.get("start") ?? "") || null;
+                  save({ due, ...(f.has("start") ? { start: due ? begin : null } : {}), owner: String(f.get("owner")), state: "todo" });
                 }}
               >
                 {!several && (
                   <>
-                    <Input name="due" type="date" aria-label={`Due date for ${step.title}`} defaultValue={step.due ?? step.suggested?.date ?? ""} className="!w-auto" />
+                    <label className="text-xs font-medium text-muted">
+                      <span className="block">Begin by</span>
+                      <Input name="start" type="date" defaultValue={step.startSet ? (step.start ?? "") : ""} className="!w-auto" />
+                    </label>
+                    <label className="text-xs font-medium text-muted">
+                      <span className="block">Due</span>
+                      <Input name="due" type="date" defaultValue={step.due ?? step.suggested?.date ?? ""} className="!w-auto" />
+                    </label>
                     <Select name="owner" aria-label={`Who does: ${step.title}`} defaultValue={step.owner} className="!w-auto">
                       <option value="student">Student</option>
                       <option value="parent">Parents</option>

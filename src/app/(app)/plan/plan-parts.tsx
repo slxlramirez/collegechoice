@@ -76,8 +76,8 @@ export function SchoolPlanCard({
               </Link>
             )}
             {!compact && (
-              <Link href={`/schools/${plan.id}`} className="font-medium text-brand hover:underline">
-                School page
+              <Link href={`/schools/${plan.id}#game-plan`} className="font-semibold text-brand hover:underline">
+                Timeline and school page
               </Link>
             )}
           </div>
