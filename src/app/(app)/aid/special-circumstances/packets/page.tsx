@@ -145,6 +145,7 @@ export default async function PacketsPage() {
                         <p className="text-xs">
                           {f.numbersCovered ? <span className="text-good">Numbers blacked out</span> : <span className="font-semibold text-danger">Numbers not checked</span>}
                           <span className="text-muted"> · {f.packetOnly ? "Packets only" : "Also read for your case"}</span>
+                          {f.sharedWithStudent && <span className="text-brand"> · Shared for scholarships</span>}
                         </p>
                       </div>
                       <form action={removeDocument}>
@@ -157,7 +158,7 @@ export default async function PacketsPage() {
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs font-semibold text-brand">Change</summary>
                       <div className="mt-3 rounded-xl bg-paper p-4">
-                        <DocumentForm types={types} doc={{ id: f.id, title: f.title, docType: f.docType, numbersCovered: f.numbersCovered, packetOnly: f.packetOnly, expiresOn: f.expiresOn ?? "" }} />
+                        <DocumentForm types={types} doc={{ id: f.id, title: f.title, docType: f.docType, numbersCovered: f.numbersCovered, packetOnly: f.packetOnly, sharedWithStudent: f.sharedWithStudent, expiresOn: f.expiresOn ?? "" }} />
                       </div>
                     </details>
                   </li>

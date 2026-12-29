@@ -135,7 +135,7 @@ async function inspectPdf(b: Buffer): Promise<{ pages: number; drawnOn: boolean 
 export type StoreResult = { ok: true; count: number; warning: string | null } | { ok: false; error: string };
 
 /** Checks, encrypts and stores uploads. `packetOnly` files have to be ones a packet can hold. */
-export async function storeFiles(me: Actor, files: File[], o: { docType: string; title?: string; packetOnly: boolean; numbersCovered?: boolean }): Promise<StoreResult> {
+export async function storeFiles(me: Actor, files: File[], o: { docType: string; title?: string; packetOnly: boolean; numbersCovered?: boolean; sharedWithStudent?: boolean }): Promise<StoreResult> {
   if (!files.length) return { ok: false, error: "Pick at least one file." };
   if (!vaultReady()) return { ok: false, error: "Document storage isn't switched on yet, so nothing was saved." };
   const db = await getDb();
@@ -171,6 +171,7 @@ export async function storeFiles(me: Actor, files: File[], o: { docType: string;
       pages,
       packetOnly: o.packetOnly,
       numbersCovered: Boolean(o.numbersCovered) && !drawn.includes(f.name),
+      sharedWithStudent: Boolean(o.sharedWithStudent),
       expiresOn: addDays(todayIso(), KEEP_DAYS),
       uploadedById: me.id,
     });
@@ -195,6 +196,7 @@ const meta = {
   pages: schema.appealFiles.pages,
   packetOnly: schema.appealFiles.packetOnly,
   numbersCovered: schema.appealFiles.numbersCovered,
+  sharedWithStudent: schema.appealFiles.sharedWithStudent,
   expiresOn: schema.appealFiles.expiresOn,
   createdAt: schema.appealFiles.createdAt,
 };
@@ -205,6 +207,29 @@ export async function listFiles(householdId: string) {
   return db.select(meta).from(schema.appealFiles).where(eq(schema.appealFiles.householdId, householdId)).orderBy(asc(schema.appealFiles.createdAt));
 }
 export type FileMeta = Awaited<ReturnType<typeof listFiles>>[number];
+
+/**
+ * The documents a parent has shared for scholarship applications: details only. The one list of
+ * family documents a student may see.
+ */
+export async function sharedFiles(householdId: string) {
+  const db = await getDb();
+  return db
+    .select({ id: meta.id, filename: meta.filename, docType: meta.docType, title: meta.title, numbersCovered: meta.numbersCovered, createdAt: meta.createdAt })
+    .from(schema.appealFiles)
+    .where(and(eq(schema.appealFiles.householdId, householdId), eq(schema.appealFiles.sharedWithStudent, true)))
+    .orderBy(asc(schema.appealFiles.createdAt));
+}
+export type SharedFile = Awaited<ReturnType<typeof sharedFiles>>[number];
+
+/** A shared document's bytes, for anyone in its family. Null when it isn't shared. */
+export async function openSharedFile(householdId: string, id: string): Promise<OpenFile | null> {
+  const db = await getDb();
+  const row = await db.query.appealFiles.findFirst({
+    where: and(eq(schema.appealFiles.id, id), eq(schema.appealFiles.householdId, householdId), eq(schema.appealFiles.sharedWithStudent, true)),
+  });
+  return row ? open(row) : null;
+}
 
 /** One document's bytes for a parent of its family. The caller logs what it was opened for. */
 export async function openFile(householdId: string, id: string): Promise<OpenFile | null> {

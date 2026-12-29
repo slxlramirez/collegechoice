@@ -1,0 +1,1 @@
+ALTER TABLE "appeal_files" ADD COLUMN "shared_with_student" boolean DEFAULT false NOT NULL;

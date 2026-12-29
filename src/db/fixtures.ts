@@ -369,6 +369,8 @@ export const FIXTURE_SCHOLARSHIPS = () => {
       vetting: [
         { id: "fixture-vet-1", text: "Ask the counselor to upload the transcript at least two weeks ahead.", who: "student" as const, done: false, doneBy: "", doneAt: null },
         { id: "fixture-vet-2", text: "The form asks for family financial information: decide what to share.", who: "parent" as const, done: false, doneBy: "", doneAt: null },
+        { id: "fixture-vet-3", text: "Supply the first two pages of the latest Form 1040, with the numbers blacked out.", who: "parent" as const, auto: "doc:tax_return", done: false, doneBy: "", doneAt: null },
+        { id: "fixture-vet-4", text: "Check the official page for this year's date, then lock it.", who: "either" as const, auto: "date", done: false, doneBy: "", doneAt: null },
       ] },
     { ...base, id: "fixture-sch-2", name: "Example Engineering Society Award", provider: "Example Society of Engineers, San Antonio", amountText: "$2,500", amountMin: 2500, amountMax: 2500, deadline: inDays(34), level: "local" as const, region: "San Antonio", eligibility: "Seniors planning to major in engineering.", requirements: ["Essay"], fields: ["Engineering"], status: "new" as const, fit: "strong" as const, fitReason: "Mechanical engineering major", taskId: null },
     { ...base, id: "fixture-sch-3", name: "Example Women in Engineering Scholarship", provider: "Example Women Engineers", amountText: "$5,000", amountMin: 5000, amountMax: 5000, deadline: inDays(50), level: "national" as const, region: "National", eligibility: "Women planning to study engineering.", fields: ["Engineering"], restrictions: ["Women only"], status: "new" as const, fit: "possible" as const, fitReason: "Engineering major; gender not on the profile", taskId: null },

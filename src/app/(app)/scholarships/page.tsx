@@ -2,14 +2,14 @@ import Link from "next/link";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { docTitle, sharedFiles } from "@/lib/file-vault";
 import { getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { profileAiEnabled } from "@/lib/profile-ai";
 import { IN_PROGRESS, isTracked } from "@/lib/scholarship-status";
-import { needsVetting } from "@/lib/scholarship-check-schema";
 import { Card } from "@/components/ui";
 import { ScholarshipList } from "./scholarship-list";
 import { TrackedGrid } from "./tracked-grid";
-import { VettingCard } from "./vetting-card";
+import { NextUp } from "./next-up";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import type { Row } from "./shared";
 
@@ -18,11 +18,14 @@ export const metadata = { title: "Scholarships · Keep Your Kidneys" };
 export default async function ScholarshipsPage() {
   const user = await requireUser();
   const db = await getDb();
-  const [all, family, student] = await Promise.all([
+  const [all, family, student, shared] = await Promise.all([
     db.query.scholarships.findMany({ where: eq(schema.scholarships.householdId, user.householdId), orderBy: [asc(schema.scholarships.deadline)] }),
     getFamilyProfile(user.householdId),
     householdStudent(user.householdId),
+    sharedFiles(user.householdId),
   ]);
+  // what a student may know about a shared document: its name and kind, nothing else
+  const docs = shared.map((f) => ({ id: f.id, docType: f.docType, title: docTitle(f), filename: f.filename }));
   const profile = student ? await getStudentProfile(student.id) : undefined;
   const taskIds = all.map((s) => s.taskId).filter((id): id is string => !!id);
   const tasks = taskIds.length
@@ -81,8 +84,8 @@ export default async function ScholarshipsPage() {
 
       <section>
         <SectionTitle count={tracked.length}>Going for</SectionTitle>
-        <VettingCard rows={tracked.filter((r) => IN_PROGRESS.includes(r.status) && needsVetting(r))} role={user.role} student={first} />
-        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} role={user.role} />
+        <NextUp rows={tracked.filter((r) => IN_PROGRESS.includes(r.status))} role={user.role} student={first} docs={docs} />
+        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} role={user.role} docs={docs} />
       </section>
 
       <section>
@@ -91,7 +94,7 @@ export default async function ScholarshipsPage() {
           Local (San Antonio, Bexar County), Texas and national, ranked against {isStudent ? "your" : `${first}'s`} profile. Click a row for who can
           apply and what it takes.
         </p>
-        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference === "merit_first"} aiOn={profileAiEnabled()} role={user.role} />
+        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference === "merit_first"} aiOn={profileAiEnabled()} role={user.role} docs={docs} />
       </section>
     </div>
   );

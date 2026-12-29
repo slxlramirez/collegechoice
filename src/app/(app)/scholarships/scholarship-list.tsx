@@ -6,7 +6,7 @@ import { daysFromToday } from "@/lib/format";
 import { DISMISSED, SCHOLARSHIP_LABEL } from "@/lib/scholarship-status";
 import { recheckMatches, setScholarshipStatus } from "./actions";
 import { DueChip } from "@/components/brand";
-import { DateStatusNote, Details, FitChip, amountValue, useOpenFromHash, type Row } from "./shared";
+import { DateStatusNote, Details, FitChip, amountValue, useOpenFromHash, type Row, type SharedDoc } from "./shared";
 
 // Everything research found that the family isn't tracking yet. "+ Track" moves one up into the
 // "Going for" grid (and onto the game plan); "Skip" sets it aside.
@@ -14,7 +14,7 @@ import { DateStatusNote, Details, FitChip, amountValue, useOpenFromHash, type Ro
 const FIT_RANK = { strong: 0, possible: 1, unknown: 2, unlikely: 3 } as const;
 type Sort = "fit" | "deadline" | "amount" | "name";
 
-export function ScholarshipList({ rows, found, meritDefault, aiOn, role }: { rows: Row[]; found: number; meritDefault: boolean; aiOn: boolean; role: string }) {
+export function ScholarshipList({ rows, found, meritDefault, aiOn, role, docs }: { rows: Row[]; found: number; meritDefault: boolean; aiOn: boolean; role: string; docs: SharedDoc[] }) {
   const [q, setQ] = useState("");
   const [meritOnly, setMeritOnly] = useState(meritDefault);
   const [show, setShow] = useState<"open" | "all" | "closed">("open");
@@ -192,7 +192,7 @@ export function ScholarshipList({ rows, found, meritDefault, aiOn, role }: { row
                       )}
                     </td>
                   </tr>
-                  {open === r.id && <Details r={r} colSpan={7} role={role} />}
+                  {open === r.id && <Details r={r} colSpan={7} role={role} docs={docs} />}
                 </Fragment>
               );
             })}

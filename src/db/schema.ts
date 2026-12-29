@@ -546,6 +546,8 @@ export const appealFiles = pgTable(
     sealed: boolean("sealed").notNull().default(false), // `data` is encrypted (false: uploaded before encryption, until the next start)
     packetOnly: boolean("packet_only").notNull().default(false), // goes in packets only: never read to build the case
     numbersCovered: boolean("numbers_covered").notNull().default(false), // a parent checked that SSNs and account numbers are blacked out
+    // a parent lets the student download it for scholarship applications (the only way a student ever gets one)
+    sharedWithStudent: boolean("shared_with_student").notNull().default(false),
     expiresOn: date("expires_on", { mode: "string" }), // deleted by itself on this day; null = kept
     expiryNoticeAt: timestamp("expiry_notice_at", { withTimezone: true }), // when the parents were emailed that it's about to go
     uploadedById: text("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),

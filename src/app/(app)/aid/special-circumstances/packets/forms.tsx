@@ -74,6 +74,10 @@ export function UploadDocument({ types }: { types: DocTypeOption[] }) {
         <input type="checkbox" name="numbersCovered" value="1" className="mt-1" />
         <span>I checked: Social Security numbers (all but the last four digits) and bank account numbers are blacked out.</span>
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="sharedWithStudent" value="1"  className="mt-1" />
+        <span>Share for scholarship applications: your student can download it from Scholarships. Each download shows in the log below.</span>
+      </label>
       <Status state={state} />
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "Encrypting…" : "Add document"}
@@ -82,7 +86,7 @@ export function UploadDocument({ types }: { types: DocTypeOption[] }) {
   );
 }
 
-export function DocumentForm({ doc, types }: { doc: { id: string; title: string; docType: string; numbersCovered: boolean; packetOnly: boolean; expiresOn: string }; types: DocTypeOption[] }) {
+export function DocumentForm({ doc, types }: { doc: { id: string; title: string; docType: string; numbersCovered: boolean; packetOnly: boolean; sharedWithStudent: boolean; expiresOn: string }; types: DocTypeOption[] }) {
   const [state, action, pending] = useActionState(saveDocument, idle);
   return (
     <form onSubmit={submitTo(action)} className="space-y-3">
@@ -108,6 +112,10 @@ export function DocumentForm({ doc, types }: { doc: { id: string; title: string;
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="packetOnly" value="1" defaultChecked={doc.packetOnly} className="mt-1" />
         <span>For packets only. Unticked, it&apos;s also read to build your Special circumstances case, by Claude or in a review.</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="sharedWithStudent" value="1" defaultChecked={doc.sharedWithStudent} className="mt-1" />
+        <span>Share for scholarship applications: your student can download it from Scholarships. Each download shows in the log below.</span>
       </label>
       <div className="flex items-center gap-3">
         <Button type="submit" variant="secondary" disabled={pending}>

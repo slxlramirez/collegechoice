@@ -66,7 +66,7 @@ const rows = [...all.values()].map((c) => ({
   date_status: c.dateStatus,
   date_source_url: /^https?:\/\//.test(c.dateSourceUrl) ? c.dateSourceUrl.slice(0, 2000) : "",
   deadline_note: c.deadlineNote.slice(0, 400),
-  vetting: c.vetting.map((v) => ({ id: randomUUID(), text: v.text.trim(), who: v.who, done: false, doneBy: "", doneAt: null })),
+  vetting: c.vetting.map((v) => ({ id: randomUUID(), text: v.text.trim(), who: v.who, ...(v.auto ? { auto: v.auto } : {}), done: false, doneBy: "", doneAt: null })),
 }));
 
 const hh = `${q(householdId)}::text`;
@@ -87,7 +87,7 @@ WITH upd AS (
     deadline_note = chk.deadline_note,
     date_checked_at = now(),
     vetting = (
-      SELECT coalesce(jsonb_agg(coalesce((SELECT e FROM jsonb_array_elements(s.vetting) e WHERE e->>'text' = n->>'text' LIMIT 1), n)), '[]'::jsonb)
+      SELECT coalesce(jsonb_agg(coalesce((SELECT e || jsonb_build_object('who', n->'who') || CASE WHEN n ? 'auto' THEN jsonb_build_object('auto', n->'auto') ELSE '{}'::jsonb END FROM jsonb_array_elements(s.vetting) e WHERE e->>'text' = n->>'text' LIMIT 1), n)), '[]'::jsonb)
       FROM jsonb_array_elements(chk.vetting) n
     ),
     updated_at = now()

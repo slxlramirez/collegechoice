@@ -396,7 +396,11 @@ When someone puts a scholarship on the board (**+ Track** on Scholarships, or **
 
 A scholarship's deadline starts as whatever research wrote down. A check says how far to trust it (`src/lib/scholarship-check-schema.ts`): **confirmed** (the official page states it for this cycle), **estimated** (last year's date or "usually"; this cycle's isn't posted) or **unknown**. It also records the page the date came from and a short "check before applying" list of things only the family can settle, each for a parent, the student, or either.
 
-On Scholarships, the ones being worked on (Planning or Applying) show the date's status under the due date. Any with an unconfirmed date or an open item are gathered in a "needs a look" card above the grid, the viewer's own items first. Opening a row shows the checklist and, until the date is confirmed, a date box with **Lock this date**: that sets the deadline, moves the open "Apply" to-do, and goes in the change log.
+On Scholarships, the ones being worked on (Planning or Applying) show the date's status under the due date, and a **Next up** card above the grid lists them soonest first with the steps still open (`next-up.tsx`): the viewer's own by default, everyone's on request, anything due within two weeks on top. Opening a row shows every step and, until the date is confirmed, a date box with **Lock this date**: that sets the deadline, moves the open "Apply" to-do, and goes in the change log.
+
+**Steps close themselves where the app can see the work.** A step's `auto` says how: `date` closes when the scholarship's date is confirmed; `doc:<type>` (e.g. `doc:tax_return`) closes when a parent has shared a document of that kind. Everything else has a Done button, and shows who pressed it.
+
+**Shared documents.** On Packets → Documents a parent can tick "Share for scholarship applications" on any document (a redacted Form 1040, say). It then shows under Next up for the whole family, and the student can download it from `/scholarships/documents/<id>`: the only route by which a student ever gets a family document, limited to shared ones, and every download is in the parents' log.
 
 Checks come from a Claude Code session that reads each official page and writes a JSON array matching `ScholarshipCheckSchema`:
 

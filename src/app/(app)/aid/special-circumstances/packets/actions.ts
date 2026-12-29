@@ -16,7 +16,10 @@ import { createPacket, deletePacket, markPacketSent, savePacket, saveSharedLette
 
 export type PacketState = { status: "idle" | "saved" | "warning" | "error"; message?: string };
 
-const refresh = () => revalidatePath("/aid", "layout");
+const refresh = () => {
+  revalidatePath("/aid", "layout");
+  revalidatePath("/scholarships"); // shared documents tick steps there
+};
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 
 export async function startPacket(fd: FormData): Promise<void> {
@@ -88,7 +91,7 @@ export async function uploadDocuments(_prev: PacketState, fd: FormData): Promise
   const me = await requireParent();
   const files = fd.getAll("files").filter((f): f is File => typeof f === "object" && "arrayBuffer" in f && f.size > 0);
   const docType = text(fd, "docType");
-  const res = await storeFiles(me, files, { docType: isDocType(docType) ? docType : "other", title: text(fd, "title"), packetOnly: true, numbersCovered: fd.get("numbersCovered") === "1" });
+  const res = await storeFiles(me, files, { docType: isDocType(docType) ? docType : "other", title: text(fd, "title"), packetOnly: true, numbersCovered: fd.get("numbersCovered") === "1", sharedWithStudent: fd.get("sharedWithStudent") === "1" });
   if (!res.ok) return { status: "error", message: res.error };
   refresh();
   if (res.warning) return { status: "warning", message: `Added, but check it. ${res.warning}` };
@@ -112,6 +115,7 @@ export async function saveDocument(_prev: PacketState, fd: FormData): Promise<Pa
       ...(isDocType(docType) ? { docType } : {}),
       numbersCovered: fd.get("numbersCovered") === "1",
       packetOnly: fd.get("packetOnly") === "1",
+      sharedWithStudent: fd.get("sharedWithStudent") === "1",
       expiresOn: expires || null,
       // a new date gets its own warning email
       ...(was.expiresOn !== (expires || null) ? { expiryNoticeAt: null } : {}),

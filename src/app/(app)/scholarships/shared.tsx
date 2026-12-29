@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { Scholarship } from "@/db/schema";
-import { DATE_STATUS_LABEL, isMine, type VetItem } from "@/lib/scholarship-check-schema";
+import { DATE_STATUS_LABEL, docFor, isMine, stepDone, type VetItem } from "@/lib/scholarship-check-schema";
 import { confirmScholarshipDate, saveScholarshipNotes, setVetItem } from "./actions";
 
 // Pieces both scholarship tables use: the "Going for" grid and the list of everything found.
@@ -46,42 +47,95 @@ export function DateStatusNote({ r, always }: { r: Row; always?: boolean }) {
   );
 }
 
-/** "2 to check": open checklist items on a scholarship. */
-export function VetChip({ r }: { r: Row }) {
-  const open = r.vetting.filter((v) => !v.done).length;
+/** "2 steps left": open steps on a scholarship. */
+export function VetChip({ r, docs }: { r: Row; docs: SharedDoc[] }) {
+  const open = r.vetting.filter((v) => !stepDone(v, r, docs)).length;
   if (!open) return null;
-  return <span className="whitespace-nowrap rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">{open} to check</span>;
+  return (
+    <span className="whitespace-nowrap rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+      {open} {open === 1 ? "step" : "steps"} left
+    </span>
+  );
 }
 
-export const WHO_LABEL = { parent: "Parent", student: "Student", either: "Either of you" } as const;
+/** A document a parent shared for scholarship applications (details only). */
+export type SharedDoc = { id: string; docType: string; title: string; filename: string };
 
-/** One checklist item with its box. `name` adds which scholarship it's for (the card at the top). */
-export function VetLine({ r, item, role, showName }: { r: Row; item: VetItem; role: string; showName?: boolean }) {
+export const WHO_LABEL = { parent: "Parent", student: "Student", either: "Either of you" } as const;
+export const DOCUMENTS_HREF = "/aid/special-circumstances/packets#documents";
+
+/**
+ * One step toward applying. Where the app can see the work itself (a shared document, a locked
+ * date) the step shows what it found and the way to get there; otherwise there's a Done button.
+ * `inRow` is the copy inside the scholarship's own row, where the date box is right below.
+ */
+export function Step({ r, item, role, docs, inRow }: { r: Row; item: VetItem; role: string; docs: SharedDoc[]; inRow?: boolean }) {
   const [pending, start] = useTransition();
-  return (
-    <li className="flex items-start gap-2">
-      <input
-        type="checkbox"
-        checked={item.done}
-        disabled={pending}
-        onChange={(e) => {
-          const done = e.target.checked;
-          start(async () => void (await setVetItem(r.id, item.id, done)));
-        }}
-        aria-label={item.text}
-        className="mt-1"
-      />
-      <span>
-        <span className={item.done ? "text-muted line-through" : ""}>{item.text}</span>{" "}
-        <span className={`whitespace-nowrap text-xs ${isMine(item, role) && !item.done ? "font-semibold text-accent" : "text-muted"}`}>
-          · {item.done ? `${item.doneBy || "Someone"} checked` : WHO_LABEL[item.who]}
-        </span>
-        {showName && (
-          <a href={`#s-${r.id}`} className="ml-1 whitespace-nowrap text-xs text-brand hover:underline">
-            {r.name}
-          </a>
-        )}
+  const done = stepDone(item, r, docs);
+  const mine = isMine(item, role);
+  const doc = docFor(item, docs);
+  const set = (to: boolean) => start(async () => void (await setVetItem(r.id, item.id, to)));
+  const link = "whitespace-nowrap font-semibold text-brand hover:underline";
+
+  let action: React.ReactNode;
+  if (doc) {
+    action = (
+      <a href={`/scholarships/documents/${doc.id}`} className={link}>
+        On file · download
+      </a>
+    );
+  } else if (item.auto?.startsWith("doc:")) {
+    action =
+      role === "student" ? (
+        <span className="whitespace-nowrap text-muted">Waiting on a parent</span>
+      ) : (
+        <Link href={DOCUMENTS_HREF} className={link}>
+          Add and share it →
+        </Link>
+      );
+  } else if (item.auto === "date") {
+    action = done ? (
+      <span className="whitespace-nowrap text-good">Date locked</span>
+    ) : inRow ? (
+      <span className="whitespace-nowrap text-muted">Lock the date below</span>
+    ) : (
+      <a href={`#s-${r.id}`} className={link}>
+        Lock the date →
+      </a>
+    );
+  } else if (done) {
+    action = (
+      <span className="whitespace-nowrap text-muted">
+        {item.doneBy || "Someone"} did this ·{" "}
+        <button type="button" disabled={pending} onClick={() => set(false)} className="hover:text-ink hover:underline">
+          undo
+        </button>
       </span>
+    );
+  } else {
+    action = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => set(true)}
+        className={`whitespace-nowrap rounded-md border px-2 py-0.5 font-semibold transition disabled:opacity-50 ${mine ? "border-brand/50 text-brand hover:bg-brand hover:text-brand-ink" : "border-line text-muted hover:text-ink"}`}
+      >
+        {pending ? "Saving…" : "Done"}
+      </button>
+    );
+  }
+
+  return (
+    <li className="flex items-start gap-2.5">
+      <span
+        aria-hidden
+        className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${done ? "bg-good" : mine ? "bg-accent" : "border border-muted/60"}`}
+      />
+      <span className="min-w-0 flex-1">
+        <span className={done ? "text-muted" : ""}>{item.text}</span>
+        <span className="ml-1.5 whitespace-nowrap text-xs text-muted">{WHO_LABEL[item.who]}</span>
+      </span>
+      <span className="shrink-0 text-xs">{action}</span>
     </li>
   );
 }
@@ -132,17 +186,17 @@ export function askWon(r: Row): { annualAmount: number; years: number } | undefi
 }
 
 /** The expanded row: who can apply, what it needs, the official page and the family's notes. */
-export function Details({ r, colSpan, role }: { r: Row; colSpan: number; role: string }) {
+export function Details({ r, colSpan, role, docs }: { r: Row; colSpan: number; role: string; docs: SharedDoc[] }) {
   const [, start] = useTransition();
   return (
     <tr className="bg-paper/40">
       <td colSpan={colSpan} className="space-y-2 px-4 py-3 text-sm">
         {r.vetting.length > 0 && (
-          <div className="rounded-lg border border-accent/40 bg-accent-soft/50 px-3 py-2">
-            <p className="font-medium">Check before applying</p>
-            <ul className="mt-1 space-y-1">
+          <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Before applying</p>
+            <ul className="mt-1.5 space-y-1.5">
               {r.vetting.map((v) => (
-                <VetLine key={v.id} r={r} item={v} role={role} />
+                <Step key={v.id} r={r} item={v} role={role} docs={docs} inRow />
               ))}
             </ul>
           </div>
@@ -196,11 +250,16 @@ export function Details({ r, colSpan, role }: { r: Row; colSpan: number; role: s
 /** Opens the row a link points at (#s-<id>, from today's one thing or the game plan). */
 export function useOpenFromHash(ids: string[], open: (id: string) => void) {
   useEffect(() => {
-    const id = window.location.hash.replace(/^#s-/, "");
-    if (!id || !ids.includes(id)) return;
-    open(id);
-    requestAnimationFrame(() => document.getElementById(`s-${id}`)?.scrollIntoView({ block: "center" }));
-    // only on first load
+    const go = () => {
+      const id = window.location.hash.replace(/^#s-/, "");
+      if (!id || !ids.includes(id)) return;
+      open(id);
+      requestAnimationFrame(() => document.getElementById(`s-${id}`)?.scrollIntoView({ block: "center" }));
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+    // the ids only matter as they were on first load
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
