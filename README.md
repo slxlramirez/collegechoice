@@ -392,6 +392,20 @@ When someone puts a scholarship on the board (**+ Track** on Scholarships, or **
 ./deploy/reminders.sh run                   # send today's now instead of waiting for the afternoon
 ```
 
+### Locking down deadlines ("needs a look")
+
+A scholarship's deadline starts as whatever research wrote down. A check says how far to trust it (`src/lib/scholarship-check-schema.ts`): **confirmed** (the official page states it for this cycle), **estimated** (last year's date or "usually"; this cycle's isn't posted) or **unknown**. It also records the page the date came from and a short "check before applying" list of things only the family can settle, each for a parent, the student, or either.
+
+On Scholarships, the ones being worked on (Planning or Applying) show the date's status under the due date. Any with an unconfirmed date or an open item are gathered in a "needs a look" card above the grid, the viewer's own items first. Opening a row shows the checklist and, until the date is confirmed, a date box with **Lock this date**: that sets the deadline, moves the open "Apply" to-do, and goes in the change log.
+
+Checks come from a Claude Code session that reads each official page and writes a JSON array matching `ScholarshipCheckSchema`:
+
+```bash
+./deploy/scholarships.sh checks <household-id> checks.json   # dry run first, then for real
+```
+
+A date the family locked is never loosened back to a guess, items already ticked stay ticked when the same item comes again, and names that match nothing are listed. Research reloads (`load`) leave all of this alone.
+
 ### Logs and checks
 
 ```bash

@@ -4,10 +4,12 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { getFamilyProfile, getStudentProfile, householdStudent } from "@/lib/profile";
 import { profileAiEnabled } from "@/lib/profile-ai";
-import { isTracked } from "@/lib/scholarship-status";
+import { IN_PROGRESS, isTracked } from "@/lib/scholarship-status";
+import { needsVetting } from "@/lib/scholarship-check-schema";
 import { Card } from "@/components/ui";
 import { ScholarshipList } from "./scholarship-list";
 import { TrackedGrid } from "./tracked-grid";
+import { VettingCard } from "./vetting-card";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import type { Row } from "./shared";
 
@@ -79,7 +81,8 @@ export default async function ScholarshipsPage() {
 
       <section>
         <SectionTitle count={tracked.length}>Going for</SectionTitle>
-        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} />
+        <VettingCard rows={tracked.filter((r) => IN_PROGRESS.includes(r.status) && needsVetting(r))} role={user.role} student={first} />
+        <TrackedGrid rows={tracked} whose={isStudent ? "your" : `${first}'s`} role={user.role} />
       </section>
 
       <section>
@@ -88,7 +91,7 @@ export default async function ScholarshipsPage() {
           Local (San Antonio, Bexar County), Texas and national, ranked against {isStudent ? "your" : `${first}'s`} profile. Click a row for who can
           apply and what it takes.
         </p>
-        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference === "merit_first"} aiOn={profileAiEnabled()} />
+        <ScholarshipList rows={found} found={rows.length} meritDefault={family.aidPreference === "merit_first"} aiOn={profileAiEnabled()} role={user.role} />
       </section>
     </div>
   );

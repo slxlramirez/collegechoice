@@ -9,6 +9,7 @@ import { matchScholarships } from "@/lib/scholarships";
 import { moveScholarship } from "@/lib/scholarship-tracking";
 import { noticeRecipients, namesList } from "@/lib/scholarship-notices";
 import { IN_PROGRESS, isTracked } from "@/lib/scholarship-status";
+import { logChanges } from "@/lib/history";
 
 function revalidateAll() {
   revalidatePath("/scholarships");
@@ -66,4 +67,58 @@ export async function recheckMatches(): Promise<{ checked: number }> {
   const res = await matchScholarships(me.householdId);
   revalidatePath("/scholarships");
   return res;
+}
+
+/** Checks off (or reopens) one "check before applying" item on a scholarship. */
+export async function setVetItem(id: string, itemId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
+  const me = await requireUser();
+  const db = await getDb();
+  const where = and(eq(schema.scholarships.id, String(id)), eq(schema.scholarships.householdId, me.householdId));
+  const s = await db.query.scholarships.findFirst({ where });
+  if (!s) return { ok: false, error: "That scholarship is gone." };
+  if (!s.vetting.some((v) => v.id === itemId)) return { ok: false, error: "That item is gone." };
+  const vetting = s.vetting.map((v) =>
+    v.id === itemId ? { ...v, done: done === true, doneBy: done === true ? me.name.split(" ")[0] : "", doneAt: done === true ? new Date().toISOString() : null } : v,
+  );
+  await db.update(schema.scholarships).set({ vetting, updatedAt: new Date() }).where(where);
+  revalidatePath("/scholarships");
+  return { ok: true };
+}
+
+/**
+ * Someone in the family read the official page and says this is the date: it goes on the
+ * scholarship and its "Apply" to-do, and the date stops being flagged.
+ */
+export async function confirmScholarshipDate(id: string, date: string): Promise<{ ok: boolean; error?: string }> {
+  const me = await requireUser();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { ok: false, error: "Pick the date first." };
+  const db = await getDb();
+  const where = and(eq(schema.scholarships.id, String(id)), eq(schema.scholarships.householdId, me.householdId));
+  const s = await db.query.scholarships.findFirst({ where });
+  if (!s) return { ok: false, error: "That scholarship is gone." };
+  await db.update(schema.scholarships).set({ deadline: date, dateStatus: "confirmed", dateCheckedAt: new Date(), updatedAt: new Date() }).where(where);
+  if (s.taskId) {
+    await db
+      .update(schema.tasks)
+      .set({ dueDate: date })
+      .where(and(eq(schema.tasks.id, s.taskId), eq(schema.tasks.householdId, me.householdId), eq(schema.tasks.done, false)));
+  }
+  if (s.deadline !== date || s.dateStatus !== "confirmed") {
+    await logChanges([
+      {
+        householdId: me.householdId,
+        schoolId: null,
+        schoolName: "",
+        entity: "scholarship",
+        entityId: s.id,
+        summary: s.deadline === date ? `Scholarship ${s.name}: deadline confirmed (${date})` : `Scholarship ${s.name}: deadline ${s.deadline ?? "not set"} → ${date}, confirmed`,
+        before: { deadline: s.deadline, dateStatus: s.dateStatus },
+        after: { deadline: date, dateStatus: "confirmed" },
+        source: "manual",
+        userId: me.id,
+      },
+    ]);
+  }
+  revalidateAll();
+  return { ok: true };
 }

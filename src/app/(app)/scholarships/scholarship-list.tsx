@@ -6,7 +6,7 @@ import { daysFromToday } from "@/lib/format";
 import { DISMISSED, SCHOLARSHIP_LABEL } from "@/lib/scholarship-status";
 import { recheckMatches, setScholarshipStatus } from "./actions";
 import { DueChip } from "@/components/brand";
-import { Details, FitChip, amountValue, useOpenFromHash, type Row } from "./shared";
+import { DateStatusNote, Details, FitChip, amountValue, useOpenFromHash, type Row } from "./shared";
 
 // Everything research found that the family isn't tracking yet. "+ Track" moves one up into the
 // "Going for" grid (and onto the game plan); "Skip" sets it aside.
@@ -14,7 +14,7 @@ import { Details, FitChip, amountValue, useOpenFromHash, type Row } from "./shar
 const FIT_RANK = { strong: 0, possible: 1, unknown: 2, unlikely: 3 } as const;
 type Sort = "fit" | "deadline" | "amount" | "name";
 
-export function ScholarshipList({ rows, found, meritDefault, aiOn }: { rows: Row[]; found: number; meritDefault: boolean; aiOn: boolean }) {
+export function ScholarshipList({ rows, found, meritDefault, aiOn, role }: { rows: Row[]; found: number; meritDefault: boolean; aiOn: boolean; role: string }) {
   const [q, setQ] = useState("");
   const [meritOnly, setMeritOnly] = useState(meritDefault);
   const [show, setShow] = useState<"open" | "all" | "closed">("open");
@@ -166,6 +166,7 @@ export function ScholarshipList({ rows, found, meritDefault, aiOn }: { rows: Row
                     <td className="px-3 py-2 text-right">{r.amountText || "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       {r.deadline ? <DueChip date={r.deadline} /> : <span className="text-xs text-muted">{r.deadlineNote ? "see notes" : "—"}</span>}
+                      <DateStatusNote r={r} />
                     </td>
                     <td className="px-3 py-2 text-xs text-muted">{r.region}</td>
                     <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
@@ -191,7 +192,7 @@ export function ScholarshipList({ rows, found, meritDefault, aiOn }: { rows: Row
                       )}
                     </td>
                   </tr>
-                  {open === r.id && <Details r={r} colSpan={7} />}
+                  {open === r.id && <Details r={r} colSpan={7} role={role} />}
                 </Fragment>
               );
             })}

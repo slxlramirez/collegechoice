@@ -7,7 +7,7 @@ import { money } from "@/lib/format";
 import { IN_PROGRESS, SCHOLARSHIP_LABEL } from "@/lib/scholarship-status";
 import { DueChip } from "@/components/brand";
 import { setScholarshipStatus } from "./actions";
-import { Details, FitChip, amountValue, askWon, useOpenFromHash, type Row } from "./shared";
+import { DateStatusNote, Details, FitChip, VetChip, amountValue, askWon, useOpenFromHash, type Row } from "./shared";
 
 // The scholarships the family is going for, like the Schools table: where each one stands, its
 // deadline, and its "Apply" to-do on the game plan.
@@ -22,7 +22,7 @@ const STAGE_STYLE: Partial<Record<ScholarshipStatus, string>> = {
 };
 const ORDER = (s: ScholarshipStatus) => STAGES.indexOf(s);
 
-export function TrackedGrid({ rows, whose }: { rows: Row[]; whose: string }) {
+export function TrackedGrid({ rows, whose, role }: { rows: Row[]; whose: string; role: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState("");
@@ -99,6 +99,7 @@ export function TrackedGrid({ rows, whose }: { rows: Row[]; whose: string }) {
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                       <span>{r.provider}</span>
                       <FitChip r={r} />
+                      {IN_PROGRESS.includes(r.status) && <VetChip r={r} />}
                     </p>
                   </td>
                   <td className="px-3 py-2.5 text-right">
@@ -114,6 +115,7 @@ export function TrackedGrid({ rows, whose }: { rows: Row[]; whose: string }) {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {r.deadline ? <DueChip date={r.deadline} /> : <span className="text-xs text-muted">{r.deadlineNote ? "see notes" : "—"}</span>}
+                    {IN_PROGRESS.includes(r.status) && <DateStatusNote r={r} always />}
                   </td>
                   <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                     <select
@@ -157,7 +159,7 @@ export function TrackedGrid({ rows, whose }: { rows: Row[]; whose: string }) {
                     </button>
                   </td>
                 </tr>
-                {open === r.id && <Details r={r} colSpan={6} />}
+                {open === r.id && <Details r={r} colSpan={6} role={role} />}
               </Fragment>
             ))}
             {shown.length === 0 && (

@@ -21,6 +21,7 @@ import type { AppealCase, InterviewAnswer, ProofMark } from "@/lib/appeal-case-s
 import type { AppealLetter, Sender } from "@/lib/appeal-letter-schema";
 import type { PacketDoc } from "@/lib/packet-schema";
 import type { Recommendations } from "@/lib/recommendations-schema";
+import { DATE_STATUSES, type VetItem } from "@/lib/scholarship-check-schema";
 import {
   AWARD_KINDS,
   INTAKE_SOURCES,
@@ -486,6 +487,12 @@ export const scholarships = pgTable(
     wonAnnualAmount: integer("won_annual_amount"), // per year, once won: closes the gap at every school
     wonYears: integer("won_years"),
     notes: text("notes").notNull().default(""),
+    // How far to trust the deadline, where it was read, and what the family should check before
+    // applying (src/lib/scholarship-check-schema.ts). Research reloads leave these alone.
+    dateStatus: text("date_status", { enum: DATE_STATUSES }).notNull().default("unchecked"),
+    dateSourceUrl: text("date_source_url").notNull().default(""),
+    dateCheckedAt: timestamp("date_checked_at", { withTimezone: true }),
+    vetting: jsonb("vetting").$type<VetItem[]>().notNull().default([]),
     taskId: text("task_id"), // the game-plan to-do created when someone starts applying
     // Who put it on the board and when; the family's email about it goes out once tracked_notice_at
     // is set (src/lib/scholarship-notices.ts). Cleared again when it comes off the board.
